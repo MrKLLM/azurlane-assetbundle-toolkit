@@ -797,8 +797,8 @@ def t_pull_diff_failure_resume():
 
 
 def t_panel_newround_clears_round_artifacts():
-    """开新一轮必须把「这次新增了什么 / 对照表」也归档，不能留着上一轮的 36 个文件。"""
-    print('\n[18] 面板新一轮：阶段结论 + 新增清单 + 对照表一起归档')
+    """开新一轮归档旧产物后，缺状态文件是正常空状态，文件损坏仍必须报警。"""
+    print('\n[18] 面板新一轮：归档 + 空状态 + 损坏仍报错')
     import pipeline_panel as pp
     d = tempfile.mkdtemp(prefix='panel_round_')
     work = os.path.join(d, 'work'); panel = os.path.join(d, 'panel')
@@ -829,6 +829,15 @@ def t_panel_newround_clears_round_artifacts():
         ck('news 缓存被清空', pp._CACHE.get('news', [None])[0] is None)
         news = pp.newsafe()
         ck('新一轮后「这次新增了什么」为空', not (news or {}).get('rows'), str(news)[:80])
+        ck('新一轮后缺状态文件读作空状态', pp.load_state_retry() == {})
+        with open(pp.STATE, 'w', encoding='utf-8') as f:
+            f.write('{')
+        try:
+            pp.load_state_retry(tries=1)
+            broken = False
+        except json.JSONDecodeError:
+            broken = True
+        ck('状态文件损坏仍抛错，不被空状态掩盖', broken)
     finally:
         for k, v in old.items():
             setattr(pp, k, v)

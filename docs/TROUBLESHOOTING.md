@@ -12801,3 +12801,27 @@ HTTP charset（响应是 `application/octet-stream`，二进制不经文本解�
 
 **涉及文件**：`scripts/pipeline_panel.py`（`_manifest_info` / `_state_info` / `disk_report`）、
 `scripts/panel_page.html`（`pump()`）。
+
+---
+
+## §220 控制台「新一轮已开始」后仍报 `pipeline_state.json` 不存在（2026-11-24）
+
+**现象**：点完「开始新一轮」，页面已回到第 1 步，也弹出“新一轮已开始”的回执，
+顶部却持续显示红色 `FileNotFoundError: ... .diag\pipeline\pipeline_state.json`。
+
+**根因**：`new_round()` 按设计把旧 `pipeline_state.json` 归档走，新轮次一开始该文件不存在。
+紧接着前端刷新 `/api/state`，`load_state_retry()` 却把“文件不存在”也当成读取失败，
+重试后抛出 `FileNotFoundError`；接口把它装进 `error`，页面于是显示红条。
+截图里的双反斜杠只是 Python 异常信息的路径转义，不是路径拼接错误。
+
+**修法**：`load_state_retry()` 单独捕获 `FileNotFoundError` 并返回 `{}`，代表新轮次的正常空状态；
+`OSError` 与 `JSONDecodeError` 仍重试并抛出，不能把权限问题或文件损坏一起吞掉。
+
+**判据**：
+- 新一轮归档后 `load_state_retry() == {}`，真实 `/api/state` 的 `error == ''`。
+- 临时端口起控制台，第 1 步标题可见且 `#warn` 不可见、文本为空。
+- 故意写入半截 JSON，`load_state_retry(tries=1)` 仍抛 `JSONDecodeError`（反向对照）。
+- 旧状态与任务记录仍在归档目录，当前 `runs.json == []`；不靠补写空状态文件掩盖问题。
+
+**涉及文件**：`scripts/pipeline_panel.py`（`new_round()` / `load_state_retry()`）、
+`scripts/diag/test_pipeline_gating.py`（面板新一轮回归）、`docs/WORKFLOWS.md` WF-61 追加。

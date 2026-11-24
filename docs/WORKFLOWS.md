@@ -5641,6 +5641,17 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **涉及文件**：`scripts/pipeline_panel.py`、`scripts/diag/panel_paper_probe.py`、
 `scripts/diag/test_pipeline_gating.py`、`docs/TROUBLESHOOTING.md §200、§203~205`。
 
+#### WF-61 追加（2026-11-24）：新一轮后的空状态不是故障
+
+- **判据**：`new_round()` 归档状态后，`load_state_retry()` 必须返回 `{}`，真实 `/api/state`
+  的 `error` 为空，页面 `#warn` 不可见；同时用半截 JSON 做反向对照，损坏仍必须抛错。
+  旧状态/任务记录要在归档目录可读，当前任务列表为空。见 §220。
+- **踩坑记录**：不要把“文件不存在”和“读取失败”混成一类。新轮次本来就没有状态文件；
+  补写一个空 `pipeline_state.json` 只能暂时遮住红条，还会伪造“已有状态”的语义。
+  反过来，也不能为了消音把权限错误、JSON 损坏一起当空状态吞掉。
+- **涉及文件**：`scripts/pipeline_panel.py`（`load_state_retry`）、
+  `scripts/diag/test_pipeline_gating.py`、`docs/TROUBLESHOOTING.md §220`。
+
 ### WF-62: 台账闸门口径变更（误判修复）流程（2026-11-13）
 
 **判据**

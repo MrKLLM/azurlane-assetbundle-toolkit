@@ -1572,12 +1572,15 @@ def bundles_of_fp(fp):
 
 def load_state_retry(tries=2, delay=0.15):
     """读阶段缓存。写端已改成原子替换，这里再兜一层：一次瞬时的半截 JSON
-    不该变成"五步全 0"（2026-10-23 用户截图里 0/9 与 8/9 同屏就是这一类）。"""
+    不该变成"五步全 0"（2026-10-23 用户截图里 0/9 与 8/9 同屏就是这一类）。
+    文件不存在是新轮次的正常空状态；只有损坏等真实异常才需要报警。"""
     last = None
     for i in range(tries):
         try:
             with open(os.path.join(WORK, 'pipeline_state.json'), encoding='utf-8') as f:
                 return json.load(f)
+        except FileNotFoundError:
+            return {}
         except (OSError, json.JSONDecodeError) as e:
             last = e
             if i + 1 < tries:
