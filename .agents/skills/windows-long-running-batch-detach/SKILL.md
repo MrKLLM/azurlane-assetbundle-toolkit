@@ -1,6 +1,7 @@
 ---
 name: windows-long-running-batch-detach
 description: 在 Windows 上用完全脱离宿主的分离进程跑长时本地批处理与回归脚本（数据导出、批量渲染、全量校验、CDP 回归），并正确判定它是否真的跑完。当单轮预计超过约 8 分钟，或出现「completed exit code 0 但输出行异常少」「跑一半没了」「后台任务自己结束」「批量任务超时被杀」时使用。覆盖宿主超时上限、shell 复合命令退出码遮蔽、Start-Process 隐藏窗口重定向、进度行轮询、崩溃/截断/完成的三分法判定。触发词：长时批处理、跑一半断了、后台超时、脱离进程、Start-Process、轮询日志、退出码 0 但没跑完。
+version: 1.0.1
 ---
 
 # Windows 长时批处理：脱离宿主 + 真实完成判定
@@ -44,7 +45,13 @@ powershell -NoProfile -Command 'Start-Process -FilePath py -ArgumentList "script
 ```
 
 - `-WindowStyle Hidden` 避免弹控制台；日志路径写绝对路径，相对路径参数才和 `-WorkingDirectory` 对得上。
+- **`Start-Process -ArgumentList` 不会替你保留带空格路径的边界**：脚本路径改用相对路径，绝对根目录只放在
+  `-WorkingDirectory`。若 `-FilePath` 直接指 `python.exe`，不要再传 `-3`；`-3` 是 `py` 启动器的参数。
+  这两种错都会让进程立刻退出，stderr 分别表现为路径被拆成 `D:\proj` 或 `Unknown option: -3`。
 - PID 必须落盘，否则下一次会话无从判断有没有旧进程在跑。
+- **重启常驻服务要核对端口 owner 与进程创建时间**：旧进程没死时，新启动脚本可能因“端口已占用”
+  直接复用旧服务；窗口重开、F5、退出码 0 都不能证明新代码已加载。安全顺序是确认无任务在跑 →
+  核对 PID/命令行 → 只结束旧服务 → 启动新服务 → 用端口 owner、真实接口和页面状态三重验收。
 - detach 后你看不到实时输出、也不能靠宿主中断它——所以规则 6 的进度行是前置条件。
 
 需要真退出码时，用 wrapper 等待后读进程对象（退出码只用来区分「崩了」与「正常结束」，仍不作为完成判据）：

@@ -12859,3 +12859,33 @@ HTTP charset（响应是 `application/octet-stream`，二进制不经文本解�
 
 **涉及文件**：`gallery_src/backgrounds.html`、`scripts/diag/gallery_fold_probe.py`、
 `docs/TROUBLESHOOTING.md`、技能 `headless-chrome-cdp-batch-export` v1.8.32。
+
+---
+
+## §222 控制台修复已提交，重新打开仍报旧错：端口复用了 20:14 的旧进程（2026-11-24）
+
+**现象**：`e83513d` 已提交，磁盘上的 `load_state_retry()` 对缺文件返回 `{}`，临时端口验证也通过；
+用户重新打开控制台后，8788 页面仍显示同一红条。
+
+**根因**：8788 的监听进程 PID 31288 创建于 20:14，早于修复提交；用户新开启动文件时，
+`pipeline_panel.main()` 探测到端口已占用，按设计直接提示“已经有一个控制台在跑了”并退出，
+浏览器随后连上的仍是旧进程。F5 只刷新页面，不会重载服务端 Python 代码。
+
+**修法与判据**：
+1. 先读真实 `/api/state`，确认 `running is None`，并核对 PID、命令行、创建时间；不得只凭窗口标题猜。
+2. 只结束已授权的旧服务进程 29820/31288，确认 8788 释放。
+3. 用 PowerShell `Start-Process` 分离启动新服务：`-FilePath` 直接指 `python.exe`，
+   `-WorkingDirectory` 指仓库根，`-ArgumentList` 传相对路径 `scripts/pipeline_panel.py --no-open`；
+   stdout/stderr 分开重定向，PID 落盘。
+4. 验收必须三重对上：`Get-NetTCPConnection` 的 owner = 新 PID 35472；`/api/state` 的
+   `error == ''` 且 `running is None`；实际页面第 1 步标题可见、`#warn` 不可见且文本为空。
+
+**已排除的假设**：修复未提交、浏览器缓存、路径拼接错误、状态归档损坏。磁盘导入与临时端口均已通过；
+真正的偏差是“测了新进程，用户连的是旧进程”。
+
+**踩坑记录**：分离启动连续失败两次都有明确 stderr——`Start-Process` 把带空格的绝对脚本路径拆成
+`D:\Azur`，以及把 `py -3` 的 `-3` 传给 `python.exe` 导致 `Unknown option: -3`。启动命令返回成功
+不等于服务已监听，必须继续查端口 owner、stderr 和真实接口。
+
+**涉及文件**：`scripts/pipeline_panel.py`（端口占用即复用）、
+`.agents/skills/windows-long-running-batch-detach/SKILL.md` v1.0.1。
