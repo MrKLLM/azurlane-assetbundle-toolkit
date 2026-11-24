@@ -22,6 +22,7 @@
 用法:
   py -3 scripts/diag/panel_paper_probe.py --port 8790
   py -3 scripts/diag/panel_paper_probe.py --port 8790 --win 1600,1000
+  py -3 scripts/diag/panel_paper_probe.py --port 8795 --wait-only
 
 退出码: 0 全绿；1 有判红（逐条打印）。
 """
@@ -135,11 +136,110 @@ def start_panel(port):
     raise RuntimeError(f'控制台没在 {port} 上起来')
 
 
+def run_wait_probe(pg):
+    print('\n── 异步等待动画 ─────────────────────────────────')
+    pg.ev("__probe.stop();window.__waitRender=render;S.running=null;gaugeSet(null);render();render=()=>{}")
+    def wait_until(expr, timeout=4):
+        for _ in range(int(timeout / .05)):
+            if pg.ev(expr):
+                return True
+            time.sleep(.05)
+        return False
+
+    def wait_facts(sel):
+        return pg.ev("""(()=>{const el=document.querySelector(%s);if(!el)return null;
+          const dots=[...el.querySelectorAll('.inkwait i')];
+          const anims=document.getAnimations().filter(a=>a.animationName==='inkdot'&&
+            a.effect&&dots.includes(a.effect.target));
+          return {text:el.textContent.trim(),disabled:!!el.disabled,dots:dots.length,
+                  css:dots.length?getComputedStyle(dots[0]).animationName:'',
+                  running:anims.some(a=>a.playState==='running')};})()"""
+                     % json.dumps(sel)) or {}
+
+    def hold_fetch(path, response):
+        pg.ev("""(()=>{const old=window.fetch;window.__waitFetchOld=old;
+          window.__waitRelease=null;
+          window.fetch=async(u,o)=>{if(String(u).includes(%s)){
+            return new Promise(resolve=>{window.__waitRelease=()=>resolve(%s);});}
+            return old(u,o);};return 1;})()""" % (json.dumps(path), response))
+
+    def release_fetch():
+        pg.ev("if(window.__waitRelease)window.__waitRelease()")
+        pg.ev("window.fetch=window.__waitFetchOld;delete window.__waitRelease;delete window.__waitFetchOld")
+
+    def click_at(sel):
+        r = pg.ev("JSON.stringify((()=>{const r=document.querySelector(%s).getBoundingClientRect();"
+                  "return {x:r.left+r.width*.5,y:r.top+r.height*.5};})())" % json.dumps(sel))
+        p = json.loads(r)
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': 12, 'y': 12})
+        time.sleep(.05)
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': p['x'], 'y': p['y']})
+        time.sleep(.05)
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': p['x'], 'y': p['y'],
+                                            'button': 'left', 'clickCount': 1})
+        time.sleep(.05)
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': p['x'], 'y': p['y'],
+                                            'button': 'left', 'clickCount': 1})
+
+    pg.ev("if(document.activeElement)document.activeElement.blur()")
+    hold_fetch('/api/run', "{json:async()=>({error:'探针结束等待'})}")
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyDown', 'key': 'p', 'code': 'KeyP',
+                                      'windowsVirtualKeyCode': 80, 'nativeVirtualKeyCode': 80})
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyUp', 'key': 'p', 'code': 'KeyP',
+                                      'windowsVirtualKeyCode': 80, 'nativeVirtualKeyCode': 80})
+    shown = wait_until("!!(window.__waitRelease&&document.querySelector('#receipt.run'))")
+    rf = wait_facts('#receipt') if shown else {}
+    chk('动作提交后回执出现三墨点', shown and rf.get('dots') == 3, str(rf))
+    chk('回执墨点确实在动画（不是静态装饰）', rf.get('running') is True and rf.get('css') == 'inkdot', str(rf))
+    pg.shot('receipt_wait.png')
+    release_fetch()
+    ended = wait_until("!!(document.querySelector('#receipt')&&!document.querySelector('#receipt').classList.contains('run'))")
+    chk('回执结束后墨点消失并留下结论', ended and
+        wait_facts('#receipt').get('dots') == 0 and '探针结束等待' in wait_facts('#receipt').get('text', ''),
+        str(wait_facts('#receipt')))
+    pg.ev("__probe.api()")
+
+    for _ in range(2):
+        pg.cmd('Input.dispatchKeyEvent', {'type': 'keyDown', 'key': 'Escape', 'code': 'Escape',
+                                          'windowsVirtualKeyCode': 27, 'nativeVirtualKeyCode': 27})
+        pg.cmd('Input.dispatchKeyEvent', {'type': 'keyUp', 'key': 'Escape', 'code': 'Escape',
+                                          'windowsVirtualKeyCode': 27, 'nativeVirtualKeyCode': 27})
+        time.sleep(.2)
+
+    def gallery_wait(reduced, shot):
+        pg.ev("window.__waitOpen=window.open;window.__waitWin={location:{replace(){}}};"
+              "window.open=()=>window.__waitWin")
+        hold_fetch('/api/gallery', "{json:async()=>({ok:true,url:'about:blank'})}")
+        click_at('#bGallery')
+        shown = wait_until("!!(window.__waitRelease&&document.querySelector('#bGallery .inkwait'))")
+        facts = wait_facts('#bGallery') if shown else {}
+        label = '减少动态效果下按钮墨点静止' if reduced else '按钮等待出现三墨点且确实在动'
+        ok = shown and facts.get('dots') == 3 and facts.get('disabled') is True
+        ok = ok and (facts.get('running') is False and facts.get('css') == 'none' if reduced
+                     else facts.get('running') is True and facts.get('css') == 'inkdot')
+        chk(label, ok, str(facts))
+        pg.shot(shot)
+        release_fetch()
+        done = wait_until("!document.querySelector('#bGallery').disabled&&!document.querySelector('#bGallery .inkwait')")
+        chk(('减少动态效果' if reduced else '') + '按钮结束后恢复原文案', done and
+            wait_facts('#bGallery').get('text') == '资产画廊', str(wait_facts('#bGallery')))
+        pg.ev("window.open=window.__waitOpen;delete window.__waitOpen;delete window.__waitWin")
+
+    gallery_wait(False, 'button_wait.png')
+    pg.cmd('Emulation.setEmulatedMedia',
+           {'features': [{'name': 'prefers-reduced-motion', 'value': 'reduce'}]})
+    time.sleep(.1)
+    gallery_wait(True, 'button_wait_reduced.png')
+    pg.cmd('Emulation.setEmulatedMedia', {'features': []})
+    pg.ev("render=window.__waitRender;delete window.__waitRender;__probe.api();__probe.poll(true)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8790)
     ap.add_argument('--cdp', type=int, default=8891)
     ap.add_argument('--win', default='1600,1000')
+    ap.add_argument('--wait-only', action='store_true', help='只跑异步等待动画判据')
     a = ap.parse_args()
     PANEL_PORT = a.port          # 单独存一份：下面有 `for a, to, txt in acts` 会覆盖 a
     win = tuple(int(x) for x in a.win.split(','))
@@ -160,6 +260,20 @@ def main():
             if (pg.ev("typeof LOADED!=='undefined'&&LOADED") or False):
                 break
             time.sleep(0.5)
+        if a.wait_only:
+            loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
+            chk('页面状态加载完成', loaded, f'LOADED={loaded}')
+            if loaded:
+                run_wait_probe(pg)
+            chk('等待探针全程无 JS 异常', not pg.exc, '; '.join(pg.exc[:3]))
+            print('\n截图: ' + os.path.relpath(OUT, ROOT))
+            if FAILS:
+                print(f'\n[FAIL] {len(FAILS)} 条等待动画判据判红：')
+                for x in FAILS:
+                    print('  - ' + x)
+                return 1
+            print('\n[PASS] 异步等待动画判据全绿')
+            return 0
         # 首屏必须落到机器真正停的那一步；固定从第 1 步打开会让全部完成的人
         # 先看到"先确认权威输入还在位"（2026-10-23 §187）。这里必须在下面
         # 五步点击循环之前量，否则量到的是探针自己切过去的步骤。
@@ -409,6 +523,9 @@ def main():
         time.sleep(1.2)   # 五步点完会触发 .snode.in / .ask.swap 的入场动画，等它们跑完再判
         chk('静止时零个动画在跑', (pg.ev("document.getAnimations().length") or 0) == 0,
             f"getAnimations={pg.ev('document.getAnimations().length')}")
+
+        run_wait_probe(pg)
+
         # 数据状态相关：preflight 因配置表过期判红时，第 1 步不能被锁死成只剩「重查」，
         # 卡点要把修复动作指到第 2 步（2026-10-17 用户：点完再查一次没反应，第一步也没处按）。
         why_now = pg.ev("document.getElementById('why').textContent") or ''

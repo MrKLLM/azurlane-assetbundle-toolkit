@@ -12889,3 +12889,20 @@ HTTP charset（响应是 `application/octet-stream`，二进制不经文本解�
 
 **涉及文件**：`scripts/pipeline_panel.py`（端口占用即复用）、
 `.agents/skills/windows-long-running-batch-detach/SKILL.md` v1.0.1。
+
+---
+
+## §223 控制台等待动画：`textContent` 注不进 HTML，CDP 的 DOM 节点也不能直接当布尔值（2026-11-24）
+
+**现象**：主屏回执只有“已提交，等结果…”，没有等待反馈；第一版探针在 DOM 已出现时仍报假红。
+
+**根因**：回执统一用 `textContent` 写入，既有 `inkWait()` 返回 HTML 字符串，直接赋值会显示字面标签；
+另外 CDP `Runtime.evaluate` 返回 DOM 节点时，Python 侧可能收到空对象，`if pg.ev(expr)` 把节点存在判成假。
+
+**修法与判据**：回执先 unhide，再用受控 DOM 节点插三墨点、`createTextNode()` 插文案；探针等待谓词显式
+`!!(...)`。验收必须同时量到 ①三个墨点节点 ②`inkdot` 动画处于 `running` ③结束后节点消失且原文案恢复
+④减少动态效果下 computed `animation-name=none`。真实任务在跑时先停探针轮询、临时冻结重绘再截图，
+产品代码不冻结渲染。判据与涉及文件见 **WF-56 追加（2026-11-24）**。
+
+**已排除的假设**：后端没返回、按钮没点中、浏览器不支持 CSS 动画；拦住 `fetch` 后回执节点与 WAAPI
+动画均实时可读，失败的是探针的真值转换。

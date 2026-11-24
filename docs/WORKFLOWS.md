@@ -5376,6 +5376,33 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 `scripts/deploy_gallery.py`（FILES 加 `loading.js`）、`scripts/diag/livebg_ui_probe.py`、
 `scripts/diag/shot_bgm_bar.py`。
 
+#### WF-56 追加（2026-11-24）：控制台异步等待统一三墨点
+
+**判据**
+
+- 用户触发的异步操作，没有真实百分比可报时统一显示 `inkWait` 三墨点；已有真实进度条
+  （航行条 / 背景标注四步发布）保持原样，不叠第二套假进度。
+- 等待态必须覆盖提交请求本身与请求返回后的轮询；成功、失败、关闭弹层都要清掉动画，
+  恢复按钮原文案，不能把“提交失败”留在永久转圈状态。
+- `prefers-reduced-motion:reduce` 下墨点仍在（保持等待语义），但 computed `animation-name`
+  必须为 `none`，`document.getAnimations()` 中不能有这些墨点的动画。
+- 探针走真实入口：键盘 `P → post()` 验回执、真实鼠标点顶栏按钮验按钮；只拦住 `fetch`
+  响应，不直接调 `showReceipt()` 或按钮处理器。专项命令：
+  `py -3 scripts/diag/panel_paper_probe.py --port 8795 --wait-only`。
+
+**踩坑记录**
+
+- `showReceipt()` 原来用 `textContent`，直接把 `inkWait()` 的 HTML 塞进去会显示成字面标签；
+  改为 `document.createTextNode()` 写文案、受控 DOM 节点写动画，避免把外部文本当 HTML。
+- CDP `Runtime.evaluate` 返回 DOM 节点时，Python 侧可能拿到空对象；等待谓词必须显式
+  `!!(...)`，不能把“节点已经出现”误判成假红。
+- 真有任务在跑时，8 秒轮询会重绘主屏并把探针截图覆盖成运行态；专项探针先停轮询并临时
+  冻结 `render()`，结束即恢复。产品代码不能照搬这个冻结动作。
+
+**涉及文件**
+
+`scripts/panel_page.html`、`scripts/diag/panel_paper_probe.py`（新增 `--wait-only`）。
+
 ### WF-57: 首屏长列表改分批渲染——首屏上限与“全量可达”必须成对判（2026-10-22）
 
 **触发**：首页 1,022 张卡一次同步建完，首屏遮罩看起来卡住、滚动发沉；要做“根治”而不是继续加兜底。

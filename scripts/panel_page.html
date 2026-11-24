@@ -752,7 +752,7 @@ header .kbd b{color:var(--ink-2)!important;font-weight:600}
 @keyframes inklinepulse{0%,100%{opacity:.35;transform:scaleX(.55)}50%{opacity:1;transform:scaleX(1)}}
 .eyebrow.run i{background:var(--run)!important;transform-origin:left;
   animation:inklinepulse 1.4s ease-in-out infinite!important}
-/* 局部等待：三颗墨点 + 文案；扫描/盘点这类没有字节可量的阶段用它，不假装百分比。 */
+/* 不定进度等待：三颗墨点 + 文案；没有真实百分比可报时统一用它，不假装进度。 */
 .inkwait{display:inline-flex;align-items:center;gap:7px;vertical-align:middle;
   font:400 10px/1.6 var(--font-mono)!important;color:var(--ink-3)!important}
 .inkwait i{width:5px;height:5px;border-radius:50%;background:var(--accent)!important;
@@ -828,6 +828,8 @@ header .kbd b{color:var(--ink-2)!important;font-weight:600}
 }
 .receipt[hidden]{display:none!important}
 .receipt.run{border-left-color:var(--run)!important;color:var(--run)!important}
+.receipt .inkwait{color:inherit!important;margin-right:7px}
+.receipt .inkwait i{background:currentColor!important}
 .receipt.good{border-left-color:var(--moss)!important;color:var(--moss)!important}
 .receipt.await{border-left-color:var(--ochre)!important;color:var(--ochre)!important}
 .receipt.bad{border-left-color:var(--fail)!important;color:var(--fail)!important}
@@ -1688,7 +1690,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
     <span id="viewnoteTx"></span>
     <button id="bBackCur" type="button" class="link2">去待办步骤</button>
   </div>
-  <p class="eyebrow" id="eyebrow"><i></i><span id="eyebrowTx">正在读盘…</span><span id="stepState" class="stepstate"></span></p>
+  <p class="eyebrow" id="eyebrow"><i></i><span id="eyebrowTx"><span class="inkwait"><i></i><i></i><i></i><em>正在读盘…</em></span></span><span id="stepState" class="stepstate"></span></p>
   <!-- 进度台：没在跑时 display:none，一个像素都不占（静止帧判据靠这个成立） -->
   <div class="gauge" id="gauge"></div>
   <h2 class="ask" id="ask">—</h2>
@@ -1699,7 +1701,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
   <div class="do" id="cta"></div>
   <!-- 回执：每个动作跑完都留一行结论（判绿/判红/待签字 + 用时）。
        以前点了「再查一次」界面一声不响，用户只能猜它到底跑没跑。 -->
-  <p class="receipt" id="receipt" hidden></p>
+  <p class="receipt" id="receipt" role="status" aria-live="polite" hidden></p>
   <p class="foot" id="scopeNote"></p>
 </main>
 
@@ -1733,7 +1735,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
     <div class="dhead">
       <h2>细节</h2>
       <div class="meters">
-        <span class="meter"><b>本次更新包</b><span id="fp">计算中</span></span>
+        <span class="meter"><b>本次更新包</b><span id="fp"><span class="inkwait"><i></i><i></i><i></i><em>计算中</em></span></span></span>
         <span class="meter"><b>范围</b><span id="scope">…</span></span>
         <span class="meter"><b>阶段</b><span id="prog">…</span></span>
         <span class="meter" id="mjob"><b>任务</b><span id="jobstat">空闲</span></span>
@@ -2528,7 +2530,11 @@ function sigOf(j){
 async function apiState(force){
   let j=null;
   try{ j=await (await fetch('/api/state')).json(); }
-  catch(e){ LOADERR=String(e); render(); setTimeout(apiState,2500); return; }
+  catch(e){
+    LOADERR=String(e); render();
+    $('#eyebrowTx').innerHTML=inkWait('读状态失败，2.5 秒后重试…');
+    setTimeout(apiState,2500); return;
+  }
   LOADERR=''; LOADED=true; S=j; S.state=S.state||{};
   /* 版本自检：页面拿到的 build 与内联的 MY_BUILD 不等 ⇒ 这个标签页比服务旧。
      2026-10-17 22:45 用户对着"已跑完 05 / 去第 5 步"的旧界面问了一整晚，
@@ -2549,6 +2555,7 @@ async function apiState(force){
        于是"永远旧"的探针页会把自己刷成死循环（2026-10-17 22:58 实测）。 */
     $('#warn').textContent='面板代码已更新（服务重启过），正在自动刷新…';
     $('#warn').classList.add('on');
+    $('#eyebrowTx').innerHTML=inkWait('面板代码已更新，正在自动刷新…');
     setTimeout(()=>location.replace('/'),350);
     return;
   }
@@ -3657,7 +3664,14 @@ function clip(s,n){
 }
 function showReceipt(text,kind){
   const el=$('#receipt'); if(!el) return;
-  el.textContent=text||''; el.hidden=!text;
+  el.hidden=!text; el.replaceChildren();
+  if(kind==='run'){
+    const wait=document.createElement('span');
+    wait.className='inkwait'; wait.setAttribute('aria-hidden','true');
+    wait.innerHTML='<i></i><i></i><i></i>';
+    el.append(wait);
+  }
+  if(text) el.append(document.createTextNode(String(text)));
   el.className='receipt'+(kind?' '+kind:'');
 }
 function labelFor(b){
@@ -3844,6 +3858,7 @@ $('#bNew').onclick=openNew;
 $$('#newmodal [data-nclose]').forEach(e=>e.onclick=closeNew);
 $('#newGo').onclick=async()=>{
   const b=$('#newGo'); b.disabled=true;
+  $('#newNote').innerHTML=inkWait('正在归档本轮状态…');
   let j=null;
   try{
     const r=await fetch('/api/newround',{method:'POST'});
@@ -3864,7 +3879,7 @@ $('#newGo').onclick=async()=>{
 };
 
 /* ── 背景标注复核台 ─────────────────────────────────────────────────── */
-let GL={data:null,picks:{},busy:false,pub:null,pubTimer:null};
+let GL={data:null,picks:{},busy:false,busyText:'',pub:null,pubTimer:null};
 var BGBUSY=false, BGBADGE_ONCE=false;
 function setBgBadge(n){
   const b=$('#bgLabelN'), v=Number(n)||0;
@@ -3925,7 +3940,7 @@ function closeBgLabel(){
   GL.pub=null;
   $('#bglabelmodal').classList.remove('on');
   $('#bglabelmodal').setAttribute('aria-hidden','true');
-  GL.busy=false;
+  GL.busy=false; GL.busyText='';
 }
 $('#bBgLabel').onclick=()=>openBgLabel();
 $$('#bglabelmodal [data-glclose]').forEach(e=>e.onclick=closeBgLabel);
@@ -3933,7 +3948,7 @@ $('#glAgree').onchange=updateGlButtons;
 
 async function loadBgReview(fresh){
   if(GL.busy) return;
-  GL.busy=true; updateGlButtons();
+  GL.busy=true; GL.busyText=''; updateGlButtons();
   GL.picks={};
   $('#glBody').innerHTML=inkWait('正在扫描 Output/Raw 与人工标注…（约十几秒）');
   try{
@@ -3948,7 +3963,7 @@ async function loadBgReview(fresh){
   }catch(e){
     $('#glBody').innerHTML='<div class="glok">读不到复核清单：'+esc(String(e))+'</div>';
     $('#glMsg').textContent='读不到复核清单';
-  }finally{ GL.busy=false; updateGlButtons(); }
+  }finally{ GL.busy=false; GL.busyText=''; updateGlButtons(); }
 }
 
 function renderBgReview(){
@@ -3998,8 +4013,8 @@ async function saveRootName(root, btn){
   if(GL.busy) return;
   const isManual=(GL.data&&GL.data.manual_roots||[]).some(r=>r.root===root);
   let finalMsg='';
-  GL.busy=true; updateGlButtons(); btn.disabled=true;
-  $('#glMsg').textContent='保存词根 '+root+' → '+cn+'，并重建背景索引…';
+  GL.busy=true; GL.busyText='保存词根 '+root+' → '+cn+'，并重建背景索引…';
+  updateGlButtons(); btn.disabled=true;
   try{
     const j=await (await fetch('/api/bgrootnames',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({names:{[root]:cn}})})).json();
@@ -4025,7 +4040,7 @@ async function saveRootName(root, btn){
   }catch(e){
     finalMsg='保存失败：'+e;
   }finally{
-    GL.busy=false; updateGlButtons();
+    GL.busy=false; GL.busyText=''; updateGlButtons();
     if(finalMsg) $('#glMsg').textContent=finalMsg;
   }
 }
@@ -4065,12 +4080,15 @@ function updateGlButtons(){
   if($('#glDraft')) $('#glDraft').disabled=GL.busy||!d||picks===0;
   if($('#glRefresh')) $('#glRefresh').disabled=GL.busy;
   $$('#glBody [data-rootname]').forEach(b=>b.disabled=GL.busy);
-  if($('#glMsg')) $('#glMsg').textContent=GL.busy?'处理中…':
-    (!d?'—':(left?('还有 '+left+' 张未判'):
-      (d.pending===0
-        ? (picks?('全部已判，有 '+picks+' 个新选择待保存/发布')
-                 :'场景已全部判过，无需再发布；词根命名请逐行点「保存/更新」')
-        :'全部已判，可以发布')));
+  if($('#glMsg')){
+    if(GL.busy&&GL.busyText) $('#glMsg').innerHTML=inkWait(GL.busyText);
+    else $('#glMsg').textContent=GL.busy?'处理中…':
+      (!d?'—':(left?('还有 '+left+' 张未判'):
+        (d.pending===0
+          ? (picks?('全部已判，有 '+picks+' 个新选择待保存/发布')
+                   :'场景已全部判过，无需再发布；词根命名请逐行点「保存/更新」')
+          :'全部已判，可以发布')));
+  }
 }
 
 function renderPubProgress(step,total,title,state){
@@ -4086,7 +4104,7 @@ function renderPubProgress(step,total,title,state){
 }
 function pubFail(msg,detail){
   if(GL.pubTimer){ clearInterval(GL.pubTimer); GL.pubTimer=null; }
-  GL.pub=null; GL.busy=false;
+  GL.pub=null; GL.busy=false; GL.busyText='';
   $('#glMsg').textContent=msg||'发布失败';
   if(detail){ $('#glMsg').title=String(detail).slice(0,500); }
   updateGlButtons();
@@ -4114,8 +4132,9 @@ async function pollBgPublish(job,total){
 }
 async function saveBgChars(publish){
   if(!publish && !Object.keys(GL.picks).length) return;
-  GL.busy=true; updateGlButtons();
-  $('#glMsg').textContent=publish?'保存并发布中…（会重建背景索引与缩略图）':'保存草稿中…';
+  GL.busy=true;
+  GL.busyText=publish?'保存并发布中…（会重建背景索引与缩略图）':'保存草稿中…';
+  updateGlButtons();
   if(publish) renderPubProgress(0,4,'准备中','running');
   try{
     const r=await fetch('/api/bgchars',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -4145,7 +4164,7 @@ async function saveBgChars(publish){
   }catch(e){
     $('#glMsg').textContent='提交失败：'+e;
   }finally{
-    if(!GL.pub){ GL.busy=false; updateGlButtons(); }
+    if(!GL.pub){ GL.busy=false; GL.busyText=''; updateGlButtons(); }
   }
 }
 $('#glRefresh').onclick=()=>loadBgReview(true);
@@ -4180,32 +4199,41 @@ function armClean(btn){
   if(inp) inp.oninput=()=>{ c.querySelector('[data-go]').disabled = inp.value.trim()!=='DELETE'; };
   c.querySelector('[data-go]').onclick=async()=>{
     c.querySelector('[data-go]').disabled=true;
+    c.innerHTML=inkWait('正在提交清理…');
     try{
       const r=await fetch('/api/cleanup/run',{method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({target:key,confirm:inp?inp.value.trim():'DELETE'})});
       const j=await r.json();
-      if(j.error){ $('#warn').textContent=j.error; $('#warn').classList.add('on'); return; }
-      c.innerHTML='<span class="dim">清理中…（好了自动刷新两边的数字）</span>';
+      if(j.error){
+        c.innerHTML='<span class="bad">'+esc(j.error)+'</span>';
+        $('#warn').textContent=j.error; $('#warn').classList.add('on'); return;
+      }
+      c.innerHTML=inkWait('清理中…（好了自动刷新两边的数字）');
       if(!CLEAN_POLL) CLEAN_POLL=setInterval(async()=>{
         const jj=await (await fetch('/api/cleanup')).json();
         if(!jj.running){ clearInterval(CLEAN_POLL); CLEAN_POLL=null; renderClean(jj); loadDisk(false); }
       },1500);
-    }catch(e){ $('#warn').textContent=String(e); $('#warn').classList.add('on'); }
+    }catch(e){
+      c.innerHTML='<span class="bad">清理没起来：'+esc(String(e))+'</span>';
+      $('#warn').textContent=String(e); $('#warn').classList.add('on');
+    }
   };
 }
 async function loadClean(){
+  $('#cleanList').innerHTML=inkWait('读取清理清单…');
   try{ renderClean(await (await fetch('/api/cleanup')).json()); }
   catch(e){ $('#cleanList').innerHTML='<span class="dim">读不到：'+esc(String(e))+'</span>'; }
 }
 $('#bScan').onclick=async e=>{
-  e.target.disabled=true; e.target.textContent='扫描中…';
+  const b=e.currentTarget, label=b.textContent;
+  b.disabled=true; b.innerHTML=inkWait('扫描中…');
   try{
     const r=await fetch('/api/scan',{method:'POST'});
     const j=await r.json();
     if(j.error) $('#warn').textContent=j.error, $('#warn').classList.add('on');
     else { tail(j.id); loadDisk(false); }
-  }finally{ e.target.disabled=false; e.target.textContent='重扫清单'; }
+  }finally{ b.disabled=false; b.textContent=label; }
 };
 $('#bClear').onclick=()=>{ LINES=[]; $('#log').textContent=''; };
 $('#chips').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return;
@@ -4241,7 +4269,7 @@ addEventListener('keydown',e=>{ if(e.key==='Escape' && $('#selfmodal').classList
 $('#bSelf').onclick=async()=>{
   selfModal(true);
   const box=$('#selfBody');
-  box.innerHTML='<span style="color:var(--ink-3)">检查中…</span>';
+  box.innerHTML=inkWait('检查中…');
   try{
     const r=await (await fetch('/api/selfcheck')).json();
     const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -4255,7 +4283,7 @@ $('#bSelf').onclick=async()=>{
 $('#bGallery').onclick=async()=>{
   const b=$('#bGallery'), t=b.textContent;
   const w=window.open('about:blank','_blank');
-  b.disabled=true; b.textContent='打开中…';
+  b.disabled=true; b.innerHTML=inkWait('打开中…');
   try{
     const r=await (await fetch('/api/gallery')).json();
     if(r.ok && w){ w.location.replace(r.url); }
