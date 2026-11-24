@@ -5679,6 +5679,33 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 - **涉及文件**：`scripts/pipeline_panel.py`（`load_state_retry`）、
   `scripts/diag/test_pipeline_gating.py`、`docs/TROUBLESHOOTING.md §220`。
 
+#### WF-61 追加（2026-11-24）：日志跟随只由用户意图暂停 + “跳到最新”
+
+**判据**
+
+- 默认 `follow=true`；新日志到来时 `renderLog()` 必须把 `#log` 滚到底，底部按钮隐藏。
+- 只有日志框收到真实滚轮、滚动条 pointer、触摸滑动或翻页键时才允许暂停跟随；
+  打开抽屉、布局变化、程序设置 `scrollTop` 不属于用户意图，不能把跟随关掉。
+- 离开底部超过 24px 时显示“↓ 跳到最新”；点击后同时回到底部并恢复 `follow=true`。
+- 暂停期间追加日志不抢阅读位置；恢复后新日志继续自动到底。重开细节时若仍在跟随状态，
+  直接定位最新。
+- 专项命令：`py -3 scripts/diag/panel_paper_probe.py --port 8795 --log-only`；
+  桌面与 390px 窄屏都跑。探针用真实滚轮与真实按钮点击，先用 `elementFromPoint` 自证命中日志框。
+
+**踩坑记录**
+
+- 旧逻辑在 `scroll` 事件里看到“不在底部”就暂停，无法区分用户上翻与布局/程序滚动；
+  根因修法是增加 `logUserIntent`，由用户输入事件置位，`scroll` 只消费这次意图。
+- 窄屏探针先撞到自动弹出的背景标注弹层，滚轮实际落在 veil 上；专项探针要先关自动弹层。
+  重开细节用真实 `D` 键，不假设窄屏顶栏按钮一定可点。
+- `scrollHeight==scrollTop==clientHeight==0` 会让“距底部 ≤24”恒真；重开判据必须同时要求
+  `clientHeight>0`，否则隐藏/零尺寸日志会被误判成“已经到底”。
+
+**涉及文件**
+
+`scripts/panel_page.html`、`scripts/diag/panel_paper_probe.py`（新增 `--log-only`）、
+`docs/TROUBLESHOOTING.md §224`。
+
 ### WF-62: 台账闸门口径变更（误判修复）流程（2026-11-13）
 
 **判据**

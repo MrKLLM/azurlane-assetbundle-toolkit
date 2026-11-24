@@ -1183,6 +1183,12 @@ pre{
 }
 pre .good{color:#A9C096!important}
 pre .bad{color:#E08A69!important}
+.logwrap{position:relative}
+.logbottom{
+  position:absolute!important;right:10px;bottom:10px;z-index:2;
+  background:#221E19!important;border-color:#574E42!important;color:#E9E1D2!important;
+}
+.logbottom[hidden]{display:none!important}
 .logpane{background:#14110E!important;border-color:#14110E!important;color:#D9D0C0!important}
 .logpane .ph{color:#A79C8B!important;border-bottom-color:#3A342B!important}
 .logpane button{color:#B8AE9C!important;border-color:#3A342B!important}
@@ -1781,7 +1787,11 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
           <button class="chip" data-f="bad">只看红</button>
           <button class="chip" data-f="await">等你签字</button>
           <button class="chip" data-f="stage">只看阶段行</button><i id="chipmark"></i></div>
-        <pre id="log">等待任务</pre>
+        <div class="logwrap">
+          <pre id="log" tabindex="0">等待任务</pre>
+          <button id="bLogBottom" class="mini ghost logbottom" type="button"
+                  title="回到日志底部并恢复跟随" hidden>↓ 跳到最新</button>
+        </div>
         <div style="display:flex;gap:8px;margin-top:9px;align-items:center">
           <button id="bForce" class="mini ghost">缓存：按指纹复用</button>
           <span class="dim" id="jobinfo" style="font-size:11.5px">—</span></div>
@@ -3738,9 +3748,10 @@ function finishReceipt(){
 }
 window.tail=async function(id){
   curJob=id; off=0; LINES=[]; $('#log').textContent=''; $('#jobinfo').textContent='任务 '+id;
+  if(follow) logBottom(); else updateLogBottom();
   if(timer) clearInterval(timer); timer=setInterval(pump,1100); pump();
 };
-let LINES=[], FILT='all';
+let LINES=[], FILT='all', logUserIntent=false;
 function colorize(t){
   return esc(t).replace(/(✅[^\n]*|判绿[^\n]*)/g,'<span class="good">$1</span>')
                .replace(/(❌[^\n]*|!![^\n]*)/g,'<span class="bad">$1</span>');
@@ -3754,7 +3765,7 @@ function logHit(l){
 function renderLog(){
   $('#log').innerHTML=LINES.filter(logHit).map(colorize).join('\n') ||
     '<span class="dim">（这个筛选下暂时没有行）</span>';
-  if(follow) $('#log').scrollTop=$('#log').scrollHeight;
+  if(follow) logBottom(); else updateLogBottom();
 }
 async function pump(){
   if(!curJob) return;
@@ -3771,15 +3782,30 @@ async function pump(){
        重扫前的「清单滞后」（2026-11-20 用户实测）。 */
     loadDisk(false); }
 }
+function logAtBottom(l){ return l.scrollHeight-l.scrollTop-l.clientHeight<=24; }
+function updateLogBottom(){
+  const b=$('#bLogBottom'); if(b) b.hidden=logAtBottom($('#log'));
+}
+function logBottom(){
+  const l=$('#log'); l.scrollTop=l.scrollHeight; updateLogBottom();
+}
 function followUI(){ const b=$('#bFollow'); if(!b) return;
-  b.textContent=follow?'● 跟随中':'○ 已暂停'; b.classList.toggle('on',follow); }
-function logBottom(){ const l=$('#log'); l.scrollTop=l.scrollHeight; }
+  b.textContent=follow?'● 跟随中':'○ 已暂停'; b.classList.toggle('on',follow); updateLogBottom(); }
 $('#bFollow').onclick=()=>{ follow=!follow; followUI();
   /* 从「已暂停」点回来必须立刻到底：以前只改文字，要等下一行才滚，
      日志停下来时看着像没反应（2026-11-20 用户反馈）。 */
   if(follow) logBottom(); };
-$('#log').onscroll=()=>{ const l=$('#log');
-  if(follow && l.scrollHeight-l.scrollTop-l.clientHeight>24){ follow=false; followUI(); } };
+$('#bLogBottom').onclick=()=>{ follow=true; logUserIntent=false; followUI(); logBottom(); };
+const logEl=$('#log');
+logEl.onwheel=()=>{ logUserIntent=true; };
+logEl.onpointerdown=()=>{ logUserIntent=true; };
+logEl.ontouchmove=()=>{ logUserIntent=true; };
+logEl.onkeydown=e=>{ if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))
+  logUserIntent=true; };
+logEl.onscroll=()=>{
+  if(logUserIntent&&follow&&!logAtBottom(logEl)){ follow=false; followUI(); }
+  logUserIntent=false; updateLogBottom();
+};
 followUI();
 
 /* ── 盘面与清单：懒加载 + 轮询取后台计算结果 ───────────────────────────
@@ -3871,6 +3897,7 @@ $('#newGo').onclick=async()=>{
   PENDING=null; LASTSTEP=null; mounted.clear();
   const lg=$('#log'); if(lg) lg.textContent='';
   const rc=$('#receipt'); if(rc){ rc.hidden=true; rc.textContent=''; }
+  logBottom();
   closeNew();
   await apiState(true);
   step=1; render();
@@ -4235,7 +4262,7 @@ $('#bScan').onclick=async e=>{
     else { tail(j.id); loadDisk(false); }
   }finally{ b.disabled=false; b.textContent=label; }
 };
-$('#bClear').onclick=()=>{ LINES=[]; $('#log').textContent=''; };
+$('#bClear').onclick=()=>{ LINES=[]; $('#log').textContent=''; updateLogBottom(); };
 $('#chips').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return;
   FILT=b.dataset.f; $$('#chips .chip').forEach(x=>x.classList.toggle('on',x===b));
   chipMark(); renderLog(); };
@@ -4245,6 +4272,7 @@ $('#bHelp').onclick=()=>$('#help').classList.add('on');
 /* 「细节」抽屉：弹簧推入（高阻尼、不过冲 —— 右侧抽屉过冲会在边上闪出一条缝，
    那是 bug 不是物理）。关掉时把焦点还给主屏。 */
 function openDetail(){ bgHeal(); $('#detail').classList.add('on');
+  if(follow) logBottom();
   loadDisk(false);
   const b=$('#detail .body');
   if(CALM){ b.style.transform=''; return; }

@@ -23,6 +23,7 @@
   py -3 scripts/diag/panel_paper_probe.py --port 8790
   py -3 scripts/diag/panel_paper_probe.py --port 8790 --win 1600,1000
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --wait-only
+  py -3 scripts/diag/panel_paper_probe.py --port 8795 --log-only
 
 退出码: 0 全绿；1 有判红（逐条打印）。
 """
@@ -234,12 +235,112 @@ def run_wait_probe(pg):
     pg.ev("render=window.__waitRender;delete window.__waitRender;__probe.api();__probe.poll(true)")
 
 
+def run_log_follow_probe(pg):
+    print('\n── 日志跟随与跳到最新 ─────────────────────────')
+    chk('日志默认跟随开启', pg.ev("follow") is True, str(pg.ev("follow")))
+    pg.ev("""(()=>{window.__logSave={lines:LINES.slice(),filt:FILT,follow:follow,off:off};
+      if(timer){clearInterval(timer);timer=null;}curJob=null;__probe.stop();logUserIntent=false;})()""")
+    if not pg.ev("document.getElementById('detail').classList.contains('on')"):
+        pg.ev("document.getElementById('bDetail').click()")
+        time.sleep(.4)
+    pg.ev("if(document.getElementById('bglabelmodal').classList.contains('on'))closeBgLabel()")
+    time.sleep(.2)
+
+    def click_at(sel):
+        r = pg.ev("JSON.stringify((()=>{const r=document.querySelector(%s).getBoundingClientRect();"
+                  "return {x:r.left+r.width*.5,y:r.top+r.height*.5};})())" % json.dumps(sel))
+        p = json.loads(r)
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': p['x'], 'y': p['y']})
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': p['x'], 'y': p['y'],
+                                            'button': 'left', 'clickCount': 1})
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': p['x'], 'y': p['y'],
+                                            'button': 'left', 'clickCount': 1})
+
+    def facts():
+        return pg.ev("""(()=>{const l=document.getElementById('log'),b=document.getElementById('bLogBottom');
+          const r=b.getBoundingClientRect();return {follow:follow,atBottom:logAtBottom(l),
+            hidden:b.hidden,display:getComputedStyle(b).display,width:r.width,
+            top:l.scrollTop,height:l.scrollHeight,client:l.clientHeight};})()""") or {}
+
+    def wait_for(expr, timeout=3):
+        for _ in range(int(timeout / .05)):
+            if pg.ev(expr):
+                return True
+            time.sleep(.05)
+        return False
+
+    pg.ev("LINES=Array.from({length:120},(_,i)=>'probe log line '+i);FILT='all';follow=true;followUI();renderLog()")
+    f = facts()
+    chk('新日志默认跟随并停在底部', f.get('follow') is True and f.get('atBottom') is True,
+        str(f))
+    chk('跟随到底时“跳到最新”按钮隐藏',
+        f.get('hidden') is True and f.get('display') == 'none', str(f))
+
+    pg.ev("document.getElementById('log').scrollIntoView({block:'center'})")
+    time.sleep(.2)
+    r = json.loads(pg.ev("JSON.stringify((()=>{const r=document.getElementById('log').getBoundingClientRect();"
+                              "return {x:r.left+r.width*.5,y:r.top+r.height*.5};})())"))
+    hit = pg.ev("(()=>{const e=document.elementFromPoint(%s,%s);"
+                "return !!(e&&e.closest('#log'));})()" % (r['x'], r['y']))
+    chk('滚轮命中日志框而不是外层抽屉', hit, str(r))
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': r['x'], 'y': r['y']})
+    time.sleep(.05)
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseWheel', 'x': r['x'], 'y': r['y'],
+                                        'deltaX': 0, 'deltaY': -800})
+    paused = wait_for("follow===false")
+    f = facts()
+    chk('用户主动上翻才暂停跟随', paused and f.get('atBottom') is False, str(f))
+    chk('离开底部后“跳到最新”按钮可见',
+        f.get('hidden') is False and f.get('display') != 'none' and (f.get('width') or 0) > 0,
+        str(f))
+    pg.shot('log_jump_latest.png')
+
+    pg.ev("LINES.push('probe newer line');renderLog()")
+    f = facts()
+    chk('暂停期间来了新日志也不会抢走当前阅读位置',
+        f.get('follow') is False and f.get('atBottom') is False and f.get('hidden') is False,
+        str(f))
+
+    click_at('#bLogBottom')
+    resumed = wait_for("follow===true&&logAtBottom(document.getElementById('log'))")
+    f = facts()
+    chk('点“跳到最新”回到底部并恢复跟随',
+        resumed and f.get('atBottom') is True and f.get('hidden') is True, str(f))
+
+    pg.ev("logUserIntent=false;document.getElementById('log').scrollTop=0")
+    time.sleep(.15)
+    f = facts()
+    chk('布局/程序滚动不会误暂停跟随', f.get('follow') is True, str(f))
+    pg.ev("renderLog()")
+
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyDown', 'key': 'Escape', 'code': 'Escape',
+                                      'windowsVirtualKeyCode': 27, 'nativeVirtualKeyCode': 27})
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyUp', 'key': 'Escape', 'code': 'Escape',
+                                      'windowsVirtualKeyCode': 27, 'nativeVirtualKeyCode': 27})
+    time.sleep(.4)
+    pg.ev("logUserIntent=false;document.getElementById('log').scrollTop=0")
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyDown', 'key': 'd', 'code': 'KeyD',
+                                      'windowsVirtualKeyCode': 68, 'nativeVirtualKeyCode': 68})
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyUp', 'key': 'd', 'code': 'KeyD',
+                                      'windowsVirtualKeyCode': 68, 'nativeVirtualKeyCode': 68})
+    reopened = wait_for("document.getElementById('detail').classList.contains('on')&&"
+                        "document.getElementById('log').clientHeight>0&&"
+                        "logAtBottom(document.getElementById('log'))")
+    chk('跟随状态下重新打开细节直接定位最新', reopened and pg.ev("follow") is True,
+        str(facts()))
+
+    pg.ev("""(()=>{LINES=window.__logSave.lines;FILT=window.__logSave.filt;follow=window.__logSave.follow;
+      off=window.__logSave.off;logUserIntent=false;renderLog();followUI();delete window.__logSave;
+      __probe.api();__probe.poll(true);})()""")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8790)
     ap.add_argument('--cdp', type=int, default=8891)
     ap.add_argument('--win', default='1600,1000')
     ap.add_argument('--wait-only', action='store_true', help='只跑异步等待动画判据')
+    ap.add_argument('--log-only', action='store_true', help='只跑日志跟随与跳到最新判据')
     a = ap.parse_args()
     PANEL_PORT = a.port          # 单独存一份：下面有 `for a, to, txt in acts` 会覆盖 a
     win = tuple(int(x) for x in a.win.split(','))
@@ -260,6 +361,20 @@ def main():
             if (pg.ev("typeof LOADED!=='undefined'&&LOADED") or False):
                 break
             time.sleep(0.5)
+        if a.log_only:
+            loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
+            chk('页面状态加载完成', loaded, f'LOADED={loaded}')
+            if loaded:
+                run_log_follow_probe(pg)
+            chk('日志探针全程无 JS 异常', not pg.exc, '; '.join(pg.exc[:3]))
+            print('\n截图: ' + os.path.relpath(OUT, ROOT))
+            if FAILS:
+                print(f'\n[FAIL] {len(FAILS)} 条日志跟随判据判红：')
+                for x in FAILS:
+                    print('  - ' + x)
+                return 1
+            print('\n[PASS] 日志跟随与跳到最新判据全绿')
+            return 0
         if a.wait_only:
             loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
             chk('页面状态加载完成', loaded, f'LOADED={loaded}')
@@ -663,6 +778,7 @@ def main():
         chk('细节里有日志与最近任务',
             bool(pg.ev("!!document.getElementById('log')")) and
             (pg.ev("document.querySelectorAll('#runs tr').length") or 0) > 0)
+        run_log_follow_probe(pg)
         # 悬停语言：用户在细节界面"挺满意"的就是这一套，写成判据防回归 ——
         #   ① 阶段卡：表面**抬一档**（换底色），transform 永不动；
         #   ② 左侧 2px 墨条变深（强调靠一道细线，不靠发光）；

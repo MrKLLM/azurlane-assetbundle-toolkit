@@ -760,6 +760,19 @@
   等待谓词写成 `!!(release&&document.querySelector(...))`，否则节点已出现也会假红。
 - **有真实后台任务时先隔离探针噪声**：停页面轮询、临时冻结无关 `render()`，截图后立即恢复；
   不要把产品代码改成“测试时停止刷新”。等待动画与真实进度条不要叠两套。
+
+### 自动滚动跟随：用户意图与程序滚动分开（2026-11-24）
+
+- **`scroll` 事件不代表用户操作**：打开抽屉、布局重排、程序设置 `scrollTop` 都会触发它。
+  自动跟随要由 wheel / pointer / touch / 翻页键先置“用户意图”，`scroll` 只消费这次意图；
+  否则默认跟随会被系统自己的滚动悄悄关掉。
+- **回底按钮必须同时恢复跟随**：离开底部时显示，点击后 `scrollTop=scrollHeight` 并置
+  `follow=true`；只滚到底但仍是 paused，下一行又会离开视野。
+- **真实滚轮探针先自证命中**：`scrollIntoView()` 后用 `elementFromPoint()` 确认目标就是日志框；
+  自动弹层 veil、外层抽屉滚动都会让“发了滚轮但没滚被测容器”假红。窄屏重开抽屉优先用
+  真实快捷键，不假设顶栏按钮可点。
+- **零尺寸不算到底**：`scrollHeight=scrollTop=clientHeight=0` 时“距底部 ≤24”恒真；
+  验收回底必须同时断言 `clientHeight>0`，并检查按钮 computed display 与几何宽度。
   阳性对照必须让旧逻辑在旧值下复现故障；只改 `init` 默认值却保留旧键恢复不算修复。
   本项目 `gallery_fold_probe.py` 覆盖旧键 `'0'`，用 hidden/计算 display/非零几何/aria 联合判定。
 
