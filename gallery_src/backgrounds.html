@@ -62,10 +62,11 @@ header .sp{flex:1}
 .q{-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
 html.has-sitebg .q{-webkit-backdrop-filter:blur(24px) saturate(1.6)!important;
   backdrop-filter:blur(24px) saturate(1.6)!important}
-/* 每个筛选维度独占一行：行名固定在左侧，选项在右侧流式换行，避免压成细长的一串。 */
+/* 标签常驻：每行有固定标签列，选项只在右侧自己的容器里换行。 */
 .fbar{display:grid;gap:8px;margin:0 0 12px}
 .grp{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;align-items:start;margin:0}
 .grp .chipset{display:flex;min-width:0;gap:6px;flex-wrap:wrap;align-items:center}
+.grp .chip{flex:0 0 auto}
 /* 分组标签与 chip 分工：方角 / 700 字重的行名，不像右侧可点胶囊。 */
 .grp>span:not(.chip){font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--txt2);
   padding:4px 8px;border-radius:7px;white-space:nowrap;margin-top:3px;
@@ -264,8 +265,8 @@ html.has-sitebg .q{-webkit-backdrop-filter:blur(24px) saturate(1.6)!important;
 </header>
 
 <div class="wrap">
-  <div class="tools"><span class="chip" id="cFav" title="只看已收藏的背景图" style="align-self:center">★ 只看收藏<b id="favN">0</b></span><input class="q" id="q" placeholder="搜中文名 / 英文资源名 / 系列名   （/ 聚焦）" autocomplete="off"><button class="foldbtn" id="foldBtn" aria-expanded="true" title="展开 / 收起命名档·画面·类目筛选（仅本次页面）">筛选<b class="n" id="foldN" hidden>0</b><i class="arw">▾</i></button></div>
-  <div class="fbar foldable" id="fMore">
+  <div class="tools"><span class="chip" id="cFav" title="只看已收藏的背景图" style="align-self:center">★ 只看收藏<b id="favN">0</b></span><input class="q" id="q" placeholder="搜中文名 / 英文资源名 / 系列名   （/ 聚焦）" autocomplete="off"></div>
+  <div class="fbar" id="fMore">
     <div class="grp" id="gTier"><span>命名档</span><div class="chipset"></div></div>
     <div class="grp" id="gChar" hidden><span>画面</span><div class="chipset"></div></div>
     <div class="grp" id="gGroup"><span>类目</span><div class="chipset"></div></div>
@@ -413,7 +414,6 @@ function apply(){
   $('sub').textContent=view.length+' / '+ALL.length+' 张 · '
     +['exact','baked','inferred','none'].map(t=>TIER[t]+' '+(META.counts[t]||0)).join(' · ');
   paintHint();
-  if(window.foldBadge)foldBadge();
 }
 function paintHint(){
   const h=$('gHint'), hid=META.char?charHidden():0;
@@ -720,18 +720,6 @@ addEventListener('keydown',e=>{
 });
 if(!REDUCE){/* 动效本身已由 token 收在 0.2~0.34s，这里只是给"减少动效"偏好留一个钩子 */}
 boot();
-
-// shown 是默认筛选，不计额外生效数；gHint 始终留在折叠区外。
-(function(){
-  const btn=document.getElementById('foldBtn'), more=document.getElementById('fMore'), n=document.getElementById('foldN');
-  const set=(open,animate)=>{ more.hidden=!open; btn.setAttribute('aria-expanded',String(open));
-    more.classList.toggle('open',!!(open&&animate)); };
-  set(true,false);
-  btn.onclick=()=>set(more.hidden,true);
-  window.foldBadge=()=>{ const c=(fTier?1:0)+(fChar&&fChar!=='shown'?1:0)+(fGroup?1:0)+(fSub?1:0);
-    n.hidden=!c; n.textContent=c; };
-  foldBadge();
-})();
 
 /* 材质说明（2026-10-13）：搜索框自带一层 CSS blur(20px) saturate(1.6)（"湿玻璃"），
    但本页**不挂任何折射盒**——2026-10-11 用户实机：页头那条带子"和首页一样是一条杠"。

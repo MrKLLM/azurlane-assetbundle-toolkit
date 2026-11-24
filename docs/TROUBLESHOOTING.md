@@ -12825,3 +12825,37 @@ HTTP charset（响应是 `application/octet-stream`，二进制不经文本解�
 
 **涉及文件**：`scripts/pipeline_panel.py`（`new_round()` / `load_state_retry()`）、
 `scripts/diag/test_pipeline_gating.py`（面板新一轮回归）、`docs/WORKFLOWS.md` WF-61 追加。
+
+## §221 背景库筛选「一点就消失 / 标签穿插」：容器选择器缺位 + 折叠区吞点击（2026-11-24）
+
+**现象**：用户截图里「确定 / 画面 / 类目」行名与选项交错，像点标签后整片筛选会消失。
+
+**根因**：
+- `backgrounds.html` 的 `.chipset` 容器在 markup 与 `buildChips()` 里都存在，但 CSS 只给
+  `.grp .chipset` 写了布局，**没有把 `.chipset` 放进 `.grp` 的网格轨道声明**。
+  历史版本 `.grp{display:inline-flex}` 时子节点天然并排，后来改成
+  `.grp{display:grid;grid-template-columns:78px minmax(0,1fr)}` 后仍漏了
+  `.grp>.chipset{grid-column:2}`；auto-placement 于是把 chip 放进第一列，标签又被挤到
+  下一格，形成截图中的「每颗占一行、行名穿插」。主 CSS 与历史实现都验过，不是站用背景样式覆盖。
+- 筛选区仍挂 `foldable` / `foldBtn`，常驻控件点击经过整个筛选容器；一旦处于收起态，
+  用户看到的就是整组标签消失，而不是“只更新结果”。旧探针只断言“默认展开 / 能手动收起”，
+  没有覆盖「点击标签后容器仍在、位置不变」，所以全绿也会漏掉这次症状。
+
+**修法**：
+- 用户选择「整齐常驻」：背景库移除筛选折叠入口与 `.foldable` 行为，三组标签始终可见。
+- `.grp>.chipset{grid-column:2}` 明确指定右列，`.grp .chip{flex:0 0 auto}` 防胶囊被压扁；
+  窄屏仍按原媒体查询把标签与选项改成上下两行。
+- `apply()` 只重建卡片网格，不再调用 `foldBadge()`；筛选 chip 本身只建一次、就地改 `.on`。
+  不改命名分档、角色标注口径、类目细分或搜索字段。
+
+**判据**：`gallery_fold_probe.py --only backgrounds` 新增真实入口点击与 DOM 几何断言：
+2560px 三行选项同 y、每行高 31px；点「确定」后容器 visible、位置完全不变、原 chip 仍在 DOM，
+结果从默认 1146 变成 284 的「确定」档 91 张（默认角色筛选仍生效）；390px 无横向溢出。
+旧 `gallery.fold.backgrounds=0` 刷新后仍常驻。`bg_page_probe.py` 全量回归通过；
+共享 `fold_state` 改好后 `gallery_fold_probe.py --only index` 复跑全绿。
+
+**已排除的假设**：数据缺字段、chip 重建、站用背景 `!important`、夜主题与折叠状态持久化；
+都不是这次布局症状的根因。后者只决定筛选区是否可见，不解释标签为何插进选项列。
+
+**涉及文件**：`gallery_src/backgrounds.html`、`scripts/diag/gallery_fold_probe.py`、
+`docs/TROUBLESHOOTING.md`、技能 `headless-chrome-cdp-batch-export` v1.8.32。

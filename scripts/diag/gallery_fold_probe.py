@@ -84,13 +84,16 @@ def new_page(page, port):
 
 
 def fold_state(pg, panel, expanded=True):
+    if expanded:
+        return pg.ev("""(()=>{const e=document.getElementById(%s), b=document.getElementById('foldBtn');
+          if(!e) return false;
+          const r=e.getBoundingClientRect(), s=getComputedStyle(e);
+          return e.hidden===false && s.display!=='none' && s.visibility==='visible' &&
+            r.width>0 && r.height>0 && (!b || b.getAttribute('aria-expanded')==='true');})()"""
+            % json.dumps(panel))
     return pg.ev("""(()=>{const e=document.getElementById(%s), b=document.getElementById('foldBtn');
-      if(!e||!b) return false;
-      const r=e.getBoundingClientRect(), s=getComputedStyle(e);
-      return %s ? e.hidden===false && s.display!=='none' && s.visibility==='visible' &&
-        r.width>0 && r.height>0 && b.getAttribute('aria-expanded')==='true'
-        : e.hidden===true && s.display==='none' && b.getAttribute('aria-expanded')==='false';})()"""
-        % (json.dumps(panel), json.dumps(expanded)))
+      return !!e && !!b && e.hidden===true && getComputedStyle(e).display==='none' &&
+        b.getAttribute('aria-expanded')==='false';})()""" % json.dumps(panel))
 
 
 def check_narrow(pg, page, panel):
@@ -105,7 +108,7 @@ def check_narrow(pg, page, panel):
                       'html:document.documentElement.scrollWidth, body:document.body.scrollWidth})')
         ck('390px 无横向溢出', pg.ev("innerWidth===390 && Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)<=document.documentElement.clientWidth"), sizes)
         ck('390px 高频控件有尺寸且不越过左右边界', pg.ev("""(()=>{
-          const nodes=[document.getElementById('foldBtn'),...document.querySelectorAll(%s)];
+          const nodes=[document.getElementById('foldBtn'),...document.querySelectorAll(%s)].filter(Boolean);
           return nodes.length>1 && nodes.every(e=>{if(!e) return false;
             const r=e.getBoundingClientRect(), s=getComputedStyle(e);
             return !e.hidden && s.display!=='none' && s.visibility==='visible' && r.width>0 && r.height>0 &&
@@ -155,17 +158,45 @@ def check_index(port):
 def check_backgrounds(port):
     print('[backgrounds]')
     with new_page('backgrounds.html', port) as pg:
-        ck('干净 profile 无旧折叠键', pg.ev("localStorage.getItem('gallery.fold.backgrounds')===null"))
-        ck('默认展开（高频筛选真可见）', fold_state(pg, 'fMore'))
-        ck('gHint 常驻不折叠', pg.ev("document.getElementById('gHint').hidden===false && document.getElementById('gHint').textContent.includes('藏')"))
-        pg.ev("document.querySelector('#gTier .chipset .chip:nth-child(2)').click()")
-        ck('命名档筛选上徽标', pg.ev("document.getElementById('foldN').hidden===false && document.getElementById('foldN').textContent==='1'"))
-        pg.ev("document.getElementById('foldBtn').click()")
-        ck('点一下收起', fold_state(pg, 'fMore', False))
-        ck('收起后 gHint 仍在', pg.ev("document.getElementById('gHint').hidden===false"))
-        pg.ev("document.getElementById('foldBtn').click()")
-        ck('再点展开', fold_state(pg, 'fMore'))
-        check_reload_defaults(pg, 'backgrounds.html', 'fMore')
+        ck('筛选区没有折叠入口', pg.ev("document.getElementById('foldBtn')===null"))
+        ck('三组筛选始终展开', pg.ev("""(()=>{const ids=['gTier','gChar','gGroup'];
+          return ids.every(id=>{const e=document.getElementById(id),r=e.getBoundingClientRect();
+            return !e.hidden && getComputedStyle(e).display!=='none' && r.width>0 && r.height>0;});})()"""))
+        ck('选项只位于右侧 chipset', pg.ev("""(()=>[...document.querySelectorAll('.grp')].every(g=>
+          [...g.children].filter(e=>e.classList.contains('chip')).every(e=>e.parentElement.classList.contains('chipset'))))()"""))
+        pg.cmd('Emulation.setDeviceMetricsOverride',
+               {'width': 2560, 'height': 1408, 'deviceScaleFactor': 1, 'mobile': False})
+        wait_dom(pg, "innerWidth===2560")
+        layout = pg.ev("""(()=>{const rows=[...document.querySelectorAll('.grp')].filter(g=>!g.hidden);
+          return rows.map(g=>{const r=g.getBoundingClientRect(),chips=[...g.querySelectorAll('.chip')];
+            return {id:g.id,width:r.width,height:r.height,
+              maxChipRight:Math.max(...chips.map(c=>c.getBoundingClientRect().right)),
+              maxChipTop:Math.max(...chips.map(c=>c.getBoundingClientRect().top)),
+              minChipTop:Math.min(...chips.map(c=>c.getBoundingClientRect().top))};});})()""")
+        ck('2560px 筛选标签整齐横排', isinstance(layout, list) and len(layout) >= 3 and all(
+            r['width'] > 1000 and r['height'] < 60 and r['maxChipRight'] <= 2538
+            and abs(r['maxChipTop'] - r['minChipTop']) < 1 for r in layout), layout)
+        pg.cmd('Emulation.clearDeviceMetricsOverride')
+        r = pg.ev("""(()=>{const panel=document.getElementById('fMore');
+          const before=panel.getBoundingClientRect().toJSON();
+          const chip=[...document.querySelectorAll('#gTier .chip')].find(c=>c.textContent==='确定');
+          chip.click();
+          const after=panel.getBoundingClientRect().toJSON();
+          return {before,after,same:document.body.contains(chip),on:chip.classList.contains('on'),
+            visible:!panel.hidden && getComputedStyle(panel).display!=='none' &&
+              panel.getBoundingClientRect().width>0 && panel.getBoundingClientRect().height>0,
+            cards:document.querySelectorAll('#grid .card').length};})()""")
+        ck('点标签后筛选区不消失、不位移、节点不重建', isinstance(r, dict)
+            and r.get('visible') is True and r.get('on') is True and r.get('same') is True
+            and r.get('before') == r.get('after') and 0 < r.get('cards', 0) < 1146, r)
+        pg.ev("[...document.querySelectorAll('#gTier .chip')][0].click()")
+        ck('gHint 始终可见', pg.ev("document.getElementById('gHint').hidden===false && document.getElementById('gHint').textContent.includes('藏')"))
+        pg.ev("localStorage.setItem('gallery.fold.backgrounds','0')")
+        reload_page(pg, 'backgrounds.html')
+        ck('刷新后筛选区仍常驻可见', fold_state(pg, 'fMore') and pg.ev("document.getElementById('foldBtn')===null"))
+        ck('旧折叠键仍为0', pg.ev("localStorage.getItem('gallery.fold.backgrounds')==='0'"))
+        check_narrow(pg, 'backgrounds.html', 'fMore')
+        pg.shot(os.path.join(OUT, 'probe_backgrounds_filters_390.png'))
         ck('无新增报错', not errs_new(pg), errs_new(pg))
 
 

@@ -539,7 +539,7 @@
 |---|---|---|---|
 | 液态玻璃挂载 / 禁挂 / 盒数 | `scripts/diag/glass_pages_probe.py --port 8777` | 8777 静态服务 | 挂载的 `backdrop-filter` 计算值必须含 `url()`（只看类名会骗人）；桶 ≤2；背景库页保持零折射盒；普通行零 backdrop-filter |
 | 音乐库（bgm.html） | `scripts/diag/bgm_page_probe.py` | 自起，隔离端口 | 播放/潮水/拖动/筛选 + 双主题截图 + 夜主题播放行/搜索框折射 |
-| 背景库（backgrounds.html） | `scripts/diag/bg_page_probe.py` | 自起，隔离端口 | 解码/筛选/详情层/缩放 1:1 + 双主题截图 + **served 字节 == 正本字节**（防跑旧副本） |
+| 背景库（backgrounds.html） | `scripts/diag/bg_page_probe.py` + `gallery_fold_probe.py --only backgrounds` | 自起，隔离端口 | 解码/筛选/详情层/缩放 1:1 + 双主题截图 + **served 字节 == 正本字节**；常驻标签布局、点击后容器不消失/不位移、390px 无溢出 |
 | 收藏 / 站用背景（四页共用） | `scripts/diag/favorites_probe.py --port 8777 --shots --shots-dir favshots-ui` | 8777 静态服务 | `has-sitebg` 生效、跨页持久、取消后空态；主页只局部玻璃、子页选中态对比度 ≥4.5:1 + 昼夜/背景截图（脚本追加 PID/时间戳） |
 | **帧时 / 卡顿归因**（"动一下鼠标就卡"、"背景动效是不是罪魁"） | `scripts/diag/hover_frame_cost_probe.py --port 8799`（`--mode share` 量可见占比） | 8799 静态服务 | 见下方「帧时归因」小节 —— 关键是**必须含 `:hover` 的场景**与**2×2 四格** |
 
@@ -548,6 +548,13 @@
 2. **探针判据只证功能，审美必须人眼看截图**（`.diag/bg_shot_*.png` / `bgm_shot_*.png` / `favshots-*/`）。站用背景的主页、音乐库与背景库都要取实际背景图下的截图；逐张确认搜索框、收藏选中态、空白 header 与满宽父容器没有变成实色带。
 3. **一次性截图探针写 `.diag/` 且用唯一子目录名**（如 `--shots-dir favshots-ui-<date>`），避免清理/覆盖其它会话已有的证据；Chrome profile 也用 PID/时间戳建新目录，禁止对共享 `.diag` 旧目录宽泛 `rmtree`。处理完后先按具体目录清单决定保留/归档，不自动删。
 4. **对比度探针必须解析 Chrome 的实际计算颜色格式**：`color-mix()` 可能返回 `oklab(... / alpha)` 而非 `rgb/rgba`；若只认 RGB 会把结果误判成 0。判据读 `.chip.on` 实际字色与底色，识别 `srgb`、`rgb/rgba`、`oklab` 后换算亮度，并在昼/夜主题各断言 ≥4.5:1。脚本里的 JS regex 若写在 Python 普通三引号字符串里，要用 raw string 或正确转义反斜线，避免探针启动时产生 `SyntaxWarning` / 正则失配。
+5. **筛选/标签区回归必须同时量「后代布局」与「点击前后容器」**（§221）：
+   `display:grid` 的行容器即便给 `.chipset` 写了 `display:flex`，没写
+   `.grp>.chipset{grid-column:2}` 时 chipset 仍会 auto-place 到第一列，标签被挤成竖排。
+   判据读每颗 chip 的 rect：目标桌面尺寸下同一行 `y` 相同、行高不被撑成 N×chip 高；
+   点击后父筛选区 `hidden/display/rect` 不变，**原 chip 节点仍在 DOM**。
+   「能折叠 / 刷新后展开」只验证了折叠开关，不能替代这条症状回归。
+   探针 helper 要兼容没有折叠按钮的常驻面板；别把「缺少按钮」一律判成隐藏失败。
 
 ### 帧时归因（2026-10-14 攒下的，答"动一下鼠标就卡"这类问题必读）
 
