@@ -12844,7 +12844,7 @@ HTTP charset（响应是 `application/octet-stream`，二进制不经文本解�
 **修法**：
 - 用户选择「整齐常驻」：背景库移除筛选折叠入口与 `.foldable` 行为，三组标签始终可见。
 - `.grp>.chipset{grid-column:2}` 明确指定右列，`.grp .chip{flex:0 0 auto}` 防胶囊被压扁；
-  窄屏仍按原媒体查询把标签与选项改成上下两行。
+  窄屏媒体查询显式 `grid-column:1`，把标签与选项改成上下两行，不依赖 auto-placement。
 - `apply()` 只重建卡片网格，不再调用 `foldBadge()`；筛选 chip 本身只建一次、就地改 `.on`。
   不改命名分档、角色标注口径、类目细分或搜索字段。
 
