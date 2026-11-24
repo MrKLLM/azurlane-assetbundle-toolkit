@@ -691,6 +691,7 @@ def main():
     allowed_types = set(target["types"])
 
     # 开始导出
+    processed = 0
     for subdir, files in bundles.items():
         print(f"\n[*] 导出 [{subdir}] ({len(files)} 文件)...")
 
@@ -705,12 +706,13 @@ def main():
                                       target.get("dedupe"))
             stats.success += exp
             stats.failed += fail
+            processed += 1
 
-            # 进度
+            # 进度：方括号是本类批次，累计是整个阶段；换类目时累计不回跳。
             if (i + 1) % 50 == 0 or (i + 1) == len(files):
                 print(f"    [{i + 1}/{len(files)}] {filename} "
                       f"(成功:{stats.success} 失败:{stats.failed}) "
-                      f"[{stats.rate():.1f}/s]")
+                      f"[{stats.rate():.1f}/s] [累计 {processed}/{total}]")
 
     # 打印摘要
     stats.summary()

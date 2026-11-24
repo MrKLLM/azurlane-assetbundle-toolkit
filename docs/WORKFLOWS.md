@@ -5706,6 +5706,36 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 `scripts/panel_page.html`、`scripts/diag/panel_paper_probe.py`（新增 `--log-only`）、
 `docs/TROUBLESHOOTING.md §224`。
 
+#### WF-61 追加（2026-11-24）：进度台累计口径与追日志期间的状态轮询
+
+**判据**
+
+- 顶部“本轮”条 = `(已完成阶段数 + 当前阶段累计比例) / 本轮阶段数`；大水道只画当前阶段。
+- 多批次脚本必须输出**整个阶段单调递增**的 `累计 processed/total`，不能拿最后一类的
+  `[i/len(files)]` 冒充阶段进度；当前批次仍保留在日志行里供排查。
+- 解析器优先认 `累计 a/b`，再回落既有 `批次进度 a/b`；只认当前 `== stage` 之后的值，
+  换阶段不许串上一条旧比例。
+- 追日志期间 `/api/state` 的 8 秒轮询必须继续；日志接口没有 gauge，停轮询会让数字与水道
+  只有手动刷新才更新。状态签名未变时 `render()` 不重建卡片，但 `gaugeSet()` 仍要原地更新。
+- 验收：`test_pipeline_gating.py [20]` 用跨类别样本证累计单调与阶段隔离；
+  `panel_paper_probe.py --gauge-only` 在 `timer!=null` 时等一个真实 8 秒轮询，确认
+  `350/1922 → 400/1922`、水道 `18.2% → 20.8%`。
+
+**踩坑记录**
+
+- `export_assets.py` 原本只打当前类目 `[350/1321]`，而 `_unit_progress()` 只认带“进度”的行，
+  两边共同导致背景阶段退化成按日志行数估算。修法是生产侧打累计、消费侧优先解析累计。
+- 探针读顶层 `let G` 时不能写 `window.G`（全局词法绑定不是 window 属性）；要直接读 `G`
+  或 `typeof G` 守卫，否则快照里悄悄缺字段，判据变成假红。
+- 冷启动 `/api/state` 可能超过 8 秒；探针必须先 `await __probe.api()` 完成首帧，再启动
+  8 秒轮询，避免第一张快照已经跳到第二次调用。
+
+**涉及文件**
+
+`scripts/export_assets.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、
+`scripts/diag/test_pipeline_gating.py`、`scripts/diag/panel_paper_probe.py`（新增 `--gauge-only`）、
+`docs/TROUBLESHOOTING.md §225`。
+
 ### WF-62: 台账闸门口径变更（误判修复）流程（2026-11-13）
 
 **判据**

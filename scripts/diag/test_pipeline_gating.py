@@ -845,6 +845,46 @@ def t_panel_newround_clears_round_artifacts():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_panel_gauge_progress():
+    """进度台：累计阶段进度优先，跨类别单调，旧阶段值不能串台。"""
+    print('\n[20] 面板进度台：累计 a/b 解析与阶段隔离')
+    import pipeline_panel as pp
+    d = tempfile.mkdtemp(prefix='panel_gauge_')
+    log = os.path.join(d, 'run.log')
+    with open(log, 'w', encoding='utf-8') as f:
+        f.write('[00:00:00] == bg —— 背景图重导出 [3/9]\n')
+        f.write('[00:00:10]     |     [50/1312] bg_a (成功:50 失败:0) [2.0/s] [累计 50/1922]\n')
+        f.write('[00:00:20]     |     [1312/1312] bg_z (成功:1312 失败:0) [2.0/s] [累计 1312/1922]\n')
+        f.write('[00:00:30]     |     [50/111] help_a (成功:1362 失败:0) [2.0/s] [累计 1362/1922]\n')
+        f.write('[00:00:40]     |     批次进度 9/9 失败累计 0\n')
+    try:
+        got = pp._unit_progress(log, 'bg')
+        ck('累计进度优先于后面的批次进度', got and got[:2] == (1362, 1922), str(got))
+        ck('跨类别累计单调，不退回 50/111', got and got[0] == 1362, str(got))
+        ck('换阶段后不串用 bg 的累计值', pp._unit_progress(log, 'paintings') is None,
+           str(pp._unit_progress(log, 'paintings')))
+
+        old_mem = pp._tree_mem_mb
+        old_cache = dict(pp._CACHE)
+        pp._tree_mem_mb = lambda pid: (12.0, 1)
+        pp._CACHE['means'] = [{}, time.time() + 1000]
+        pp._CACHE['units'] = [{}, time.time() + 1000]
+        try:
+            run = {'started': time.strftime('%Y-%m-%d %H:%M:%S'), 'argv': [],
+                   'pid': 0, 'log': log}
+            g = pp.gauge_safe(run, [{'key': 'bg', 'title': '背景图重导出'}])
+            ck('gauge_safe 下发累计 unit_done/unit_total',
+               g.get('unit_done') == 1362 and g.get('unit_total') == 1922, str(g)[:160])
+            src = open(os.path.join(ROOT, 'scripts', 'export_assets.py'), encoding='utf-8').read()
+            ck('导出器真的输出累计 processed/total（不是只有解析器单方面假设）',
+               '[累计 {processed}/{total}]' in src, '找 [累计 {processed}/{total}]')
+        finally:
+            pp._tree_mem_mb = old_mem
+            pp._CACHE.clear(); pp._CACHE.update(old_cache)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
     t_stems()
     t_no_scope()
@@ -866,6 +906,7 @@ def main():
     t_promote_staged()
     t_pull_diff_failure_resume()
     t_panel_newround_clears_round_artifacts()
+    t_panel_gauge_progress()
     print('\n' + ('[FAIL] ' + '；'.join(FAIL) if FAIL else '[PASS] 签字门与增量范围闸门全绿'))
     return 1 if FAIL else 0
 

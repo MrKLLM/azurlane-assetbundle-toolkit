@@ -4792,13 +4792,13 @@ $('#lightbox').onclick=e=>e.currentTarget.classList.remove('on');
 nightApply(); seaApply(); calmApply(); apiState();
 addEventListener('resize',()=>{ stepFill(); chipMark(); avoidRefresh(); });
 chipMark();
-let pollT=setInterval(()=>{ if(!timer) apiState(); },8000);
+let pollT=setInterval(apiState,8000);
 /* 验收钩子。`stop()` 是上一版留下的绕道：那时轮询会重播卡片入场动画，
    比对期间必须停掉轮询才拿得到可比的帧（实测假红 75）。
    现在入场动画只在首次挂载播、且 payload 没变根本不 render()，
    ⇒ 这个钩子**不再决定结论**：探针会带着轮询开着跑一遍静止比对，只有那一遍也绿才算修好了。 */
 window.__probe={stop(){ if(pollT){ clearInterval(pollT); pollT=null; } },
-                poll(on){ if(on&&!pollT) pollT=setInterval(()=>{ if(!timer) apiState(); },8000);
+                poll(on){ if(on&&!pollT) pollT=setInterval(apiState,8000);
                           if(!on&&pollT){ clearInterval(pollT); pollT=null; } },
                 pin(){ window.__pin=[...document.querySelectorAll('.snode,.stage')]; return 1; },
                 pinned(){ const now=[...document.querySelectorAll('.snode,.stage')];

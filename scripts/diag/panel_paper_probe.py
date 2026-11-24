@@ -24,6 +24,7 @@
   py -3 scripts/diag/panel_paper_probe.py --port 8790 --win 1600,1000
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --wait-only
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --log-only
+  py -3 scripts/diag/panel_paper_probe.py --port 8795 --gauge-only
 
 退出码: 0 全绿；1 有判红（逐条打印）。
 """
@@ -334,6 +335,56 @@ def run_log_follow_probe(pg):
       __probe.api();__probe.poll(true);})()""")
 
 
+def run_gauge_poll_probe(pg):
+    print('\n── 进度台累计口径与追日志轮询 ─────────────────')
+    pg.ev("__probe.stop();if(timer){clearInterval(timer);timer=null;}curJob=null")
+    pg.ev("if(document.getElementById('bglabelmodal').classList.contains('on'))closeBgLabel()")
+    pg.ev("""(()=>{const old=window.fetch;window.__gaugeFetchOld=old;window.__gaugeCalls=0;
+      window.fetch=async(u,o)=>{if(String(u).includes('/api/state')){
+        const r=await old(u,o),j=await r.json(),n=++window.__gaugeCalls;
+        j.running={id:'probe',label:'探针任务'};
+        j.gauge={t0:Date.now()/1000-30,at:Date.now()/1000,mem_mb:123,stage:'bg',
+          stage_title:'背景图重导出',done:2,total:9,skipped:0,eta:null,eta_missing:0,eta_n:0,
+          unit_done:350+(n-1)*50,unit_total:1922,stage_lines:9+n,
+          last_line:'probe cumulative '+n,last_age:0};
+        return {json:async()=>j};}return old(u,o);};return 1;})()""")
+    pg.ev("curJob='probe';timer=setInterval(()=>{},10000)")
+    pg.cmd('Runtime.evaluate', {'expression': '__probe.api()', 'returnByValue': True,
+                                'awaitPromise': True})
+
+    def facts():
+        return pg.ev("""(()=>{const g=(typeof G!=='undefined'&&G)||{},vf=document.getElementById('vFill'),
+          gf=document.getElementById('gFill'),vh=document.getElementById('vHint'),
+          va=document.getElementById('vAge');return {calls:window.__gaugeCalls,
+            ud:g.unit_done,ut:g.unit_total,v:vf&&vf.style.width,
+            overall:gf&&gf.style.width,hint:vh&&vh.textContent,age:va&&va.textContent};})()""") or {}
+
+    f = {}
+    for _ in range(240):
+        f = facts()
+        if (f.get('calls') or 0) >= 1 and f.get('ud') == 350:
+            break
+        time.sleep(.05)
+    first = dict(f)
+    chk('累计 350/1922 驱动本阶段水道', first.get('v') == '18.2%' and
+        '350/1922' in (first.get('hint') or ''), str(first))
+    chk('总条按已完成阶段 + 当前累计比例计算', first.get('overall') == '24.2%',
+        str(first))
+    pg.shot('gauge_cumulative.png')
+    pg.ev("__probe.poll(true)")
+
+    time.sleep(8.4)
+    f2 = facts()
+    chk('追日志期间 8 秒状态轮询仍在跑', (f2.get('calls') or 0) >= 2, str(f2))
+    advanced = float(f2.get('ud') or 0) >= 400 and \
+        float((f2.get('v') or '0%').rstrip('%')) >= 20.7
+    chk('新状态自动推进累计进度与水道', advanced, str(f2))
+
+    pg.ev("""(()=>{clearInterval(timer);timer=null;curJob=null;
+      window.fetch=window.__gaugeFetchOld;delete window.__gaugeFetchOld;delete window.__gaugeCalls;
+      __probe.api();__probe.poll(true);})()""")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8790)
@@ -341,6 +392,7 @@ def main():
     ap.add_argument('--win', default='1600,1000')
     ap.add_argument('--wait-only', action='store_true', help='只跑异步等待动画判据')
     ap.add_argument('--log-only', action='store_true', help='只跑日志跟随与跳到最新判据')
+    ap.add_argument('--gauge-only', action='store_true', help='只跑进度台累计口径与轮询判据')
     a = ap.parse_args()
     PANEL_PORT = a.port          # 单独存一份：下面有 `for a, to, txt in acts` 会覆盖 a
     win = tuple(int(x) for x in a.win.split(','))
@@ -361,6 +413,20 @@ def main():
             if (pg.ev("typeof LOADED!=='undefined'&&LOADED") or False):
                 break
             time.sleep(0.5)
+        if a.gauge_only:
+            loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
+            chk('页面状态加载完成', loaded, f'LOADED={loaded}')
+            if loaded:
+                run_gauge_poll_probe(pg)
+            chk('进度探针全程无 JS 异常', not pg.exc, '; '.join(pg.exc[:3]))
+            print('\n截图: ' + os.path.relpath(OUT, ROOT))
+            if FAILS:
+                print(f'\n[FAIL] {len(FAILS)} 条进度台判据判红：')
+                for x in FAILS:
+                    print('  - ' + x)
+                return 1
+            print('\n[PASS] 进度台累计口径与轮询判据全绿')
+            return 0
         if a.log_only:
             loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
             chk('页面状态加载完成', loaded, f'LOADED={loaded}')
@@ -771,6 +837,7 @@ def main():
             str((v2b or {}).get('tail')))
         v3 = drive_gauge('null', 'null')
         chk('收工后航行条收干净（静止帧不占位）', bool(v3 and not v3.get('on')), str(v3))
+        run_gauge_poll_probe(pg)
 
         pg.ev("document.getElementById('bDetail').click()")
         time.sleep(0.9)

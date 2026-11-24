@@ -715,9 +715,9 @@ def _log_secs(path):
 def _unit_progress(path, cur=None):
     """**当前阶段内**最后一条「a/b」形态的阶段内进度 → (done, total, 原文)。
 
-    流水线侧统一打了这几种：`批次进度 25/269`、`live2d 进度 3/4`、`进度 12/40 成功=…`、
-    被调脚本自己的 `处理 1200/4488`。没有命中就返回 None ⇒ 界面只报阶段级进度，
-    **不拿"上一次的值"假装还在动**。
+    优先认 `累计 350/1922`（整个阶段单调推进），再认 `批次进度 25/269`、
+    `live2d 进度 3/4`、`处理 1200/4488` 等既有形态。没有命中就返回 None ⇒
+    界面只报阶段级进度，**不拿"上一次的值"假装还在动**。
 
     ⚠️ 只认 `== {cur}` 开始行**之后**的 a/b：整份日志取最后一条会把上一阶段的
     旧比例串给当前阶段——不打 a/b 的阶段于是顶着旧值（常是 100%），终端行数
@@ -726,7 +726,7 @@ def _unit_progress(path, cur=None):
     """
     if not cur:
         return None
-    hit = None
+    cumulative = fallback = None
     in_stage = False
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
@@ -735,14 +735,19 @@ def _unit_progress(path, cur=None):
                 if sm:
                     in_stage = (sm.group(1) == cur)
                     continue
-                if not in_stage or '进度' not in ln:
+                if not in_stage:
                     continue
-                m = re.search(r'(\d+)\s*/\s*(\d+)', ln)
+                m = re.search(r'累计\s+(\d+)\s*/\s*(\d+)', ln)
                 if m and int(m.group(2)) > 0:
-                    hit = (int(m.group(1)), int(m.group(2)), ln.strip()[-64:])
+                    cumulative = (int(m.group(1)), int(m.group(2)), ln.strip()[-64:])
+                    continue
+                if '进度' in ln:
+                    m = re.search(r'(\d+)\s*/\s*(\d+)', ln)
+                    if m and int(m.group(2)) > 0:
+                        fallback = (int(m.group(1)), int(m.group(2)), ln.strip()[-64:])
     except OSError:
         return None
-    return hit
+    return cumulative or fallback
 
 
 def _last_run():
@@ -1013,8 +1018,7 @@ class H(BaseHTTPRequestHandler):
             with open(src, 'rb') as f:
                 return self._send(200, f.read(), ctype)
         if u.path == '/api/log':
-            # 必须在这里也刷一次状态：前端追日志期间停掉了 8s 一次的 /api/state 轮询，
-            # 只靠那边刷新的话，任务早就结束了面板还会一直显示「运行中」。
+            # 日志轮询可能比 8s 状态轮询先发现任务结束，这里立即回读一次 runs。
             refresh_states()
             rid = q.get('id', '')
             run = next((r for r in load_runs() if r['id'] == rid), None)
