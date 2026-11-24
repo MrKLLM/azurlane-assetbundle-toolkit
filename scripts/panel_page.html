@@ -1324,23 +1324,35 @@ pre .bad{color:#E08A69!important}
 .glcard .b button{flex:1;font:400 10px/1.4 var(--font-ui)!important;cursor:pointer;
   padding:5px 6px;border:1px solid var(--rule);background:var(--paper-3);
   color:var(--ink-2);border-radius:0}
-/* 选中态必须压过纸本全局 `button{background:transparent!important}`，
-   否则点了「无角色」也不亮，用户不知道选没选中（2026-11-13 用户截图）。
-   有/无角色都用同一枚航海蓝亮起，未选才是灰底。 */
-#bglabelmodal{--gl-sel:#2f6fa8;--gl-sel-l:rgba(47,111,168,.16);--gl-sel-d:#1d4f7c}
-body.night #bglabelmodal{--gl-sel:#8fc1ee;--gl-sel-l:rgba(143,193,238,.18);--gl-sel-d:#bcd9f5}
-.glcard .b button:hover{border-color:var(--gl-sel)!important;color:var(--gl-sel-d)!important;
+/* 选中态必须压过纸本全局 `button{background:transparent!important}`。
+   有角色=航海蓝，无角色=赭石；未选才是灰底，夜读用另一组高对比 token。 */
+#bglabelmodal{--gl-has:#2f6fa8;--gl-has-l:rgba(47,111,168,.16);--gl-has-d:#1d4f7c;
+  --gl-none:#A9762A;--gl-none-l:#F2E8D4;--gl-none-d:#74511B}
+body.night #bglabelmodal{--gl-has:#8fc1ee;--gl-has-l:rgba(143,193,238,.18);--gl-has-d:#bcd9f5;
+  --gl-none:#C2A05E;--gl-none-l:#2C2618;--gl-none-d:#E0C58A}
+.glcard .b button[data-gv="1"]:hover{border-color:var(--gl-has)!important;color:var(--gl-has-d)!important;
   background:var(--paper-2)!important}
-.glcard .b button.on{border-color:var(--gl-sel)!important;background:var(--gl-sel-l)!important;
-  color:var(--gl-sel-d)!important;font-weight:600!important;
-  box-shadow:inset 0 0 0 1px var(--gl-sel)!important}
+.glcard .b button[data-gv="0"]:hover{border-color:var(--gl-none)!important;color:var(--gl-none-d)!important;
+  background:var(--paper-2)!important}
+.glcard .b button.on{font-weight:600!important}
 .glcard .b button.on::before{content:'✓ '}
-.glcard .b button.on:hover{background:var(--gl-sel-l)!important;border-color:var(--gl-sel)!important;
-  color:var(--gl-sel-d)!important}
-.glcard.pick1,.glcard.pick0{border-color:var(--gl-sel)!important;background:var(--gl-sel-l)!important}
+.glcard .b button[data-gv="1"].on{border-color:var(--gl-has)!important;background:var(--gl-has-l)!important;
+  color:var(--gl-has-d)!important;box-shadow:inset 0 0 0 1px var(--gl-has)!important}
+.glcard .b button[data-gv="0"].on{border-color:var(--gl-none)!important;background:var(--gl-none-l)!important;
+  color:var(--gl-none-d)!important;box-shadow:inset 0 0 0 1px var(--gl-none)!important}
+.glcard .b button[data-gv="1"].on:hover{background:var(--gl-has-l)!important;border-color:var(--gl-has)!important;
+  color:var(--gl-has-d)!important}
+.glcard .b button[data-gv="0"].on:hover{background:var(--gl-none-l)!important;border-color:var(--gl-none)!important;
+  color:var(--gl-none-d)!important}
+.glcard.pick1{border-color:var(--gl-has)!important;background:var(--gl-has-l)!important}
+.glcard.pick0{border-color:var(--gl-none)!important;background:var(--gl-none-l)!important}
 .glroot{margin-top:14px;padding:10px 12px;border:1px solid var(--rule);
   background:var(--paper-2);font:400 10.5px/1.7 var(--font-ui)!important;color:var(--ink-2)!important}
 .glroot b{display:block;margin-bottom:4px;color:var(--ink)!important}
+.glmanual{margin-top:10px;padding:8px 12px;border:1px solid var(--rule);
+  background:var(--paper-2);font:400 10.5px/1.7 var(--font-ui)!important;color:var(--ink-2)!important}
+.glmanual summary{cursor:pointer;color:var(--ink)!important;font-weight:600}
+.glmanual[open] summary{margin-bottom:8px}
 .glroot code{font:10px/1.5 var(--font-mono)!important;color:var(--accent-d)!important;
   background:var(--paper-3);padding:1px 4px;border:1px solid var(--rule);margin:0 2px}
 .glname{display:flex;align-items:center;gap:8px;margin:7px 0;flex-wrap:wrap}
@@ -2066,7 +2078,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let MY_BUILD='__BUILD__';   // 服务端把 PAGE 的哈希内联进来；改了源码重启后旧页会自己 reload
                            // （用 let 而非 const：注入式测试要能改写它，见 panel_paper_probe）
-const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inkWait=t=>'<span class="inkwait"><i></i><i></i><i></i><em>'+esc(t)+'</em></span>';
 let S=null, step=1, curJob=null, off=0, follow=true, timer=null, force=false;
 /* 首屏定位只做一次：以前固定从第 1 步打开，全部判绿后仍显示"先确认权威输入还在位"，
@@ -4015,19 +4027,24 @@ function renderBgReview(){
   }
   const unnamed=(d.unnamed_roots||[]).map(r=>Object.assign({},r,{manual:false}));
   const manual=(d.manual_roots||[]).map(r=>Object.assign({},r,{manual:true}));
-  const roots=unnamed.concat(manual);
-  if(roots.length){
-    html+='<div class="glroot"><b>词根命名（只补游戏表查不到的 root 档；已有表内证据不会被覆盖）</b>'+
-    '<span class="dim">逐行点「保存/更新」立即写入；底部的「保存并发布」只用于场景角色标注。</span>'+
-      roots.map(r=>'<div class="glname" data-root="'+esc(r.root)+'"><code>'+esc(r.root)+'</code>×'+r.n+
-        '<input maxlength="40" placeholder="中文名（只补 root 档）" aria-label="'+esc(r.root)+' 的中文名"'+
-        (r.manual?' value="'+esc(r.cn||'')+'"':'')+'>'+
-        '<button type="button" class="mini ghost" data-rootname="'+esc(r.root)+'">'+(r.manual?'更新':'保存')+'</button>'+
-        ((r.samples||[]).length?'<button type="button" class="mini ghost" data-rootview="'+esc(r.root)+'">看这组图</button>':'')+
-        (r.manual?'<span class="dim">人工补名，可改</span>':'')+
-        '</div><div class="glrootgallery" data-gallery="'+esc(r.root)+'" hidden></div>').join('')+
+  const rootRows=roots=>roots.map(r=>'<div class="glname" data-root="'+esc(r.root)+'"><code>'+esc(r.root)+'</code>×'+r.n+
+    '<input maxlength="40" placeholder="中文名（只补 root 档）" aria-label="'+esc(r.root)+' 的中文名"'+
+    (r.manual?' value="'+esc(r.cn||'')+'"':'')+'>'+
+    '<button type="button" class="mini ghost" data-rootname="'+esc(r.root)+'">'+(r.manual?'更新':'保存')+'</button>'+
+    ((r.samples||[]).length?'<button type="button" class="mini ghost" data-rootview="'+esc(r.root)+'">看这组图</button>':'')+
+    (r.manual?'<span class="dim">人工补名，可改</span>':'')+
+    '</div><div class="glrootgallery" data-gallery="'+esc(r.root)+'" hidden></div>').join('');
+  if(unnamed.length){
+    html+='<div class="glroot"><b>待补词根命名（只补游戏表查不到的 root 档；已有表内证据不会被覆盖）</b>'+
+    '<span class="dim">逐行点「保存」立即写入；底部的「保存并发布」只用于场景角色标注。</span>'+
+      rootRows(unnamed)+
       '<div class="dim" style="margin-top:6px">保存后会立即重建 bg_meta，背景库的系列下拉随之更新。'+
       '命名依据见 WF-48；人工补名不会覆盖表内证据。</div></div>';
+  }
+  if(manual.length){
+    html+='<details class="glmanual"><summary>已人工补名 '+manual.length+' 项（展开修改）</summary>'+
+      rootRows(manual)+
+      '<div class="dim" style="margin-top:6px">这些词根已经补过名，默认折叠；需要改正时再展开，更新不会覆盖表内证据。</div></details>';
   }
   $('#glBody').innerHTML=html;
   updateGlButtons();
@@ -4075,7 +4092,8 @@ function toggleRootGallery(root){
   const g=[...document.querySelectorAll('.glrootgallery')].find(x=>x.dataset.gallery===root);
   if(!g) return;
   if(!g.hidden){ g.hidden=true; return; }
-  const rec=(GL.data&&GL.data.unnamed_roots||[]).find(r=>r.root===root);
+  const all=(GL.data&&GL.data.unnamed_roots||[]).concat(GL.data&&GL.data.manual_roots||[]);
+  const rec=all.find(r=>r.root===root);
   const ss=(rec&&rec.samples)||[];
   g.innerHTML='<div class="glgcap">'+(rec?('共 '+rec.n+' 张，展示 '+ss.length+' 张 · 点缩略图看原图'):'没有样本')+'</div>'+
     ss.map(s=>'<a class="glthumb" href="/bgimg?key='+encodeURIComponent(s.key)+'&full=1" target="_blank" rel="noopener" title="'+esc(s.key)+'">'+
@@ -4108,13 +4126,18 @@ function updateGlButtons(){
   if($('#glRefresh')) $('#glRefresh').disabled=GL.busy;
   $$('#glBody [data-rootname]').forEach(b=>b.disabled=GL.busy);
   if($('#glMsg')){
-    if(GL.busy&&GL.busyText) $('#glMsg').innerHTML=inkWait(GL.busyText);
-    else $('#glMsg').textContent=GL.busy?'处理中…':
-      (!d?'—':(left?('还有 '+left+' 张未判'):
-        (d.pending===0
-          ? (picks?('全部已判，有 '+picks+' 个新选择待保存/发布')
-                   :'场景已全部判过，无需再发布；词根命名请逐行点「保存/更新」')
-          :'全部已判，可以发布')));
+    if(GL.busy&&GL.busyText){ $('#glMsg').innerHTML=inkWait(GL.busyText); return; }
+    let msg='—';
+    if(d){
+      if(left) msg='还有 '+left+' 张未判';
+      else if(d.pending===0){
+        if(picks) msg='全部已判，有 '+picks+' 个新选择待保存/发布';
+        else if((d.unnamed_roots||[]).length) msg='场景已全部判过；待补词根请逐行点「保存」';
+        else if((d.manual_roots||[]).length) msg='场景已全部判过；已补名在下方折叠区，可展开修改';
+        else msg='场景已全部判过，无需再发布';
+      }else msg='全部已判，可以发布';
+    }
+    $('#glMsg').textContent=GL.busy?'处理中…':msg;
   }
 }
 

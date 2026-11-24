@@ -5299,11 +5299,14 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
   缩略图走 `GET /bgimg?key=<dir>/<name>`（优先 `bg_thumbs` 的 webp，缺则 Raw 原图），
   只读、路径前缀校验。
 - 每张只给「有角色 / 无角色」两个值；「不确定」不允许写进发布件，宁可留在 pending。
+  有角色=航海蓝、无角色=赭石，按钮与整卡描边同色，夜读各用一组高对比 token；判据读
+  computed style，不能只数 `.on`。
 - 发布按钮必须同时要求：全部图已判 + 用户勾选"知道会写 `annotations/`、`inputs/gamecfg/
   bg_char_flags.json`、`Output/gallery_v2/bg_meta.json`"；`--allow-unlabeled` 只是中间态，不是发布。
 - 四步发布走**后台任务 + 轮询**（`BGPUB` / `/api/bgchars/status`）：每完成一步才前进一格
   （1/4…4/4），当前步用墨点/流光，不用定时器假推进；失败停在失败步并显示该步输出尾部。
-- 复核台顶部固定显示 `场景 N / 已判 N / 待判 N`，并列出 `unnamed_roots`。
+- 复核台顶部固定显示 `场景 N / 已判 N / 待判 N`；主区只列 `unnamed_roots`（待补词根），
+  `manual_roots` 移到默认折叠的「已人工补名 N 项」，展开仍可更新与看样本。
 - **门禁化（2026-10-22）**：面板首屏与每次任务结束后查 `/api/bg_review`；`pending>0` 时页头
   「背景标注」显示数量红点，并自动打开一次复核台（sessionStorage 用 `pending+前几个 key` 记签名，
   用户关掉后不反复弹）；`pending=0` 不弹、红点隐藏。扫描失败只保留旧红点，不制造假 0。
@@ -5311,12 +5314,15 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
   `root -> {cn,why,updated_at}`；`/api/bgrootnames` 接受当前 `unnamed_roots` **和已有人工补名
   `manual_roots`**，写入后跑 `build_bg_meta --allow-unlabeled` 重建索引。优先级
   `pinyin > series > table > manual > category > root`：manual 只补 root 档，**不覆盖表内证据**；
-  冲突项和不足 2 张的 root 只 WARN，不应用。补名后仍在复核台以预填输入框出现，可「更新」；
-  更新只改 `cn`，保留原 `why`（首次补名才写默认 why）。背景库系列下拉把 `cn_from=manual`
-  标成「人工补名」。命名依据仍见 WF-48，不要硬编。
+  冲突项和不足 2 张的 root 只 WARN，不应用。补名后从主区待补清单移走，在独立折叠区以预填
+  输入框出现，可「更新」；更新只改 `cn`，保留原 `why`（首次补名才写默认 why）。背景库系列
+  下拉把 `cn_from=manual` 标成「人工补名」。命名依据仍见 WF-48，不要硬编。
 - **命名前先给样本墙**：`--review-out` 的每个 `unnamed_roots` / `manual_roots` 带 `samples`
   （该词根全部场景图的 key/name/cn/series/has_char）；复核台「看这组图」展开缩略图，
-  每个缩略图链到 `/bgimg?full=1` 的原图。只给词根字符串、不给人看画面，等于把不可判的活丢给用户。
+  每个缩略图链到 `/bgimg?full=1` 的原图。已补名折叠区也要能看样本，查找样本不能只扫
+  `unnamed_roots`。只给词根字符串、不给人看画面，等于把不可判的活丢给用户。
+- **专项验收**：`py -3 scripts/diag/panel_paper_probe.py --port 8795 --bg-only` 用合成清单
+  同时覆盖待补 1 项 / 已补 2 项、默认折叠、展开更新、已补样本墙、双色 computed style 与夜读换档。
 
 **踩坑记录**
 

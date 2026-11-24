@@ -25,6 +25,7 @@
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --wait-only
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --log-only
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --gauge-only
+  py -3 scripts/diag/panel_paper_probe.py --port 8795 --bg-only
 
 退出码: 0 全绿；1 有判红（逐条打印）。
 """
@@ -385,6 +386,69 @@ def run_gauge_poll_probe(pg):
       __probe.api();__probe.poll(true);})()""")
 
 
+def run_bg_review_probe(pg):
+    print('\n── 背景复核台双色与词根分区 ───────────────────')
+    chk('输入值属性会转义双引号', pg.ev('esc("a\\"b")') == 'a&quot;b',
+        str(pg.ev('esc("a\\"b")')))
+    pg.ev("__probe.stop()")
+    data = {
+        'scene_total': 2, 'labeled': 0, 'pending': 2,
+        'unlabeled': [
+            {'key': 'probe/bg_a', 'cn': [{'cn': '探针甲'}], 'root': 'probe_new', 'series': ''},
+            {'key': 'probe/bg_b', 'cn': [{'cn': '探针乙'}], 'root': 'probe_new', 'series': ''}],
+        'unnamed_roots': [
+            {'root': 'probe_new', 'n': 2, 'samples': [
+                {'key': 'probe/bg_a', 'name': 'bg_a', 'cn': '探针甲'}]}],
+        'manual_roots': [
+            {'root': 'probe_done_a', 'n': 2, 'cn': '已补甲', 'samples': [
+                {'key': 'probe/bg_c', 'name': 'bg_c', 'cn': '已补甲'}]},
+            {'root': 'probe_done_b', 'n': 1, 'cn': '已补乙', 'samples': []}],
+    }
+    pg.ev("openBgLabel(" + json.dumps(data, ensure_ascii=False) + ")")
+    chk('主区只列待补词根', pg.ev("document.querySelectorAll('#glBody .glroot .glname').length") == 1,
+        str(pg.ev("document.querySelectorAll('#glBody .glroot .glname').length")))
+    chk('已补名移到独立折叠区且默认收起',
+        pg.ev("document.querySelectorAll('#glBody .glmanual').length") == 1 and
+        pg.ev("document.querySelector('#glBody .glmanual').open") is False and
+        pg.ev("document.querySelectorAll('#glBody .glmanual .glname').length") == 2,
+        str(pg.ev("document.querySelectorAll('#glBody .glmanual .glname').length")))
+    pg.shot('bglabel_split.png')
+    pg.ev("document.querySelector('#glBody .glmanual summary').click()")
+    chk('已补名折叠区可展开修改',
+        pg.ev("document.querySelector('#glBody .glmanual').open") is True and
+        pg.ev("document.querySelector('#glBody .glmanual .glname input').value") == '已补甲',
+        str(pg.ev("document.querySelector('#glBody .glmanual .glname input').value")))
+    pg.ev("document.querySelector('#glBody .glmanual [data-rootview]').click()")
+    chk('已补名也能看样本墙（不再只查 unnamed）',
+        pg.ev("document.querySelectorAll('#glBody .glmanual .glrootgallery:not([hidden]) img').length") == 1,
+        str(pg.ev("document.querySelectorAll('#glBody .glmanual .glrootgallery:not([hidden]) img').length")))
+    pg.shot('bglabel_manual.png')
+
+    def color_facts(gv):
+        return pg.ev("""(()=>{const card=document.querySelector('#glBody .glcard');
+          const b=card.querySelector('[data-gv="%s"]'),m=getComputedStyle(document.getElementById('bglabelmodal')),
+          cs=getComputedStyle(b);return {bd:cs.borderColor,bg:cs.backgroundColor,
+          has:m.getPropertyValue('--gl-has').trim(),none:m.getPropertyValue('--gl-none').trim()};})()"""
+                     % gv) or {}
+
+    pg.ev("document.querySelector('#glBody .glcard [data-gv=\"0\"]').click()")
+    time.sleep(.2)
+    f0 = color_facts(0)
+    pg.ev("document.querySelector('#glBody .glcard [data-gv=\"1\"]').click()")
+    time.sleep(.2)
+    f1 = color_facts(1)
+    chk('有角色蓝与无角色赭石 computed 颜色不同',
+        f0.get('none') != f1.get('has') and f0.get('bd') != f1.get('bd'), str((f0, f1)))
+
+    pg.ev("document.getElementById('bSea').click()")
+    time.sleep(.3)
+    n0, n1 = color_facts(0), color_facts(1)
+    chk('夜读下双色 token 都换档且仍不同',
+        n0.get('none') != f0.get('none') and n1.get('has') != f1.get('has') and
+        n0.get('none') != n1.get('has'), str((n0, n1)))
+    pg.ev("document.getElementById('bSea').click();closeBgLabel();__probe.poll(true)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8790)
@@ -393,6 +457,7 @@ def main():
     ap.add_argument('--wait-only', action='store_true', help='只跑异步等待动画判据')
     ap.add_argument('--log-only', action='store_true', help='只跑日志跟随与跳到最新判据')
     ap.add_argument('--gauge-only', action='store_true', help='只跑进度台累计口径与轮询判据')
+    ap.add_argument('--bg-only', action='store_true', help='只跑背景复核台双色与词根分区判据')
     a = ap.parse_args()
     PANEL_PORT = a.port          # 单独存一份：下面有 `for a, to, txt in acts` 会覆盖 a
     win = tuple(int(x) for x in a.win.split(','))
@@ -413,6 +478,20 @@ def main():
             if (pg.ev("typeof LOADED!=='undefined'&&LOADED") or False):
                 break
             time.sleep(0.5)
+        if a.bg_only:
+            loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
+            chk('页面状态加载完成', loaded, f'LOADED={loaded}')
+            if loaded:
+                run_bg_review_probe(pg)
+            chk('背景探针全程无 JS 异常', not pg.exc, '; '.join(pg.exc[:3]))
+            print('\n截图: ' + os.path.relpath(OUT, ROOT))
+            if FAILS:
+                print(f'\n[FAIL] {len(FAILS)} 条背景复核台判据判红：')
+                for x in FAILS:
+                    print('  - ' + x)
+                return 1
+            print('\n[PASS] 背景复核台双色与词根分区判据全绿')
+            return 0
         if a.gauge_only:
             loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
             chk('页面状态加载完成', loaded, f'LOADED={loaded}')
@@ -1308,11 +1387,13 @@ def main():
             str(pg.ev("__probe.bgAlpha(800,420)")))
         pg.cmd('Emulation.setEmulatedMedia', {'features': []})
 
-        # ── 背景标注选中态（用户：点「无角色」也要亮蓝，不然怎么知道选没选中）──────
+        run_bg_review_probe(pg)
+
+        # ── 背景标注选中态（有角色蓝 / 无角色赭石）──────────────────────────
         # 根因是纸本全局 `button{background:transparent!important}` 压掉了组件 .on，
         # class 挂上了但颜色没变 ⇒ 判据必须读 **computed style**，不能只数 class。
         # 走真实入口：顶栏「背景标注」按钮 → 扫描/渲染 → glBody 委托点击。
-        print('\n── 背景标注选中态（无角色 / 有角色都亮蓝）────────')
+        print('\n── 背景标注选中态（有角色蓝 / 无角色赭石）────────')
 
         def rgb_hex(tok):
             tok = (tok or '').strip().lstrip('#')
@@ -1361,16 +1442,16 @@ def main():
                       pick0:card.classList.contains('pick0'),
                       pick1:card.classList.contains('pick1'),
                       cardBd:getComputedStyle(card).borderColor,
-                      sel:m.getPropertyValue('--gl-sel').trim(),
-                      seld:m.getPropertyValue('--gl-sel-d').trim()};})()"""
+                      has:m.getPropertyValue('--gl-has').trim(),
+                      none:m.getPropertyValue('--gl-none').trim()};})()"""
                          % (gv, 1 - gv))
 
         if cards >= 1:
             pg.ev("document.querySelector('#glBody .glcard [data-gv=\"0\"]').click()")
             time.sleep(0.2)
             f0 = sel_facts(0) or {}
-            want = rgb_hex(f0.get('sel'))
-            chk('点「无角色」后真的亮蓝（底色/边框=--gl-sel，不是透明）',
+            want = rgb_hex(f0.get('none'))
+            chk('点「无角色」后亮赭石（底色/边框=--gl-none，不是透明）',
                 bool(f0.get('on')) and near(css_rgb(f0.get('bd')), want)
                 and css_rgb(f0.get('bg')) != (0, 0, 0)
                 and alpha_of(f0.get('bg')) > 0.05,
@@ -1378,7 +1459,7 @@ def main():
             chk('「无角色」选中带 ✓ 与加粗（不只靠颜色传达）',
                 '✓' in (f0.get('mark') or '') and f0.get('fw') in ('600', '700'),
                 f"mark={f0.get('mark')} fw={f0.get('fw')}")
-            chk('整张卡也描蓝边（pick0），未选中的「有角色」保持透明',
+            chk('整张卡也描赭石边（pick0），未选中的「有角色」保持透明',
                 f0.get('pick0') is True and near(css_rgb(f0.get('cardBd')), want)
                 and alpha_of(f0.get('obg')) < 0.05,
                 f"cardBd={f0.get('cardBd')} obg={f0.get('obg')}")
@@ -1386,21 +1467,24 @@ def main():
             pg.ev("document.querySelector('#glBody .glcard [data-gv=\"1\"]').click()")
             time.sleep(0.2)
             f1 = sel_facts(1) or {}
-            chk('改点「有角色」后蓝色跟过去，「无角色」退回透明（单选互斥）',
-                bool(f1.get('on')) and near(css_rgb(f1.get('bd')), rgb_hex(f1.get('sel')))
+            chk('改点「有角色」后航海蓝跟过去，「无角色」退回透明（单选互斥）',
+                bool(f1.get('on')) and near(css_rgb(f1.get('bd')), rgb_hex(f1.get('has')))
                 and f1.get('pick1') is True and f1.get('pick0') is False
                 and alpha_of(f1.get('obg')) < 0.05,
                 str(f1)[:160])
+            chk('有角色蓝与无角色赭石是两种不同颜色',
+                f0.get('none') != f1.get('has') and
+                css_rgb(f0.get('bd')) != css_rgb(f1.get('bd')), str(f1)[:160])
             # 夜读下也要看得见（暗色 token 是另一组值，别只验亮色）
             pg.ev("document.getElementById('bSea').click()")
-            time.sleep(0.35)
+            time.sleep(.35)
             fd = sel_facts(1) or {}
-            chk('夜读模式下选中态仍是蓝（暗色 token 真的换了一组，不是被墨底吞掉）',
+            chk('夜读模式下有角色仍是蓝（暗色 token 真的换了一组，不是被墨底吞掉）',
                 bool(fd.get('on')) and pg.ev("document.body.classList.contains('night')")
-                and fd.get('sel') != f1.get('sel')
-                and near(css_rgb(fd.get('bd')), rgb_hex(fd.get('sel')))
+                and fd.get('has') != f1.get('has')
+                and near(css_rgb(fd.get('bd')), rgb_hex(fd.get('has')))
                 and css_rgb(fd.get('col')) != (0, 0, 0),
-                f"sel={fd.get('sel')} bd={fd.get('bd')} col={fd.get('col')}")
+                f"has={fd.get('has')} bd={fd.get('bd')} col={fd.get('col')}")
             pg.shot('bglabel_sel_dark.png')
             pg.ev("document.getElementById('bSea').click()")
             time.sleep(0.3)
