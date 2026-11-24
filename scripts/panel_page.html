@@ -753,7 +753,7 @@ header .kbd b{color:var(--ink-2)!important;font-weight:600}
   color:var(--ochre)!important;
 }
 .foot:empty::after{
-  content:'READ ONLY · 预检不写盘 · 所有写操作都要签字 · 鼠标划过纸面，可擦出底下的版画';
+  content:'预检只读 · 写正式区需签字';
   color:var(--ink-3);letter-spacing:.12em;font-size:8px;
 }
 .eyebrow{
@@ -1708,11 +1708,11 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
   <div class="act">
     <button id="bBg" class="ghost" title="B：背景（航路版画 / 海图 / 墨迹 / 素纸 / 自定义图片）" aria-expanded="false">背景</button>
     <button id="bBgLabel" class="ghost" title="新背景图人工标注：有角色 / 无角色（只列场景背景）">背景标注<b id="bgLabelN" class="bgdot" hidden></b></button>
-    <button id="bNew" class="ghost" title="归档本轮阶段缓存与任务记录，回到第 1 步（不动 Output）">新一轮</button>
+    <button id="bNew" class="ghost" title="归档本轮记录并回到第 1 步；不动 Output">新一轮</button>
     <button id="bSelf" class="ghost" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
     <button id="bDetail" class="ghost" title="D：展开证据（全部阶段 / 日志 / 对照表 / 指纹）">细节</button>
     <button id="bGallery" class="ghost" title="打开资产画廊（8777）；没起会自动拉起">资产画廊</button>
-    <button id="bSea" class="ghost" title="S：夜读模式 开/关（暖墨底，非旧版紫黑）">夜读 · 关</button>
+    <button id="bSea" class="ghost" title="S：夜读模式 开/关">夜读 · 关</button>
     <span class="kbd" title="1-5 切步骤 · R 跑当前这一步 · D 细节 · B 背景 · P 只看计划 · H 帮助 · Esc 关闭 · S 夜读 · M 动效从简">
       <b>1-5</b> 步骤 · <b>R</b> 跑 · <b>D</b> 细节 · <b>B</b> 背景</span>
     <button id="bHelp" class="help">怎么用</button>
@@ -1824,7 +1824,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
                   title="回到日志底部并恢复跟随" hidden>↓ 跳到最新</button>
         </div>
         <div style="display:flex;gap:8px;margin-top:9px;align-items:center">
-          <button id="bForce" class="mini ghost">缓存：按指纹复用</button>
+          <button id="bForce" class="mini ghost">结果缓存：开</button>
           <span class="dim" id="jobinfo" style="font-size:11.5px">—</span></div>
       </div>
       <div class="pane">
@@ -1832,7 +1832,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
           <span style="display:flex;gap:6px;align-items:center">
             <button id="bClean" class="mini ghost" title="打开清理中心：能删什么、不能删什么">盘面管理</button>
             <button id="bDisk" class="mini ghost" title="重新统计四个目录的大小与文件数（约 1 分钟）">重算盘面</button>
-            <button id="bScan" class="mini ghost" title="重跑 scan_assets.py 重建 asset_manifest.json（约 40 秒；不动阶段进度）">重建清单</button></span></div>
+            <button id="bScan" class="mini ghost" title="重建源包清单（约 40 秒；不动阶段进度）">重建清单</button></span></div>
         <div id="disk" class="diskbox"><span class="dim">打开「细节」时自动盘点一次…</span></div>
       </div>
       <div class="pane">
@@ -1867,17 +1867,16 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
     <div class="shead">
       <span class="kicker">DISK <i>·</i> 盘面管理</span>
       <h3 id="cleanTitle">清理中心</h3>
-      <p id="cleanSub">只列明确可再生、删了不心疼的东西。承重目录不在这张单子上。</p>
+      <p id="cleanSub">仅列出可清理项；不可删除项见下方。</p>
     </div>
     <div class="sbody">
       <div id="cleanList" class="cleanlist"><span class="inkwait"><i></i><i></i><i></i><em>盘点中…</em></span></div>
       <div class="blocked">
-        <div class="bk"><b>⛔ 面板不允许删 · 承重项</b></div>
-        <div class="bi"><b>源包 files/AssetBundles</b> —— 旧版本唯一副本：删了旧版本永久丢失
-          （模拟器已覆盖）、Output 无法重导、增量清零只能重接模拟器拉当前版本。</div>
-        <div class="bi"><b>inputs/</b> —— 权威输入，社区快照滞后、sharecfgdata 自定义加密无法本机重取（WF-15 白名单）。</div>
-        <div class="bi"><b>Output 产物</b> —— 画廊直读，删哪层缺哪层；要省空间请整目录挪冷存储，别在面板里点删。</div>
-        <div class="bi"><b>.diag/sharecfg_re 与 pipeline_state.json</b> —— 前者是 cfg.publish 的解析源，后者是你的阶段进度；删了不丢数据但全部重跑。</div>
+        <div class="bk"><b>⛔ 不可删除</b></div>
+        <div class="bi"><b>源包 files/AssetBundles</b>：误删后旧版本无法恢复。</div>
+        <div class="bi"><b>inputs/</b>：权威输入，误删无法在本机恢复。</div>
+        <div class="bi"><b>Output 产物</b>：画廊直接引用，删除会导致对应内容缺失。</div>
+        <div class="bi"><b>解析缓存与阶段进度</b>：删除后需要重新解析、重跑。</div>
       </div>
     </div>
     <div class="sact">
@@ -1894,7 +1893,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
     <div class="shead">
       <span class="kicker">NEW ROUND <i>·</i> 新一轮</span>
       <h3 id="newTitle">归档本轮，回到第 1 步</h3>
-      <p>只归档 <code>.diag/pipeline/</code> 里的阶段缓存与任务记录，不碰 Output / inputs / files；归档文件留在 <code>.diag/pipeline/panel/archive/</code>。</p>
+      <p>归档本轮阶段结论与任务记录；源包、inputs、Output 不变。</p>
     </div>
     <p id="newNote" class="snote">—</p>
     <div class="sact">
@@ -2132,6 +2131,10 @@ function statusOf(k){
   if(!r.ok) return 'fail';
   if(/未签字|请 --approve/.test(r.detail||'')) return 'await';
   return 'pass';
+}
+function stageTitle(k){
+  const s=(S&&S.stages||[]).find(x=>x.key===k);
+  return s&&s.title?s.title:k;
 }
 
 /* ── 背景：东京夜的星野 —— 静止时全黑，指针经过才显影、约 520ms 淡净 ──────
@@ -2441,7 +2444,7 @@ function nightApply(){
   const b=$('#bSea');
   if(b){
     b.textContent = NIGHT ? '夜读 · 开' : '夜读 · 关';
-    b.title = 'S：夜读模式 开/关（暖墨底，非旧版紫黑）';
+    b.title = 'S：夜读模式 开/关';
     /* 状态用"一颗实心点"表达，不再借强调色 —— 颜色仍然只属于判据状态。 */
     b.classList.toggle('on',NIGHT);
   }
@@ -2584,7 +2587,7 @@ async function apiState(force){
   try{ j=await (await fetch('/api/state')).json(); }
   catch(e){
     LOADERR=String(e); render();
-    $('#eyebrowTx').innerHTML=inkWait('读状态失败，2.5 秒后重试…');
+    $('#eyebrowTx').innerHTML=inkWait('连接失败，正在重试…');
     setTimeout(apiState,2500); return;
   }
   LOADERR=''; LOADED=true; S=j; S.state=S.state||{};
@@ -2595,8 +2598,7 @@ async function apiState(force){
     /* 硬护栏：本次会话已经自刷过一次还不一致 ⇒ 别再刷了（可能是代理/中间层在吐旧 HTML，
        再刷就是死循环）。改成把原因钉在屏上，让人自己按 F5。 */
     if(AUTO_RELOADED || RELOADED){
-      $('#warn').textContent='面板代码与服务端不一致，自动刷新没解决。'
-        +'请按 Ctrl+F5 强制刷新，或关掉标签页重新打开。';
+      $('#warn').textContent='页面版本过期，请按 Ctrl+F5 刷新。';
       $('#warn').classList.add('on');
       return;
     }
@@ -2605,9 +2607,9 @@ async function apiState(force){
     /* 自刷新会丢掉"正在跑"的视图，所以先把原因挂在屏上再刷；
        用 replace 而不是 reload —— 后者会保留 `?asbuild=` 这类查询串，
        于是"永远旧"的探针页会把自己刷成死循环（2026-10-17 22:58 实测）。 */
-    $('#warn').textContent='面板代码已更新（服务重启过），正在自动刷新…';
+    $('#warn').textContent='页面版本已更新，正在刷新…';
     $('#warn').classList.add('on');
-    $('#eyebrowTx').innerHTML=inkWait('面板代码已更新，正在自动刷新…');
+    $('#eyebrowTx').innerHTML=inkWait('正在刷新页面…');
     setTimeout(()=>location.replace('/'),350);
     return;
   }
@@ -2702,24 +2704,11 @@ function fmtMem(mb){
   if(mb==null) return '—';
   return mb>=1024 ? (mb/1024).toFixed(2)+' GB' : Math.round(mb)+' MB';
 }
-function gaugeSrc(g){
-  /* 「剩余」是怎么来的必须说出口：历史均值最可信，实测速率×本次项数次之，
-     固定常量再次；三者都没有的阶段计入"未知"，前端就只报 ≥ 而不是 ~。 */
-  const s=g.eta_src||{}, bits=[];
-  if(s.hist) bits.push(s.hist+' 段历史均值');
-  if(s.rate) bits.push(s.rate+' 段按实测速率×项数');
-  if(s.est)  bits.push(s.est+' 段按实测常量');
-  if(g.eta_missing) bits.push('另有 '+g.eta_missing+' 段没量过');
-  /* 服务端没报来源（老版本，或探针注入的假 gauge）时，`eta_n` 只可能来自历史均值
-     —— 这句措辞是界面判据在守的，别一丢了。 */
-  return bits.length?bits.join(' · '):(g.eta_n?'按 '+g.eta_n+' 段历史均值':'估算');
-}
-/* 小字提示：像游戏更新条那样说清「正在干嘛」。有 a/b 就带上项数，没有就只说动作。 */
 const VOYAGE_HINT={
-  preflight:'检查权威输入与画廊 vendor', pull:'读取模拟器差异 / 拉取新包',
-  'cfg.decrypt':'解密 scripts 配置容器', 'cfg.lua':'导出 lua 配置表',
-  'cfg.disk':'解析 sharecfgdata 表', 'cfg.publish':'发布配置表到 inputs',
-  deps:'重建官方依赖表', meta:'重建舰船元数据', bg:'导出背景图',
+  preflight:'检查输入', pull:'读取设备差异 / 拉取新包',
+  'cfg.decrypt':'解密配置', 'cfg.lua':'导出配置表',
+  'cfg.disk':'读取配置表', 'cfg.publish':'发布配置表',
+  deps:'重建依赖表', meta:'重建舰船元数据', bg:'导出背景图',
   paintings:'合成静态立绘', spine:'提取 Spine 动态立绘', live2d:'还原 Live2D 模型与动作',
   audio:'解码 CV 语音包', bgm:'补导 BGM 曲库', cg:'导出全屏 CG',
   review:'生成改前 / 改后对照表', 'swap-in':'备份并换入正式区',
@@ -2736,14 +2725,13 @@ function gaugeTick(){
         f=$('#gFill'), u=$('#gUn');
   if(e) e.textContent=fmtDur(now-G.t0);
   if(m) m.textContent=fmtMem(G.mem_mb);
-  if(t) t.textContent = (G.eta==null) ? '样本不足'
+  if(t) t.textContent = (G.eta==null) ? '未知'
     : (G.eta_missing?'≥':'~')+fmtDur(Math.max(0, G.eta-(now-(G.at||now))));
   /* 条子的分子允许带上**本阶段内**的比例：立绘跑到 1200/4488 时它在动，
      用户就知道没卡死。该阶段不打 a/b 就退回阶段级 —— 绝不拿上一次的值假装在动。 */
   const has = G.unit_total>0 && G.unit_done!=null,
         frac = has ? Math.min(1, Math.max(0, G.unit_done/G.unit_total)) : 0;
-  if(u) u.textContent = has ? ('本阶段 '+G.unit_done+' / '+G.unit_total)
-                            : (G.stage ? '本阶段无项级进度（该脚本不打 a/b）' : '');
+  if(u) u.textContent = has ? (G.unit_done+' / '+G.unit_total) : '';
   if(f) f.style.width = (G.total ? Math.min(100, (G.done+frac)/G.total*100) : 0).toFixed(1)+'%';
   /* 航行条只画**本阶段**：有 a/b 才推进，没有就置空让浪/船起伏。
      阶段切换时 gaugeSet 重建骨架，这里自然从 0 重新填满。 */
@@ -2761,15 +2749,13 @@ function gaugeTick(){
   if(vh) vh.textContent=voyageHint(G);
   const vt=$('#vTail'), va=$('#vAge');
   if(vt) vt.textContent=G.last_line||'';
-  if(va) va.textContent=(G.last_age==null?'':(G.last_age<2?'刚刚输出':G.last_age+'s 前输出'))+
-    (G.stage_lines?' · 本阶段 '+G.stage_lines+' 行':'');
+  if(va) va.textContent=(G.last_age==null?'':(G.last_age<2?'刚刚输出':G.last_age+'s 前输出'));
   /* 五步主页那条**每一步自己的进度条**：跑起来才推进（含本阶段内比例），
      没在跑时整行 display:none —— 静止帧逐像素相同的判据不受影响。 */
   const rl=$('#runline');
   if(rl){
     rl.classList.add('on');
-    rl.innerHTML='<b>运行中</b><span class="rl-stage">'+esc(G.stage||'')+
-      (G.stage_title?' · '+esc(G.stage_title):'')+'</span>'+
+    rl.innerHTML='<b>运行中</b><span class="rl-stage">'+esc(G.stage_title||G.stage||'')+'</span>'+
       '<span>阶段 <b>'+(G.done||0)+'/'+(G.total||0)+'</b></span>'+
       (has?'<span>本阶段 <b>'+G.unit_done+'/'+G.unit_total+'</b></span>':'')+
       '<span>已用 <b>'+fmtDur(now-G.t0)+'</b></span>'+
@@ -2798,7 +2784,7 @@ function gaugeSet(g){
           if(GT){ clearInterval(GT); GT=null; } return; }
   /* 骨架只在"结构变了"时重建：每 8 秒 innerHTML 一次会让脉冲重启、条宽从 0 重跑 transition，
      看着就是在闪。数字与宽度交给 gaugeTick 原地改。 */
-  const key=(g.total||0)+'|'+(g.stage||'')+'|'+(g.eta_n?1:0)+'|'+(g.unit_total?1:0);
+  const key=(g.total||0)+'|'+(g.stage||'')+'|'+(g.unit_total?1:0);
   if(key!==GKEY){
     GKEY=key;
     let ticks='';
@@ -2807,13 +2793,11 @@ function gaugeSet(g){
       '<div class="grow"><i class="gdot"></i>'+
         '<span>阶段 <b>'+g.done+'/'+(g.total||'—')+'</b>'+
           (g.skipped?' <span class="gnote">跳过 '+g.skipped+'</span>':'')+'</span>'+
-        '<span class="gst" id="gSt">'+esc(g.stage||'')+
-          (g.stage_title?' · '+esc(g.stage_title):'')+'</span>'+
+        '<span class="gst" id="gSt">'+esc(g.stage_title||g.stage||'')+'</span>'+
         '<span class="gsep"></span>'+
         '<span>已用 <b id="gEl">—</b></span>'+
         '<span>内存 <b id="gMem">—</b></span>'+
         '<span>剩余 <b id="gEta">—</b></span>'+
-        (g.eta_n?'<span class="gnote" id="gSrc">'+gaugeSrc(g)+'</span>':'')+
       '</div>'+
       /* 航行条：本阶段自己的水道。阶段一换，GKEY 变 → 骨架重建 → 水道置空重新填满；
          小船跟着本阶段 a/b 往前走，没有 a/b 时只在浪里起伏，不拿旧值假装在动。 */
@@ -3073,7 +3057,7 @@ function askOf(n){
                   {a:'detail',t:'看日志',k:'link2'}]};
     if(ps==='idle' && !pf) return {eb, gate,
       ask:'先确认权威输入还在位',
-      why:'只读地查一遍 inputs/azdata、inputs/gamecfg 与画廊 vendor；不写任何东西。查完再看设备差异。',
+      why:'检查必需输入与运行环境，不写文件。查完再看设备差异。',
       acts:[{a:'recheck',t:'▶ 先查一遍',k:'pact mag'},
             {a:'pullcheck',t:'同时看设备差异',k:'link2'}]};
     if(ps==='idle') return {eb, gate,
@@ -3087,7 +3071,7 @@ function askOf(n){
       const m=/新增 (\d+)\/变更 (\d+)/.exec(pl.detail||'');
       return {eb, gate,
         ask:'模拟器上有 '+nEm(+(m?m[1]:0))+' 个新包、'+nEm(+(m?m[2]:0))+' 个变更还没拉到本地',
-        why:'拉下来会写 files/AssetBundles；源包一旦被覆盖，旧版本本地就没了，所以要签字。'+
+        why:'拉包会覆盖源包，旧版本无法恢复，因此需要签字。'+
             (stale?'配置表还没对齐，但拉包不受影响。':''),
         acts:[{a:'pull',t:'⚑ 拉进本地',k:'pact sign mag'},
               {a:'pullcheck',t:'重算差异',k:'link2'}]};
@@ -3111,7 +3095,7 @@ function askOf(n){
   if(n===nCfg){
     const cfg=list, idleN=cfg.filter(s=>stn(s.key)==='idle').length;
     const failCfg=cfg.find(s=>stn(s.key)==='fail');
-    if(failCfg) return {eb, red:1, ask:failCfg.key+' 判红，配置表没同步完',
+    if(failCfg) return {eb, red:1, ask:stageTitle(failCfg.key)+' 未通过，配置表没同步完',
       why:detailOf(failCfg.key)+' 修好再重跑；它前面已经判绿的阶段不会重跑。',
       acts:[{a:'cfgsync',t:'▶ 重跑同步',k:'pact sign mag'},
             {a:'detail',t:'看日志',k:'link2'}]};
@@ -3125,8 +3109,7 @@ function askOf(n){
             {a:'detail',t:'看差在哪',k:'link2'}]};
     if(idleN===cfg.length) return {eb,
       ask: stale?('把配置表对齐到 '+dsrc+' 的源包'):'从源包重解配置表',
-      why:'4 个阶段约 7 分钟：解 scripts → 导出 lua → 解析 sharecfg → 发布 inputs/gamecfg。'+
-          '前三步只写 .diag/，最后一步写正式区、要签字；修好后第 1 步自动转绿。',
+      why:'约 7 分钟。前三步只写暂存区，发布配置表需签字；完成后自动重查前置条件。',
       acts:[{a:'cfgsync',t:'⚑ 同步配置表',k:'pact sign mag'},
             {a:'detail',t:'看这 4 步写到哪儿',k:'link2'}]};
     if(idleN) return {eb, ask:'配置表还剩 '+nEm(idleN)+' 个阶段没跑',
@@ -3146,8 +3129,8 @@ function askOf(n){
   if(n===nExport){
     if(pf&&!pf.ok) return {eb, red:1, gate,
       ask: stale?'导出被配置表挡着':'导出前置检查没过',
-      why: stale?'配置表比源包旧时导出的元数据是错的，所以流水线会先停。同步完再回来，按钮就能按。'
-                :'先修好第 1 步那道检查再导出；否则算出来的元数据不可信。',
+      why: stale?'配置表未对齐，暂不能导出。请先同步配置表。'
+                :'请先修复前置检查，再继续导出。',
       acts: stale
         ? [{a:'goto',to:nCfg,t:'▶ 去第 '+nCfg+' 步同步配置表',k:'pact mag'},
            {a:'detail',t:'看检查项',k:'link2'}]
@@ -3161,7 +3144,7 @@ function askOf(n){
           '先回第 2 步重新发布。',
       acts:[{a:'goto',to:nCfg,t:'▶ 去第 '+nCfg+' 步重新发布',k:'pact mag'},
             {a:'detail',t:'看差在哪',k:'link2'}]};
-    if(fail) return {eb, red:1, ask:fail.key+' 这一步没过',
+    if(fail) return {eb, red:1, ask:stageTitle(fail.key)+' 未通过',
       why:detailOf(fail.key)+' 日志里有那行原因。',
       acts:[{a:'export',t:'▶ 再跑一次',k:'pact mag'},{a:'detail',t:'看日志',k:'link2'}]};
     if(idle.length===list.length) return {eb, ask:'从源包重算 '+nEm(list.length)+' 类产物',
@@ -3170,7 +3153,7 @@ function askOf(n){
       acts:[{a:'export',t:'▶ 开始重导',k:'pact mag'}]};
     if(aw.length) return {eb, ask:'重导好了 '+nEm(list.length-idle.length)+' / '+nEm(list.length)+
         ' 项，其中 '+nEm(aw.length)+' 项要你签字才写正式区',
-      why:'这 '+aw.length+' 项只算了差异，正式区一个字节没碰。点主按钮会先弹签字单；'+
+      why:'这 '+aw.length+' 项只算了差异，正式区未改动。点主按钮会先弹签字单；'+
           '不想签就按单子左下角「只跑到待确认」。',
       acts:[{a:'export',t:'⚑ 处理这 '+aw.length+' 项（签字）',k:'pact sign mag'},
             {a:'staged',t:'只重跑暂存三件',k:'link2'}]};
@@ -3179,7 +3162,7 @@ function askOf(n){
       acts:[{a:'export',t:'▶ 跑完剩下的',k:'pact mag'}]};
     const nxExp=nextStepAct(nExport);
     return {eb, ask:'产物都重导好了',
-      why:'这一步不写任何正式产物。'+nxExp.why,
+      why:nxExp.why,
       acts:[nxExp.act,{a:'detail',t:'看这 '+list.length+' 项写到哪儿',k:'link2'}]};
   }
 
@@ -3200,7 +3183,7 @@ function askOf(n){
         (mGrp?(' / '+mGrp[1]+' 组（'+mGrp[2]+' 个皮肤）'):'')+
         ' · 内容有变 '+(mChg?mChg[1]:'0')+'。'):'');
     return {eb, ask:allStagesPass()?'对照表好了，本轮也已换入':'对照表好了，看一眼再决定',
-      why:data+'这一步不写任何正式产物。'+(mNew?'对照表按皮肤/本体分两张，不再只取前 12 个文件。':'')+nxRv.why,
+      why:data+(mNew?'对照表按皮肤/本体分两张。':'')+nxRv.why,
       acts:[{a:'detail',t:'打开对照表',k:'pact mag'},
             {a:'review',t:'重新出对照表',k:'link2'},nxRv.act]};
   }
@@ -3213,7 +3196,7 @@ function askOf(n){
   const notYet=allSt.filter(s=>stn(s.key)==='idle' && !optionalIdle(s) && !stepSkipped(s.step));
   const upIdle=[...new Set(allSt.filter(s=>stn(s.key)==='idle' && s.step<n &&
       stepSkipped(s.step)).map(s=>s.step))];
-  const whereNot=notYet.map(s=>'第 '+s.step+' 步 '+s.key).join('、');
+  const whereNot=notYet.map(s=>'第 '+s.step+' 步 '+stageTitle(s.key)).join('、');
   const tail=notYet.length?(' 这轮还有 '+notYet.length+' 项没跑过：'+whereNot+'。'):'';
   /* 「还没换完」时该干什么，看**第一个缺口在哪一步**：
      缺口在前面（例：第 4 步对照表没出）→ 跳到那一步；缺口就在本步（swap-in/derive/regress 没跑）
@@ -3237,33 +3220,31 @@ function askOf(n){
       acts:[goGap,{a:'detail',t:'看是哪几项',k:'link2'}]};
   if(fail && fail.key==='labels') return {eb, red:1,
     ask:'标签重建没过：先看有没有新背景图没判「有没有角色」',
-    why:'新场景图会被 has_char 闸门拦住：必须逐张人工判过才能换入。'+
-        '判完发布会自动重建 bg_meta 与缩略图。'+tail,
+    why:'有角色标注尚未完成，请先完成背景标注。'+tail,
     acts:[{a:'bglabel',t:'⚑ 打开背景标注',k:'pact mag'},
           {a:'detail',t:'看日志',k:'link2'}]};
   if(fail && fail.key==='derive') return {eb, red:1,
-    ask:'derive 没过：索引闸门',
-    why:(detailOf('derive')||'')+' 索引闸门报「剪影清单两边都不认识」，通常是本批新增的 _hei 黑影'+
-        '（已改为只拦旧剪影丢失）。点「再试一次换入」会重跑 swap-in+derive+labels+regress。',
+    ask:'索引校验未通过',
+    why:(detailOf('derive')||'')+' 请查看日志中的缺失项。',
     acts:[{a:'swap',t:'⚑ 再试一次换入',k:'pact sign mag'},
           {a:'detail',t:'看日志',k:'link2'}]};
-  if(fail) return {eb, red:1, ask:fail.key+' 这一步没过',
-    why:'闸门判红说明这次换入会丢东西——别绕，先查源包。'+tail,
+  if(fail) return {eb, red:1, ask:stageTitle(fail.key)+' 未通过',
+    why:'校验未通过，暂不换入；请查看日志。'+tail,
     acts:[{a:'swap',t:'⚑ 再试一次换入',k:'pact sign mag'},
           {a:'detail',t:'看日志',k:'link2'}]};
   if(aw5.length) return {eb, ask:nEm(aw5.length)+' 项暂存产物等着换进正式区',
-    why:'换入前整批备份到 Output/_OLD_bak/；索引有零回退闸门，会掉条目就直接停。'+tail,
+    why:'换入前自动备份；索引校验失败将停止。'+tail,
     acts:[{a:'swap',t:'⚑ 换入正式区',k:'pact sign mag'},
           {a:'regress',t:'只跑回归',k:'link2'}]};
   if(!live5.some(s=>stn(s.key)==='pass')&&!S.running)
     return {eb, ask:'现在没有待换入的东西',
-      why:'先跑第 '+nExport+' 步（重导）和第 '+nReview+' 步（看图），暂存区里有货了这里才会亮。'+
-          (notYet.length?('没跑过的正是：'+whereNot+'。'):''),
+      why:'完成重导并生成对照表后，即可换入。'+
+          (notYet.length?('还未完成：'+whereNot+'。'):''),
       acts:[{a:'goto',to:nExport,t:'← 去第 '+nExport+' 步重导',k:'pact mag'},
             {a:'detail',t:'看暂存区有什么',k:'link2'}]};
   if(notYet.length){
     const byStep={};
-    notYet.forEach(s=>{ (byStep[s.step]=byStep[s.step]||[]).push(s.key); });
+    notYet.forEach(s=>{ (byStep[s.step]=byStep[s.step]||[]).push(stageTitle(s.key)); });
     const where=Object.keys(byStep).map(k=>'第 '+k+' 步（'+byStep[k].join(' / ')+'）').join('、');
     return {eb, red:1, ask:'还没换完：有 '+nEm(notYet.length)+' 项这轮根本没跑',
       why:'没跑过的项不算完成。差在：'+where+'。'+staleWarn,
@@ -3286,7 +3267,7 @@ function render(){
   if(LOADERR){ $('#warn').textContent='读状态失败：'+LOADERR+'（2.5 秒后自动重试）';
     $('#warn').classList.add('on'); }
   else if(S.error){ $('#warn').textContent='读阶段清单失败：'+S.error; $('#warn').classList.add('on'); }
-  else if(!all.length){ $('#warn').textContent='阶段清单为空：update_pipeline 没读到。';
+  else if(!all.length){ $('#warn').textContent='未能读取阶段状态，请查看日志。';
     $('#warn').classList.add('on'); }
   else if(AUTO_RELOADED){ $('#warn').textContent='面板代码已更新，本页已自动刷新到最新版。';
     $('#warn').classList.add('on'); }
@@ -3367,10 +3348,9 @@ function render(){
     A.red=0; A.gate=null;
     /* 大字只写「正在跑 · 当前阶段」，别把整串 argv 标签糊成六行大字。 */
     A.ask='正在跑 · '+esc((G&&G.stage_title)||(S.running.label||'').replace(/^单阶段：/,'').split(' + ')[0]||'');
-    A.why='航行条按终端真实输出推进：水道 + 小船 + 最后一行日志；跑完自动刷新。'+
-          '要看完整日志点「细节」。第 1 步拉包完成后即可关闭模拟器；第 2~5 步只读本地源包。';
+    A.why='完整日志点「细节」。第 1 步拉包完成后即可关闭模拟器；第 2~5 步只读本地源包。';
     A.acts=[{a:'detail',t:'看实时日志',k:'pact mag'}];
-    A.foot='任务 pid='+(S.running.pid||'')+' · 重活一次只跑一个；再点「开始」会被拒绝。';
+    A.foot='已有任务运行中，请等待完成。';
   }else if(step>=2){
     A.foot=(A.foot?A.foot+' ':'')+'模拟器可关：第 1 步拉包完成后，第 2~5 步都只读本地源包。';
   }
@@ -3430,7 +3410,7 @@ function render(){
 
   const ungrouped=all.filter(s=>!steps[s.step||0]);
   if(ungrouped.length){
-    foot.textContent='有 '+(ungrouped.map(s=>s.key).join(', '))+' 没归到任何一步，先补 step';
+    foot.textContent='部分阶段未分类，请查看细节。';
     foot.classList.add('on');
   }
   /* 勾了字就必须**在主屏上看得见**——勾是瞬时的、写正式区是不可逆的，
@@ -3529,7 +3509,7 @@ function render(){
     const ap=s&&s.tier==='live'&&b.closest('.stage').querySelector('.appr').checked;
     if(ap){
       openSign({keys:[k],what:'单独跑 '+k,
-        note:'它会写进正式区（换入前先备份）。单独跑不经过「重跑到待确认」的整批清单，确认范围只有这一个阶段。',
+        note:'仅此阶段会写入正式区，换入前自动备份。',
         onOk:()=>post({stages:[k],approve:[k],force:force})});
       return;
     }
@@ -3640,8 +3620,7 @@ function ctaRun(a, to){
   if(a==='pullcheck') return post({stages:['pull']},{label:'看设备差异'});
   if(a==='pull'){
     openSign({keys:['pull'], what:'第 1 步：从模拟器拉包',
-      note:'adb pull 写进 files/AssetBundles（只补缺的和变了的）。'+
-           '源包一旦覆盖，旧版本本地就没了 —— 所以它要你签字。',
+      note:'拉包会写入 files/AssetBundles；覆盖后旧版本无法恢复，因此需要签字。',
       onOk:()=>post({stages:['pull'],approve:['pull'],force:force},{label:'拉包'})});
     return;
   }
@@ -3655,9 +3634,7 @@ function ctaRun(a, to){
                      {label:'同步配置表', after:['preflight']});
     if(!live.length) return go();
     openSign({keys:live, what:'第 '+stepNo('cfg.publish',2)+' 步：同步配置表',
-      note:'会强制重解 sharecfgdata（--scalar-all，约 7 分钟，不用缓存）。'+
-           '前 3 个阶段只写 .diag/；cfg.publish 会写 inputs/gamecfg（导出用的权威元数据）。'+
-           '发布前有 4 道闸门，红了就停。跑完会自动重查第 1 步的 preflight。',
+      note:'约 7 分钟；前三步仅写暂存区，发布会写 inputs/gamecfg，需签字。校验失败会停止，完成后自动重查前置条件。',
       onOk:go});
     return;
   }
@@ -3672,10 +3649,7 @@ function ctaRun(a, to){
     openSign({
       keys:live,
       what:'第 '+stepNo('paintings',3)+' 步：重新导出',
-      note:'立绘 / Spine / Live2D 只写 .diag/ 暂存区，不需要签字。'+
-           'live 阶段签字后会直接写正式区（audio / cg 没有暂存通道）；cg 还会先把本轮 Spine '+
-           '临时区换入 Output/Spine_v2（带备份）并重建索引，否则新皮肤不在 CG 页候选里。'+
-           '不签就按左下角「只跑到待确认」，它们只算差异，正式区一个字节不碰。',
+      note:'未签字仅生成暂存与差异；签字后按上方范围写入正式区。',
       onOk:()=>post({stages:keys,approve:live,force:force},
                     {label:'重新导出（已签字）'}),
       alt:{label:'只跑到待确认（不签字）', run:runUnsigned}
@@ -3688,9 +3662,8 @@ function ctaRun(a, to){
   if(a==='regress') return post({stages:['regress'],force:force},{label:'跑回归'});
   if(a==='swap'){
     const keys=actStages('swap'), live=liveOf(keys);
-    openSign({keys:live, what:'第 '+stepNo('swap-in',5)+' 步：换入 '+live.join(' + '),
-      note:'换入前整批备份到 Output/_OLD_bak/pipeline_<日期>/；随后重建缩略图与索引，'+
-           '要过「索引零回退闸门」和「部署同 inode」两道检查，任一判红就停。',
+    openSign({keys:live, what:'第 '+stepNo('swap-in',5)+' 步：换入正式区',
+      note:'换入前自动备份，并校验索引与部署；失败将停止。签字后写入正式区。',
       onOk:()=>post({stages:keys,approve:live,force:force},{label:'换入正式区'})});
     return;
   }
@@ -3871,13 +3844,13 @@ function renderDisk(d){
       : '<span class="bad">清单 ⚠️ 滞后：记 '+man.total_files.toLocaleString()+' / 盘上 '+man.actual.toLocaleString()+'</span><span class="dim">扫于 '+man.scanned+' · 点「重扫清单」刷新</span>';
   }else if(man && man.error){ mh='<span class="bad">清单读不出来：'+esc(man.error)+'</span>'; }
   $('#disk').innerHTML =
-    row('ab','源包 files/AssetBundles','旧版本唯一副本 · 别删')+
+    row('ab','源包 files/AssetBundles','不可删除')+
     '<div class="drow man"><div><b>源包清单</b><span class="dim">asset_manifest.json</span></div><div class="v">'+mh+'</div></div>'+
-    row('out','产物 Output','画廊正引用 · 删了就缺')+
+    row('out','产物 Output','画廊引用 · 不可删除')+
     row('diag','临时区 .diag','画廊不用 · 可清')+
-    row('inputs','权威输入 inputs','承重 · 别删')+
+    row('inputs','权威输入 inputs','不可删除')+
     '<div class="drow man"><div><b>阶段缓存</b><span class="dim">pipeline_state.json</span></div>'+
-    '<div class="v"><span class="ok">done '+ (st.done??0) +' · verdict '+ (st.verdict??0) +'</span><span class="dim">盘点于 '+ (d.at||'') +'</span></div></div>';
+    '<div class="v"><span class="ok">已完成 '+ (st.done??0) +' · 有结论 '+ (st.verdict??0) +'</span><span class="dim">更新于 '+ (d.at||'') +'</span></div></div>';
 }
 async function loadDisk(fresh){
   const box=$('#disk');
@@ -3915,7 +3888,7 @@ function openNew(){
   $('#newNote').textContent = running.length
     ? ('还有任务在跑（'+(running[0].label||running[0].id||'')+'），等它结束再开新一轮。')
     : ('将归档：阶段结论 '+done+' 条 · 任务记录 '+runs.length+' 条。'+
-       '界面回到第 1 步；源包、inputs 与 Output 产物一个字节都不动。');
+       '界面回到第 1 步；源包、inputs、Output 不变。');
   $('#newGo').disabled = !!running.length;
   $('#newmodal').classList.add('on');
   $('#newmodal').setAttribute('aria-hidden','false');
@@ -3995,11 +3968,11 @@ function openBgLabel(pre){
   $('#glAgree').checked=false;
   $('#bglabelmodal').classList.add('on');
   $('#bglabelmodal').setAttribute('aria-hidden','false');
-  $('#glSub').textContent='只列 group=scene 的场景背景；登录/其他类目不在这张清单里。';
+  $('#glSub').textContent='仅列出待复核的场景背景。';
   if(pre && !pre.error){
     GL.data=pre; setBgBadge(pre.pending||0); renderBgReview();
   }else{
-    $('#glBody').innerHTML=inkWait('正在扫描 Output/Raw 与人工标注…（约十几秒）');
+    $('#glBody').innerHTML=inkWait('正在扫描背景与人工标注…（约十几秒）');
     $('#glMsg').textContent='扫描中…';
     loadBgReview(false);
   }
@@ -4019,7 +3992,7 @@ async function loadBgReview(fresh){
   if(GL.busy) return;
   GL.busy=true; GL.busyText=''; updateGlButtons();
   GL.picks={};
-  $('#glBody').innerHTML=inkWait('正在扫描 Output/Raw 与人工标注…（约十几秒）');
+  $('#glBody').innerHTML=inkWait('正在扫描背景与人工标注…（约十几秒）');
   try{
     const r=await fetch('/api/bg_review'+(fresh?'?fresh=1':''));
     const j=await r.json();
@@ -4039,7 +4012,7 @@ function renderBgReview(){
   const d=GL.data; if(!d) return;
   const un=d.unlabeled||[];
   $('#glSub').textContent='场景 '+(d.scene_total||0)+' 张 · 已判 '+(d.labeled||0)+
-    ' · 待判 '+(d.pending||0)+'。只列 group=scene；登录/其他类目不在这张清单里。';
+    ' · 待判 '+(d.pending||0)+'。';
   let html='';
   if(!un.length){
     html+='<div class="glok">场景背景已经全部判过，没有待标注的新图。</div>';
@@ -4058,23 +4031,22 @@ function renderBgReview(){
   const unnamed=(d.unnamed_roots||[]).map(r=>Object.assign({},r,{manual:false}));
   const manual=(d.manual_roots||[]).map(r=>Object.assign({},r,{manual:true}));
   const rootRows=roots=>roots.map(r=>'<div class="glname" data-root="'+esc(r.root)+'"><code>'+esc(r.root)+'</code>×'+r.n+
-    '<input maxlength="40" placeholder="中文名（只补 root 档）" aria-label="'+esc(r.root)+' 的中文名"'+
+    '<input maxlength="40" placeholder="中文名" aria-label="'+esc(r.root)+' 的中文名"'+
     (r.manual?' value="'+esc(r.cn||'')+'"':'')+'>'+
     '<button type="button" class="mini ghost" data-rootname="'+esc(r.root)+'">'+(r.manual?'更新':'保存')+'</button>'+
     ((r.samples||[]).length?'<button type="button" class="mini ghost" data-rootview="'+esc(r.root)+'">看这组图</button>':'')+
     (r.manual?'<span class="dim">人工补名，可改</span>':'')+
     '</div><div class="glrootgallery" data-gallery="'+esc(r.root)+'" hidden></div>').join('');
   if(unnamed.length){
-    html+='<div class="glroot"><b>待补词根命名（只补游戏表查不到的 root 档；已有表内证据不会被覆盖）</b>'+
-    '<span class="dim">逐行点「保存」立即写入；底部的「保存并发布」只用于场景角色标注。</span>'+
+    html+='<div class="glroot"><b>待补名称</b>'+
+    '<span class="dim">逐行点「保存」；不会覆盖已有名称。</span>'+
       rootRows(unnamed)+
-      '<div class="dim" style="margin-top:6px">保存后会立即重建 bg_meta，背景库的系列下拉随之更新。'+
-      '命名依据见 WF-48；人工补名不会覆盖表内证据。</div></div>';
+      '<div class="dim" style="margin-top:6px">保存后背景库会更新。</div></div>';
   }
   if(manual.length){
     html+='<details class="glmanual"><summary>已人工补名 '+manual.length+' 项（展开修改）</summary>'+
       rootRows(manual)+
-      '<div class="dim" style="margin-top:6px">这些词根已经补过名，默认折叠；需要改正时再展开，更新不会覆盖表内证据。</div></details>';
+      '<div class="dim" style="margin-top:6px">展开可修改已补名称。</div></details>';
   }
   $('#glBody').innerHTML=html;
   updateGlButtons();
@@ -4319,7 +4291,7 @@ $('#bClear').onclick=()=>{ LINES=[]; $('#log').textContent=''; updateLogBottom()
 $('#chips').onclick=e=>{ const b=e.target.closest('.chip'); if(!b) return;
   FILT=b.dataset.f; $$('#chips .chip').forEach(x=>x.classList.toggle('on',x===b));
   chipMark(); renderLog(); };
-$('#bForce').onclick=e=>{ force=!force; e.target.textContent=force?'缓存：已绕过':'缓存：按指纹复用';
+$('#bForce').onclick=e=>{ force=!force; e.target.textContent=force?'结果缓存：关':'结果缓存：开';
   e.target.style.borderColor=force?'var(--await)':''; };
 $('#bHelp').onclick=()=>$('#help').classList.add('on');
 /* 「细节」抽屉：弹簧推入（高阻尼、不过冲 —— 右侧抽屉过冲会在边上闪出一条缝，
@@ -4808,7 +4780,7 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
         try{localStorage.setItem('panel.bgimg',url);}catch(err){stored=false;}
         bgTiles();bgApply('custom',true);
         bgNote(stored?('已换上本机图片（约 '+Math.round(url.length/1024)+' KB，只存在本机浏览器）')
-                     :'图片太大，浏览器存不下；本次会话有效，刷新会回到默认。');
+                     :'图片未保存，刷新后失效。');
         bgPickOpen(false);
       };
       im.onerror=()=>bgNote('这张图读不出来，换一张试试。');

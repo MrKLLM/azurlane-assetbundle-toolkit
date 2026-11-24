@@ -27,6 +27,7 @@
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --gauge-only
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --bg-only
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --lightbox-only
+  py -3 scripts/diag/panel_paper_probe.py --port 8795 --copy-only
 
 退出码: 0 全绿；1 有判红（逐条打印）。
 """
@@ -375,8 +376,12 @@ def run_gauge_poll_probe(pg):
     pg.shot('gauge_cumulative.png')
     pg.ev("__probe.poll(true)")
 
-    time.sleep(8.4)
-    f2 = facts()
+    f2 = {}
+    for _ in range(240):
+        f2 = facts()
+        if (f2.get('calls') or 0) >= 2:
+            break
+        time.sleep(.05)
     chk('追日志期间 8 秒状态轮询仍在跑', (f2.get('calls') or 0) >= 2, str(f2))
     advanced = float(f2.get('ud') or 0) >= 400 and \
         float((f2.get('v') or '0%').rstrip('%')) >= 20.7
@@ -556,6 +561,68 @@ def run_lightbox_probe(pg):
     pg.ev("if(LB.open)lbClose();document.getElementById('probeLightboxSheet').remove();__probe.poll(true)")
 
 
+def run_copy_probe(pg):
+    print('\n── 界面文案：只留状态与动作 ─────────────────────')
+    pg.ev("__probe.stop()")
+    pg.ev("if(document.getElementById('bglabelmodal').classList.contains('on'))closeBgLabel()")
+    pg.cmd('Runtime.evaluate', {'expression': """(async()=>{
+      const _f=window.fetch;
+      window.fetch=async(u,o)=>{if(String(u).includes('/api/state')){
+        const r=await _f(u,o),j=await r.json();
+        j.running={id:'copy-probe',step:5,label:'换入正式区'};
+        j.gauge={t0:Date.now()/1000-15,mem_mb:256,stage:'swap-in',stage_title:'备份并换入正式区',
+          done:0,total:4,eta:120,eta_missing:0,eta_n:4,unit_done:null,unit_total:null,
+          stage_lines:5,last_line:'全目录快照完成',last_age:0};
+        return {json:async()=>j};}return _f(u,o);};
+      try{await __probe.api();}finally{window.fetch=_f;}return 1;})()""",
+        'returnByValue': True, 'awaitPromise': True})
+    main_copy = pg.ev("""(()=>[document.getElementById('gauge').textContent,
+      document.getElementById('why').textContent,document.getElementById('scopeNote').textContent,
+      document.getElementById('runline').textContent].join(' | '))()""") or ''
+    banned_main = ['a/b', '终端真实输出', 'pid=', '历史均值', '本阶段 5 行']
+    chk('主屏与进度台不出现实现说明', not any(x in main_copy for x in banned_main), main_copy[:240])
+    chk('无项数时进度右侧留空且不显示估算来源',
+        pg.ev("document.getElementById('gUn').textContent") == '' and
+        pg.ev("!!document.getElementById('gSrc')") is False,
+        str(pg.ev("document.getElementById('gUn').textContent")))
+    pg.shot('copy_clean_main.png')
+
+    def sign_note(action, step):
+        pg.ev(f"__probe.go({step});ctaRun('{action}')")
+        return pg.ev("document.getElementById('signNote').textContent") or ''
+
+    notes = {}
+    for action, step in (('cfgsync', 2), ('export', 3), ('swap', 5)):
+        note = sign_note(action, step)
+        notes[action] = note
+        chk(action+' 签字单不堆叠内部实现',
+            not any(x in note for x in ['--scalar-all', '.diag/', 'inode', '没有暂存通道', '一个字节']),
+            note[:200])
+        chk(action+' 签字单保留签字与写入范围', '签字' in note or '写入正式区' in note, note[:200])
+        pg.ev("closeSign()")
+
+    pg.ev("document.getElementById('bClean').click()")
+    clean = pg.ev("document.getElementById('cleanmodal').textContent") or ''
+    chk('清理中心不出现内部术语与长篇原因',
+        not any(x in clean for x in ['承重', 'sharecfgdata', 'WF-15', '删了不丢数据']), clean[:240])
+    chk('清理中心保留不可删除与误删后果',
+        '不可删除' in clean and '无法恢复' in clean, clean[:240])
+    pg.ev("closeClean()")
+
+    pg.ev("document.getElementById('bNew').click()")
+    new_round = pg.ev("document.getElementById('newmodal').textContent") or ''
+    chk('新一轮不暴露归档路径', '.diag/pipeline/panel/archive' not in new_round, new_round[:200])
+    chk('新一轮保留源包与产物不变说明', 'Output 不变' in new_round, new_round[:200])
+    pg.ev("closeNew()")
+
+    pg.ev("openBgLabel({scene_total:0,labeled:0,pending:0,unlabeled:[],"
+          "unnamed_roots:[{root:'probe',n:1,samples:[]}],manual_roots:[]})")
+    bg_copy = pg.ev("document.getElementById('bglabelmodal').textContent") or ''
+    chk('背景复核台不出现内部字段与文档编号',
+        not any(x in bg_copy for x in ['group=scene', 'WF-48']), bg_copy[:240])
+    pg.ev("closeBgLabel();__probe.api();__probe.poll(true)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8790)
@@ -566,6 +633,7 @@ def main():
     ap.add_argument('--gauge-only', action='store_true', help='只跑进度台累计口径与轮询判据')
     ap.add_argument('--bg-only', action='store_true', help='只跑背景复核台双色与词根分区判据')
     ap.add_argument('--lightbox-only', action='store_true', help='只跑对照图灯箱缩放与平移判据')
+    ap.add_argument('--copy-only', action='store_true', help='只跑界面文案防回退判据')
     a = ap.parse_args()
     PANEL_PORT = a.port          # 单独存一份：下面有 `for a, to, txt in acts` 会覆盖 a
     win = tuple(int(x) for x in a.win.split(','))
@@ -586,6 +654,20 @@ def main():
             if (pg.ev("typeof LOADED!=='undefined'&&LOADED") or False):
                 break
             time.sleep(0.5)
+        if a.copy_only:
+            loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
+            chk('页面状态加载完成', loaded, f'LOADED={loaded}')
+            if loaded:
+                run_copy_probe(pg)
+            chk('文案探针全程无 JS 异常', not pg.exc, '; '.join(pg.exc[:3]))
+            print('\n截图: ' + os.path.relpath(OUT, ROOT))
+            if FAILS:
+                print(f'\n[FAIL] {len(FAILS)} 条界面文案判据判红：')
+                for x in FAILS:
+                    print('  - ' + x)
+                return 1
+            print('\n[PASS] 界面文案防回退判据全绿')
+            return 0
         if a.lightbox_only:
             loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
             chk('页面状态加载完成', loaded, f'LOADED={loaded}')
@@ -995,7 +1077,11 @@ def main():
                       waves:!!g.querySelector('.v-waves'),
                       rl:(document.querySelector('#runline')||{}).textContent||'',
                       gun:(g.querySelector('#gUn')||{}).textContent||'',
+                      age:(g.querySelector('#vAge')||{}).textContent||'',
+                      hasSrc:!!g.querySelector('#gSrc'),
                       ask:(document.querySelector('#ask')||{}).textContent||'',
+                      why:(document.querySelector('#why')||{}).textContent||'',
+                      foot:(document.querySelector('#scopeNote')||{}).textContent||'',
                       askFont:getComputedStyle(document.querySelector('#ask')).fontSize,
                       tail:(g.querySelector('#vTail')||{}).textContent||'',
                       cta:[...document.querySelectorAll('#cta button')].map(b=>b.dataset.a)};
@@ -1010,6 +1096,9 @@ def main():
         chk('本阶段水道按 a/b 落宽（40/100 = 40%）',
             bool(v1 and v1.get('fill') and abs(float(str(v1['fill']).rstrip('%')) - 40) < 1),
             str((v1 or {}).get('fill')))
+        chk('有项数时只显示简洁项数，不显示实现说明',
+            v1.get('gun') == '40 / 100' and v1.get('hasSrc') is False and
+            'paintings' not in (v1.get('rl') or ''), str(v1)[:200])
         chk('在跑时主屏改成「正在跑」+ 看日志，不再摆开始按钮',
             bool(v1 and '正在跑' in (v1.get('ask') or '')
                  and 'detail' in (v1.get('cta') or [])
@@ -1036,9 +1125,16 @@ def main():
             bool(v2b and 0 < v2b_pct < 96), str((v2b or {}).get('fill')))
         chk('航行条摆出终端最后一行日志', 'bg_star_level_bg_196' in ((v2b or {}).get('tail') or ''),
             str((v2b or {}).get('tail')))
+        chk('无项数时不显示“脚本不打 a/b”和日志行数',
+            v2b.get('gun') == '' and 'a/b' not in (v2b.get('gun') or '') and
+            '本阶段 90 行' not in (v2b.get('age') or ''), str(v2b)[:200])
+        chk('运行页不解释推进机制、不显示 PID',
+            '终端真实输出' not in (v2b.get('why') or '') and
+            'pid=' not in (v2b.get('foot') or ''), str(v2b)[:200])
         v3 = drive_gauge('null', 'null')
         chk('收工后航行条收干净（静止帧不占位）', bool(v3 and not v3.get('on')), str(v3))
         run_gauge_poll_probe(pg)
+        run_copy_probe(pg)
 
         pg.ev("document.getElementById('bDetail').click()")
         time.sleep(0.9)
@@ -1106,9 +1202,9 @@ def main():
             (pg.ev("document.querySelectorAll('#disk .drow').length") or 0) >= 5 or
             '盘点' in (pg.ev("document.getElementById('disk').textContent") or ''),
             pg.ev("document.getElementById('disk').textContent.slice(0,60)"))
-        chk('盘面判据写明「源包别删 / 产物删了画廊就缺」',
-            '别删' in (pg.ev("document.querySelector('.dnote').textContent") or '') and
-            '画廊' in (pg.ev("document.querySelector('.dnote').textContent") or ''))
+        chk('盘面判据写明源包与产物不可删除',
+            '不可删除' in (pg.ev("document.getElementById('disk').textContent") or '') and
+            '画廊' in (pg.ev("document.getElementById('disk').textContent") or ''))
         # 清理中心弹窗：只验骨架与"禁止项说清了原因"，**绝不真的点清理**。
         pg.ev("document.getElementById('bClean').click()")
         time.sleep(0.6)
@@ -1132,8 +1228,8 @@ def main():
             time.sleep(1.5)
         chk('清理账单列出可清理目标', rows >= 4, str(rows))
         blocked = pg.ev("document.querySelector('#cleanmodal .blocked').textContent") or ''
-        chk('禁止区点名源包并给出理由（清单≠内容）',
-            '源包' in blocked and '清单' in blocked and '目录' in blocked and '重导' in blocked,
+        chk('禁止区点名源包并说明误删后果',
+            '源包' in blocked and '无法恢复' in blocked and '不可删除' in blocked,
             blocked[:80])
         chk('换入备份项要求手输 DELETE 而不是一键删',
             'DELETE' in (pg.ev("document.getElementById('cleanSub').textContent") or '') or
@@ -1463,7 +1559,7 @@ def main():
             'snode=%s bg=%s' % (pg.ev("document.querySelectorAll('.snode').length"),
                                 pg.ev("getComputedStyle(document.body).backgroundColor")))
         chk('自刷后给用户一句确认，而不是静默换脸',
-            '自动刷新' in (pg.ev("document.getElementById('warn').textContent") or ''),
+            '正在刷新' in (pg.ev("document.getElementById('warn').textContent") or ''),
             pg.ev("document.getElementById('warn').textContent"))
         pg.go(url, wait=2.4)
 
