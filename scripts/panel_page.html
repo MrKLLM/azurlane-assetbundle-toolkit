@@ -505,10 +505,29 @@ body.hsimple #help .dt{display:none}
   border-radius:var(--r-ctl);
   padding:9px 12px;font-size:12.5px;color:#ffc2c2;margin-bottom:11px;display:none}
 .warn.on{display:block}
-#lightbox{position:fixed;inset:0;background:rgba(2,7,12,.95);display:none;z-index:99;
-  align-items:center;justify-content:center;cursor:zoom-out}
-#lightbox.on{display:flex}
-#lightbox img{max-width:96vw;max-height:96vh;object-fit:contain}
+#lightbox{position:fixed;inset:0;background:rgba(2,7,12,.95);display:none;z-index:99;overflow:hidden}
+#lightbox.on{display:block}
+#lightbox .lb-viewport{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;touch-action:none;cursor:grab}
+#lightbox .lb-viewport.dragging{cursor:grabbing}
+#lightbox img{display:block;max-width:none;max-height:none;width:auto;height:auto;
+  transform-origin:center center;user-select:none;-webkit-user-drag:none;will-change:transform}
+#lightbox .lb-toolbar{position:absolute;top:14px;right:14px;z-index:2;display:flex;align-items:center;
+  gap:6px;padding:6px;background:var(--paper-2);border:1px solid var(--rule-2);color:var(--ink);
+  box-shadow:none;border-radius:0}
+#lightbox .lb-toolbar button{background:transparent;border:1px solid var(--rule);color:var(--ink);
+  padding:5px 9px;font:400 11px/1.4 var(--font-ui)}
+#lightbox .lb-toolbar button:hover{background:var(--paper-3);border-color:var(--accent);color:var(--accent-d)}
+#lightbox .lb-pct{min-width:54px;text-align:center;font:400 11px/1.4 var(--font-mono);
+  color:var(--ink-2);font-variant-numeric:tabular-nums}
+#lightbox .lb-hint{position:absolute;left:14px;bottom:14px;z-index:2;padding:5px 8px;
+  background:var(--paper-2);border:1px solid var(--rule-2);color:var(--ink-3);
+  font:400 10px/1.5 var(--font-mono);pointer-events:none}
+@media (max-width:600px){
+  #lightbox .lb-toolbar{left:8px;right:8px;top:8px;justify-content:center;gap:4px;padding:5px}
+  #lightbox .lb-toolbar button{padding:5px 7px}
+  #lightbox .lb-hint{display:none}
+}
 /* ── M 键「动效从简」：整层光效停用，但**状态指示一个都不跟着没** ──────────
    #stepfill 表达的是"当前在哪一步"，那是信息不是装饰 ⇒ 只掐它的位移，不掐它本身。 */
 body.calm #fxbeam,body.calm #fxpool{display:none!important}
@@ -2072,7 +2091,18 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
     踩坑：<code>docs/TROUBLESHOOTING.md</code> §63/§64/§65。</p>
 </div></div>
 
-<div id="lightbox"><img alt=""></div>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="对照图查看器" aria-hidden="true">
+  <div class="lb-viewport" id="lbViewport"><img alt="对照图"></div>
+  <div class="lb-toolbar" role="toolbar" aria-label="图片查看工具">
+    <button id="bLbOut" type="button" title="缩小">−</button>
+    <span id="bLbPct" class="lb-pct">—</span>
+    <button id="bLbIn" type="button" title="放大">＋</button>
+    <button id="bLbFit" type="button" title="适应屏幕">适应</button>
+    <button id="bLbActual" type="button" title="按原始像素查看">1:1</button>
+    <button id="bLbClose" type="button" title="关闭（Esc）">关闭 ×</button>
+  </div>
+  <div class="lb-hint">滚轮缩放 · 拖动平移 · 双击 1:1/适应 · Esc 关闭</div>
+</div>
 
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -4358,7 +4388,7 @@ document.addEventListener('keydown',e=>{
     if($('#signmodal')&&$('#signmodal').classList.contains('on')){ closeSign(); return; }
     if($('#cleanmodal')&&$('#cleanmodal').classList.contains('on')){ closeClean(); return; }
     if($('#bgpick')&&$('#bgpick').classList.contains('on')){ bgPickOpen(false); return; }
-    $('#help').classList.remove('on'); $('#lightbox').classList.remove('on');
+    $('#help').classList.remove('on'); if(LB.open) lbClose();
     closeDetail(); return; }
   if(k==='d'){ toggleDetail(); e.preventDefault(); return; }
   if(k>='1'&&k<='9'&&Object.keys((S&&S.steps)||{}).map(Number).includes(Number(k))){
@@ -4809,11 +4839,86 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
   setTimeout(()=>document.body.classList.remove('boot'),1150);
 })();
 
+const lb=$('#lightbox'), lbImg=$('#lightbox img'), lbViewport=$('#lbViewport');
+let LB={open:false,scale:1,fit:1,x:0,y:0,drag:false,pointer:null,startX:0,startY:0,
+        panX:0,panY:0,moved:false,suppressUntil:0,lastFocus:null};
+function lbClamp(){
+  const w=lbImg.naturalWidth*LB.scale, h=lbImg.naturalHeight*LB.scale;
+  const mx=Math.max(0,(w-innerWidth)/2+32), my=Math.max(0,(h-innerHeight)/2+32);
+  LB.x=Math.max(-mx,Math.min(mx,LB.x)); LB.y=Math.max(-my,Math.min(my,LB.y));
+}
+function lbApply(){
+  lbClamp();
+  lbImg.style.transform='translate('+LB.x.toFixed(2)+'px,'+LB.y.toFixed(2)+'px) scale('+LB.scale.toFixed(5)+')';
+  $('#bLbPct').textContent=Math.round(LB.scale*100)+'%';
+}
+function lbFit(){
+  if(!lbImg.naturalWidth||!lbImg.naturalHeight) return;
+  const pad=innerWidth<600?24:64;
+  LB.fit=Math.min(Math.max(1,innerWidth-pad)/lbImg.naturalWidth,
+                  Math.max(1,innerHeight-pad-36)/lbImg.naturalHeight,1);
+  LB.scale=LB.fit; LB.x=0; LB.y=0; lbApply();
+}
+function lbZoomAt(cx,cy,factor){
+  if(!lbImg.naturalWidth) return;
+  const old=LB.scale, min=Math.max(.01,Math.min(LB.fit||1,1)*.25);
+  const next=Math.max(min,Math.min(8,old*factor)), ratio=next/old;
+  const ox=cx-innerWidth/2, oy=cy-innerHeight/2;
+  LB.x=ox-(ox-LB.x)*ratio; LB.y=oy-(oy-LB.y)*ratio; LB.scale=next; lbApply();
+}
+function lbZoom(factor){ lbZoomAt(innerWidth/2,innerHeight/2,factor); }
+function lbOpen(src){
+  LB.lastFocus=document.activeElement; LB.open=true; LB.x=0; LB.y=0; LB.scale=1;
+  lb.classList.add('on'); lb.setAttribute('aria-hidden','false');
+  lbImg.onload=()=>{ if(!LB.open) return; lbFit(); $('#bLbClose').focus({preventScroll:true}); };
+  lbImg.onerror=()=>{ if(LB.open) $('#bLbPct').textContent='读取失败'; };
+  lbImg.src=src;
+  if(lbImg.complete&&lbImg.naturalWidth){ lbFit(); $('#bLbClose').focus({preventScroll:true}); }
+}
+function lbClose(){
+  if(!LB.open) return;
+  LB.open=false; LB.drag=false; lbViewport.classList.remove('dragging');
+  lb.classList.remove('on'); lb.setAttribute('aria-hidden','true');
+  if(LB.lastFocus&&LB.lastFocus.focus) LB.lastFocus.focus({preventScroll:true});
+}
 document.addEventListener('click',e=>{ if(e.target.matches('.sheets img')){
-  $('#lightbox img').src=e.target.src; $('#lightbox').classList.add('on'); e.preventDefault(); } });
-$('#lightbox').onclick=e=>e.currentTarget.classList.remove('on');
+  lbOpen(e.target.src); e.preventDefault(); } });
+$('#bLbOut').onclick=()=>lbZoom(1/1.25);
+$('#bLbIn').onclick=()=>lbZoom(1.25);
+$('#bLbFit').onclick=lbFit;
+$('#bLbActual').onclick=()=>{ LB.scale=1; LB.x=0; LB.y=0; lbApply(); };
+$('#bLbClose').onclick=lbClose;
+lbImg.ondragstart=()=>false;
+lbViewport.onpointerdown=e=>{
+  if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0)) return;
+  LB.drag=true; LB.pointer=e.pointerId; LB.startX=e.clientX; LB.startY=e.clientY;
+  LB.panX=LB.x; LB.panY=LB.y; LB.moved=false; lbViewport.setPointerCapture(e.pointerId);
+  lbViewport.classList.add('dragging');
+};
+lbViewport.onpointermove=e=>{
+  if(!LB.drag||e.pointerId!==LB.pointer) return;
+  const dx=e.clientX-LB.startX, dy=e.clientY-LB.startY;
+  if(Math.abs(dx)+Math.abs(dy)>3) LB.moved=true;
+  LB.x=LB.panX+dx; LB.y=LB.panY+dy; lbApply();
+};
+function lbEndDrag(e){
+  if(!LB.drag||e.pointerId!==LB.pointer) return;
+  LB.drag=false; LB.suppressUntil=LB.moved?performance.now()+250:0; LB.pointer=null;
+  lbViewport.classList.remove('dragging');
+}
+lbViewport.onpointerup=lbEndDrag;
+lbViewport.onpointercancel=lbEndDrag;
+lbViewport.onwheel=e=>{ if(!LB.open) return; e.preventDefault();
+  lbZoomAt(e.clientX,e.clientY,e.deltaY<0?1.12:1/1.12); };
+lbViewport.ondblclick=e=>{ e.preventDefault();
+  if(Math.abs(LB.scale-1)<.001) lbFit(); else { LB.scale=1; LB.x=0; LB.y=0; lbApply(); } };
+lbViewport.onclick=e=>{
+  if(e.detail>1) return;
+  if(performance.now()<LB.suppressUntil){ LB.suppressUntil=0; return; }
+  if(e.target===lbViewport) lbClose();
+};
 nightApply(); seaApply(); calmApply(); apiState();
-addEventListener('resize',()=>{ stepFill(); chipMark(); avoidRefresh(); });
+addEventListener('resize',()=>{ stepFill(); chipMark(); avoidRefresh(); if(LB.open) lbFit(); });
 chipMark();
 let pollT=setInterval(apiState,8000);
 /* 验收钩子。`stop()` 是上一版留下的绕道：那时轮询会重播卡片入场动画，

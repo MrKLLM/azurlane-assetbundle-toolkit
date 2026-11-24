@@ -26,6 +26,7 @@
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --log-only
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --gauge-only
   py -3 scripts/diag/panel_paper_probe.py --port 8795 --bg-only
+  py -3 scripts/diag/panel_paper_probe.py --port 8795 --lightbox-only
 
 退出码: 0 全绿；1 有判红（逐条打印）。
 """
@@ -449,6 +450,112 @@ def run_bg_review_probe(pg):
     pg.ev("document.getElementById('bSea').click();closeBgLabel();__probe.poll(true)")
 
 
+def run_lightbox_probe(pg):
+    print('\n── 对照图灯箱：缩放 / 平移 / 适配 ─────────────')
+    pg.ev("__probe.stop()")
+    pg.ev("if(document.getElementById('bglabelmodal').classList.contains('on'))closeBgLabel();"
+          "if(document.getElementById('detail').classList.contains('on'))closeDetail()")
+    time.sleep(.3)
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' width='2400' height='1600'>"
+           "<rect width='2400' height='1600' fill='#f1ece2'/>"
+           "<rect x='80' y='80' width='2240' height='1440' fill='none' stroke='#a6432e' stroke-width='8'/>"
+           "<text x='120' y='240' font-size='96' fill='#1d1a16'>probe comparison sheet</text></svg>")
+    pg.ev("""(()=>{const host=document.createElement('div');host.id='probeLightboxSheet';
+      host.style='position:fixed;left:20px;top:80px;width:260px;z-index:50';
+      host.innerHTML='<div class="sheets"><a href="#"><img alt="probe" src="data:image/svg+xml;charset=utf-8,'+
+        encodeURIComponent(%s)+'"></a></div>';document.body.append(host);return 1;})()"""
+          % json.dumps(svg))
+
+    def click_at(sel, count=1):
+        r = pg.ev("JSON.stringify((()=>{const r=document.querySelector(%s).getBoundingClientRect();"
+                  "return {x:r.left+r.width*.5,y:r.top+r.height*.5};})())" % json.dumps(sel))
+        p = json.loads(r)
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': p['x'], 'y': p['y']})
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': p['x'], 'y': p['y'],
+                                            'button': 'left', 'clickCount': count})
+        pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': p['x'], 'y': p['y'],
+                                            'button': 'left', 'clickCount': count})
+
+    def facts():
+        return pg.ev("""(()=>{const r=lbImg.getBoundingClientRect();return {open:LB.open,
+          scale:LB.scale,fit:LB.fit,x:LB.x,y:LB.y,pct:document.getElementById('bLbPct').textContent,
+          rect:[r.left,r.top,r.right,r.bottom],vw:innerWidth,vh:innerHeight};})()""") or {}
+
+    def wait_for(expr, timeout=4):
+        for _ in range(int(timeout / .05)):
+            if pg.ev(expr):
+                return True
+            time.sleep(.05)
+        return False
+
+    click_at('#probeLightboxSheet img')
+    ready = wait_for("LB.open&&lbImg.naturalWidth===2400")
+    f = facts()
+    inside = f.get('rect') and f['rect'][0] >= 0 and f['rect'][1] >= 0 and \
+        f['rect'][2] <= f.get('vw', 0) and f['rect'][3] <= f.get('vh', 0)
+    chk('缩略图入口打开灯箱并默认适应屏幕', ready and f.get('scale') == f.get('fit') and inside,
+        str(f))
+    pg.shot('lightbox_fit.png')
+
+    click_at('#bLbIn')
+    f1 = facts()
+    chk('工具条放大按钮提高缩放比例', f1.get('scale', 0) > f.get('scale', 0), str(f1))
+    pg.shot('lightbox_zoom.png')
+
+    p = {'x': f1['vw'] / 2, 'y': f1['vh'] / 2}
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': p['x'], 'y': p['y']})
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': p['x'], 'y': p['y'],
+                                        'button': 'left', 'clickCount': 1})
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': p['x'] + 90, 'y': p['y'] + 60,
+                                        'button': 'left', 'buttons': 1})
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': p['x'] + 90, 'y': p['y'] + 60,
+                                        'button': 'left', 'clickCount': 1})
+    f2 = facts()
+    chk('按住拖动可平移图片', f2.get('x') != f1.get('x') or f2.get('y') != f1.get('y'), str(f2))
+
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseWheel', 'x': p['x'], 'y': p['y'],
+                                        'deltaX': 0, 'deltaY': -240})
+    f3 = facts()
+    chk('滚轮可继续缩放', f3.get('scale', 0) > f2.get('scale', 0), str(f3))
+
+    click_at('#bLbActual')
+    chk('1:1 回到原始像素比例', facts().get('scale') == 1, str(facts()))
+    click_at('#lightbox img', 2)
+    df = facts()
+    chk('双击在 1:1 与适应之间切换且不关闭', df.get('open') is True and
+        df.get('scale') == df.get('fit'), str(df))
+
+    click_at('#bLbClose')
+    chk('关闭按钮收起灯箱', wait_for("!LB.open") and
+        pg.ev("document.getElementById('lightbox').getAttribute('aria-hidden')") == 'true', str(facts()))
+    click_at('#probeLightboxSheet img')
+    wait_for("LB.open")
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyDown', 'key': 'Escape', 'code': 'Escape',
+                                      'windowsVirtualKeyCode': 27, 'nativeVirtualKeyCode': 27})
+    pg.cmd('Input.dispatchKeyEvent', {'type': 'keyUp', 'key': 'Escape', 'code': 'Escape',
+                                      'windowsVirtualKeyCode': 27, 'nativeVirtualKeyCode': 27})
+    chk('Esc 关闭灯箱', wait_for("!LB.open"), str(facts()))
+    click_at('#probeLightboxSheet img')
+    wait_for("LB.open")
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': 10, 'y': 500})
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mousePressed', 'x': 10, 'y': 500,
+                                        'button': 'left', 'clickCount': 1})
+    pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseReleased', 'x': 10, 'y': 500,
+                                        'button': 'left', 'clickCount': 1})
+    chk('点图片外空白关闭灯箱', wait_for("!LB.open"), str(facts()))
+
+    pg.size(390, 844)
+    click_at('#probeLightboxSheet img')
+    wait_for("LB.open&&lbImg.naturalWidth===2400")
+    tf = pg.ev("""(()=>{const r=document.querySelector('#lightbox .lb-toolbar').getBoundingClientRect();
+      return {left:r.left,right:r.right,top:r.top,width:r.width,vw:innerWidth,
+        buttons:[...document.querySelectorAll('#lightbox .lb-toolbar button')].every(b=>b.getBoundingClientRect().width>0)};})()""") or {}
+    chk('窄屏工具条不溢出且按钮都可见', tf.get('left', -1) >= 0 and
+        tf.get('right', 0) <= tf.get('vw', 0) and tf.get('buttons') is True, str(tf))
+    pg.size(1600, 1000)
+    pg.ev("if(LB.open)lbClose();document.getElementById('probeLightboxSheet').remove();__probe.poll(true)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8790)
@@ -458,6 +565,7 @@ def main():
     ap.add_argument('--log-only', action='store_true', help='只跑日志跟随与跳到最新判据')
     ap.add_argument('--gauge-only', action='store_true', help='只跑进度台累计口径与轮询判据')
     ap.add_argument('--bg-only', action='store_true', help='只跑背景复核台双色与词根分区判据')
+    ap.add_argument('--lightbox-only', action='store_true', help='只跑对照图灯箱缩放与平移判据')
     a = ap.parse_args()
     PANEL_PORT = a.port          # 单独存一份：下面有 `for a, to, txt in acts` 会覆盖 a
     win = tuple(int(x) for x in a.win.split(','))
@@ -478,6 +586,20 @@ def main():
             if (pg.ev("typeof LOADED!=='undefined'&&LOADED") or False):
                 break
             time.sleep(0.5)
+        if a.lightbox_only:
+            loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
+            chk('页面状态加载完成', loaded, f'LOADED={loaded}')
+            if loaded:
+                run_lightbox_probe(pg)
+            chk('灯箱探针全程无 JS 异常', not pg.exc, '; '.join(pg.exc[:3]))
+            print('\n截图: ' + os.path.relpath(OUT, ROOT))
+            if FAILS:
+                print(f'\n[FAIL] {len(FAILS)} 条灯箱判据判红：')
+                for x in FAILS:
+                    print('  - ' + x)
+                return 1
+            print('\n[PASS] 对照图灯箱缩放与平移判据全绿')
+            return 0
         if a.bg_only:
             loaded = pg.ev("typeof LOADED!=='undefined'&&LOADED") or False
             chk('页面状态加载完成', loaded, f'LOADED={loaded}')
@@ -976,6 +1098,8 @@ def main():
                 time.sleep(0.25)
             pg.cmd('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': 12, 'y': 12})
             time.sleep(0.2)
+        run_lightbox_probe(pg)
+
         # 盘面与清单：打开抽屉会自动触发一次盘点（后台算，前端轮询）。
         # 只判骨架与接口接线，不判数值——数值随盘面变。
         chk('细节里有「盘面与清单」账本（四个目录行 + 清单行）',

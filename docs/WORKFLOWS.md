@@ -5742,6 +5742,33 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 `scripts/diag/test_pipeline_gating.py`、`scripts/diag/panel_paper_probe.py`（新增 `--gauge-only`）、
 `docs/TROUBLESHOOTING.md §225`。
 
+#### WF-61 追加（2026-11-24）：对照图灯箱的缩放、平移与命中判据
+
+**判据**
+
+- 缩略图入口不变；灯箱默认按 `min(可用宽/自然宽, 可用高/自然高, 1)` 适应屏幕，图片四边
+  必须落在视口内。工具条显示真实缩放百分比，并提供缩小、放大、适应、1:1、关闭。
+- 滚轮以光标为锚点缩放；pointer 拖动只改平移，不误触点击关闭；双击在 1:1/适应间切换且
+  灯箱保持打开。Esc、关闭按钮、点空白均可退出，焦点退回原入口。
+- 放大后平移要按图片显示尺寸夹边，避免拖丢；窗口 resize 重新适应。窄屏工具条不得溢出，
+  所有按钮 computed width > 0。
+- 专项命令：`py -3 scripts/diag/panel_paper_probe.py --port 8795 --lightbox-only`。
+  用 2400×1600 合成图走真实缩略图点击，再量 fit/zoom/pan/1:1/dblclick/close 与窄屏几何。
+
+**踩坑记录**
+
+- 旧灯箱只有 `max-width/max-height:contain`，长条图能显示但无法细看；必须把图片布局尺寸
+  与 `transform: translate+scale` 分开，不能再让 max 约束二次缩放。
+- 双击会产生 `click detail=2`，如果空白点击关闭逻辑不排除它，就会出现“缩放成功但灯箱同时
+  关掉”的假通过；判据必须同时断言 `open=true` 与 `scale=fit`。
+- 拖动结束后的 click 抑制标记只应消费紧接着的一次 click，不能留给后续工具栏/双击使用；
+  验证顺序要覆盖“拖动 → 滚轮 → 1:1 → 双击”这条真实操作链。
+
+**涉及文件**
+
+`scripts/panel_page.html`、`scripts/diag/panel_paper_probe.py`（新增 `--lightbox-only`）、
+`docs/TROUBLESHOOTING.md §227`。
+
 ### WF-62: 台账闸门口径变更（误判修复）流程（2026-11-13）
 
 **判据**
