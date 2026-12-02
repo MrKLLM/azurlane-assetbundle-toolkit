@@ -42,6 +42,9 @@ NATIONALITY = {
     107: '联动-偶像大师', 108: '联动-SSSS', 109: '联动-莱莎的炼金工房', 110: '联动-闪乱神乐',
     111: '联动-出包王女', 112: '联动-黑岩射手', 113: '联动-蕾斯莱莉娅娜的炼金工房',
     114: '联动-在地下城寻求邂逅', 115: '联动-约会大作战',
+    # 2026-12-02：118 是《2.5次元的诱惑》联动（莉莉艾露 / 美莉艾拉），wiki 阵营字段
+    # `2.5DimensionalSeduction`，按本表既有 `联动-<作品名>` 口径命名；此前未映射 ⇒ 画廊落「其他」。
+    118: '联动-2.5次元的诱惑',
 }
 RARITY = {2: '普通', 3: '稀有', 4: '精锐', 5: '超稀有', 6: '海上传奇', 18: '超稀有'}
 TYPE = {
@@ -85,6 +88,59 @@ try:
     META_BRIDGE = json.load(open(os.path.join(GAMECFG, 'meta_group_bridge.json'), encoding='utf-8'))
 except Exception:
     META_BRIDGE = {}
+
+
+def load_ship_groups():
+    """设备侧权威 `ship_data_group` + `fleet_tech_ship_class`（按 group_type / id 摊平）。
+
+    用途：游戏给新增 META 实体补了皮肤行（9701130/9701140…），但 `ship_data_statistics`
+    按 §108 的设计**跳过 970xxx 组** ⇒ 皮肤行在、stats 不在，舰级字段全空、卡片塌成剧情角色。
+    舰级信息以这里的 `nationality/type` 为准，名字取组名表；稀有度配置侧没有 ⇒ 留空，
+    不许按同名本体船兜底（§101/§108 的零回退不变式）。
+    """
+    base = os.path.join(ROOT, '.diag', 'sharecfg_re', 'lua_json')
+
+    def rows(obj, key):
+        if isinstance(obj, list):
+            return [r for r in obj if isinstance(r, dict)]
+        out = []
+        for v in (obj or {}).values():
+            if not isinstance(v, dict):
+                continue
+            if key in v:
+                out.append(v)
+            else:
+                out.extend(rows(v, key))
+        return out
+
+    groups, names = {}, {}
+    gp = os.path.join(base, 'ship_data_group.json')
+    if os.path.isfile(gp):
+        for r in rows(json.load(open(gp, encoding='utf-8')), 'group_type'):
+            try:
+                groups[int(r['group_type'])] = r
+            except (KeyError, TypeError, ValueError):
+                continue
+    tp = os.path.join(base, 'fleet_tech_ship_class.json')
+    if os.path.isfile(tp):
+        for r in rows(json.load(open(tp, encoding='utf-8')), 'id'):
+            try:
+                names[int(r['id'])] = r
+            except (KeyError, TypeError, ValueError):
+                continue
+    return groups, names
+
+
+SHIP_GROUPS, GROUP_NAMES = load_ship_groups()
+
+
+def _meta_group(gid):
+    """皮肤行的 ship_group 若确为权威组表里的 META 组（nat=97），返回其 int 组号，否则 None。"""
+    try:
+        g = SHIP_GROUPS.get(int(gid)) if gid is not None else None
+    except (TypeError, ValueError):
+        return None
+    return int(gid) if g and g.get('nationality') == 97 else None
 
 
 def load():
@@ -398,6 +454,21 @@ def build_meta(skin, stats, wiki, verbose=False, work=None):
                 entry['rarity_code'] = sv.get('rarity')
                 entry['type_code'] = sv.get('type')
                 entry['category'] = 'ship'
+            elif _meta_group(sk.get('ship_group')):
+                # 皮肤行在、stats 没这一组（新增 META 实体）：舰级字段回查权威组表。
+                # 只放行 nationality=97 的 META 组；稀有度/英文名配置侧没有，继续留空。
+                gid = _meta_group(sk.get('ship_group'))
+                g = SHIP_GROUPS[gid]
+                entry['cn'] = (clean_ship_name(str((GROUP_NAMES.get(gid) or {}).get('name') or ''))
+                               or sk.get('name') or stem)
+                entry['faction'] = NATIONALITY.get(g.get('nationality'), '')
+                if g.get('nationality') is not None:
+                    entry['nationality_code'] = g['nationality']
+                if g.get('type') is not None:
+                    entry['type'] = TYPE.get(g['type'], '')
+                    entry['type_code'] = g['type']
+                entry['category'] = 'ship'
+                entry['group_via'] = 'group_table:%s' % gid
             else:
                 # 皮肤行没有对应舰级行时，`name` 是**皮肤标题**（如"超级AI-TC""入浴的小恶魔"），不是实体名。
                 # 若这张立绘同时是指挥室秘书舰 NPC 的换装（在 secretary 表里），实体名取表内 name，

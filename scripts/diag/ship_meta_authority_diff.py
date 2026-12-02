@@ -259,6 +259,50 @@ def majority_fix(t, g, support, prev_pick, maj_pick, TUPLE):
             and str(n.get('english_name') or '').strip().lower() not in PH)
 
 
+def nationality_code_fix(t, new_entry, old_entry, nat_map):
+    """方向性判据：同一阵营码从「其他」兜底升级成阵营表里新补的官方标签。
+
+    只允许 `faction` 一列、码不变、旧标签是未映射时的兜底值；新标签必须逐字等于
+    `NATIONALITY[码]`。反向（有标签→其他 / 换码 / 改别的列）一律 False。
+    """
+    k, f, a, b = t
+    if f != 'faction' or str(a).strip() not in ('', '其他'):
+        return False
+    code = new_entry.get('nationality_code')
+    if code is None or old_entry.get('nationality_code') != code:
+        return False
+    want = nat_map.get(code)
+    return bool(want) and b == want and b != '其他'
+
+
+def group_table_fix(t, new_entry, old_entry, mod):
+    """方向性判据：皮肤行齐备但 stats 缺 970xxx 组的 META，舰级字段回查权威组表。
+
+    只放行 (空阵营→META / 空舰种→组表舰种 / story→ship)，且必须带
+    `group_via=group_table:<gid>`、该组在权威表里 `nationality==97`；
+    不认无出处的字段变化，也不认反向（有值→空 / ship→story）。
+    """
+    k, f, a, b = t
+    via = str(new_entry.get('group_via') or '')
+    if not via.startswith('group_table:'):
+        return False
+    try:
+        g = mod.SHIP_GROUPS.get(int(via.split(':', 1)[1]))
+    except (ValueError, TypeError):
+        return False
+    if not g or g.get('nationality') != 97:
+        return False
+    if f == 'faction':
+        return not str(a).strip() and b == mod.NATIONALITY.get(97)
+    if f == 'type':
+        return (not str(a).strip() and b == mod.TYPE.get(g.get('type'))
+                and new_entry.get('type_code') == g.get('type'))
+    if f == 'category':
+        return (a in ('', 'story') and b == 'ship'
+                and not str(old_entry.get('faction') or '').strip())
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--expect-unresolved', type=int, default=3)
@@ -351,12 +395,20 @@ def main():
     def _bridge(t):
         return bridge_fix(t, new[t[0]], old[t[0]])
 
+    def _natcode(t):
+        return nationality_code_fix(t, new[t[0]], old[t[0]], mod.NATIONALITY)
+
+    def _group(t):
+        return group_table_fix(t, new[t[0]], old[t[0]], mod)
+
     # 每条改动都必须落到某一条**方向性判据**上；落不进就是回退。
     # 判据之间互斥地按顺序取第一条成立的，所以计数不会重复计同一处。
     PROOFS = (('皮肤标题→NPC 实体名', justified),
               ('脏 stats 行→基皮肤行', base_fix),
               ('快照缺行→权威表已有行', lambda t: row_backed(t, tab_paint)),
               ('本体船行→META 补桥（允许去错贴值）', _bridge),
+              ('阵营码补映射（其他→官方标签）', _natcode),
+              ('META 组表补舰级（story→ship）', _group),
               ('剧情行→自机行', _dup),
               ('少数派脏行→多数派行', _maj),
               ('组无舰级行→同名 id 配对行', _pair),

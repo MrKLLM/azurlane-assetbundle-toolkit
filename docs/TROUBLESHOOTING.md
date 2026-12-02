@@ -13043,3 +13043,52 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 `Output/ship_meta.json` 4559→4575 条，面板 `verdict.meta.ok=true`；
 旧表备份 `.diag/pipeline/ship_meta.prev.json`。不必在界面重跑整段第 3 步
 （那会把 bg/paintings/spine/live2d/audio/bgm/cg 一并重来）。
+
+---
+
+## §230 META 舰塌成「剧情角色」、新 META 不出现、联动船阵营落「其他」（2026-12-02）
+
+**现象**（用户 4 张截图）：① 搜「灵敏」只有 `lingmin_alter` / `lingmin_alter_n` 两张「剧情角色·特殊形态」卡
++ 一张 `npclingmin_alter`「其他」，本体 `lingmin` 才是舰船；② 搜「凯尔圣」只有本体，`lingmin_alter`
+那个形态卡也不是船，而游戏里「凯尔圣·META」已在船坞；③ 联动船 `lilisha`/`jumeihuali`
+阵营显示「其他」，用户问「更新资产时不会新创建标签吗」。
+
+**根因（三条相互独立）**：
+1. **META 皮肤行有了、stats 没有**：设备侧皮肤表已有 `lingmin_alter`(9701130) /
+   `kaiersheng_alter`(9701140)，`ship_group` 分别是 970113/970114；但 `ship_data_statistics`
+   按 §108 的设计**跳过 970xxx 组**，于是 `build_ship_meta` 的 `sv=None` ⇒ `faction/type/rarity`
+   全空、`category=story`。48 号补桥脚本只看「组内无皮肤行」的旧形态，此时补桥条目 0，接不上。
+2. **索引把 `_alter` 折进本体**：`build_gallery_index.normalize()` 只在
+   `SHIP_META[base].faction == 'META'` 时才让 `_alter` 独立成卡；第 1 条让这个条件恒假，
+   于是两张 META 变成「灵敏·META·改造 / 凯尔圣·META·改造」的形态卡（`variants`），
+   不是新船卡，`_n` 也拆成独立卡而不是皮肤。
+3. **阵营码表缺 118**：`NATIONALITY` 只到 115，联动《2.5次元的诱惑》（莉莉艾露/美莉艾拉，
+   wiki 阵营 `2.5DimensionalSeduction`）的 `nationality=118` 未映射 ⇒ 落 `'其他'`。
+   stats 里 118 共 8 行、权威组表里 2 组，是**唯一**未映射码。
+
+**修法**：
+- `build_ship_meta.py`：新增 `load_ship_groups()` 读权威 `ship_data_group` + `fleet_tech_ship_class`；
+  皮肤行有 `ship_group`、stats 查不到且该组 `nationality==97` 时，从组表补 `faction/type/type_code`、
+  从组名表补 `cn`，写 `group_via=group_table:<gid>` 留痕；`category=ship`。稀有度配置侧仍无字段，
+  继续留空，**不许按同名本体船兜底**（§101/§108 的零回退方向）。
+- `NATIONALITY[118]='联动-2.5次元的诱惑'`（沿用既有 `联动-<作品名>` 口径）。
+- `ship_meta_authority_diff.py` 新增两条**方向性判据**：
+  `nationality_code_fix`（码不变 + 旧标签为兜底 + 新标签逐字等于码表）与
+  `group_table_fix`（必须带 `group_via` + `nat==97` + 只放行 空阵营→META / 空舰种→组表舰种 /
+  story→ship）。反向、换码、改别的列一律红。
+- 判据自身配 **17 条正/反向对照** `scripts/diag/test_ship_meta_proofs.py`（全绿才准换入）。
+
+**判据与实测**：换入前闸门 `20 处字段改动` 全部落进新判据（阵营码补映射 8、META 组表补舰级 12），
+无落空项、新增/丢失 0、无源 3；换入后 `Output/ship_meta.json` 仍 4575 条，
+`lingmin_alter`/`kaiersheng_alter` 均为 `META / 驱逐 / ship`，`lilisha`/`jumeihuali`
+均为 `联动-2.5次元的诱惑`。重建 `build_gallery_index.py` 后索引
+`ships 985→987`、`variants 29→25`、两艘 META 各有自己的卡（皮肤含 `_n`），
+联动标签随筛选器可见。`index.json` 与 `index.js` 同步重写。
+
+**已排除的假设**：不是源包缺资源（两张 META 立绘都在正式区且皮肤行在表里）、
+不是 48 号脚本坏了（`--check` 绿、补桥条目 0 是因为皮肤行齐备，正是它设计上的跳过条件）、
+不是前端分档写死（前端只读索引 `category`，改的是索引的权威来源）、
+不是「联动船不该有新标签」（码表漏 118，其余 101~115 联动都有专属标签）。
+
+**已知缺口**：两艘 META 的 `rarity` 仍为空（配置侧无字段，970113 的 SR 是用户 10-05 游戏内裁定、
+已记在 48 号脚本的 `CONFIRMED`；970114 尚未裁定）。卡片少一个稀有度标签，比按本体兜底挂错阵营好。

@@ -5885,3 +5885,35 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **落地（2026-12-02 15:40）**：`py -3 scripts/update_pipeline.py --only meta --force --approve meta`
 2 秒完成，闸门绿、旧表自动备份、面板 verdict 转正。界面「再跑一次」会按 `actStages('export')`
 重跑整段第 3 步（含 7 个耗时阶段），只为修 meta 不要走它；用上面的定向命令。
+
+---
+
+### WF-65: 元数据字段空洞的回填顺序——先找权威组表，再动闸门判据（2026-12-02）
+
+**判据**：条目存在但 `faction/type/category` 为空时，先查「同一实体的权威行」而不是按名字猜：
+`ship_skin_template.ship_group → ship_data_statistics`（常规船）→ 查不到且 `ship_data_group.nationality==97`
+时回查 `ship_data_group` + `fleet_tech_ship_class`（新增 META）。回填必须带来源痕迹
+（`group_via=group_table:<gid>`），并检查该组在权威表里确实存在、`nationality` 对得上；
+配置侧没有的字段（稀有度）继续留空。阵营码新增映射时，新标签必须逐字等于码表值，
+旧值是未映射兜底（空/其他）且码不变才允许升级。
+
+**判据（闸门）**：任何这类字段改动都要配**方向性判据**并做正反对照，
+`py -3 scripts/diag/test_ship_meta_proofs.py` 17 条全绿才算判据有效；
+再跑 `py -3 scripts/diag/ship_meta_authority_diff.py --expect-added 0 --work .diag\pipeline`
+要求改动全部落进具名判据、落空 0。换入后必须重建下游索引
+（`py -3 scripts/build_gallery_index.py`，同时写 `index.json` 与 `index.js`），
+并核对 `counts.ships/variants` 的变化与预期卡数一致。
+
+**踩坑记录**：
+- 48 号补桥脚本只管「有船行、无皮肤行」的旧形态；游戏后来给 META 补了皮肤行，
+  补桥条目变 0 但字段仍空 ⇒ 别把它当"桥已不需要"，要在元数据侧另开组表兜底。
+- `build_gallery_index.normalize()` 的 `_alter` 独立成卡条件依赖 `SHIP_META[base].faction=='META'`：
+  meta 侧字段一空，索引就把新 META 折进本体变「特殊形态」卡，且 `_n` 会拆成另一张卡。
+  只改前端分档无效，必须改权威来源再重建索引。
+- 阵营码表是手工映射：社区快照 + 设备侧表只给数字码，新增联动码（本案 118）不补
+  `NATIONALITY` 就会静默落「其他」；统计全表未映射码可提前发现（本案 stats 8 行 + 组表 2 组）。
+
+**涉及文件**：`scripts/build_ship_meta.py`、`scripts/diag/ship_meta_authority_diff.py`、
+`scripts/diag/test_ship_meta_proofs.py`（新）、`scripts/build_gallery_index.py`（本轮未改，只重跑）、
+`.agents/skills/safe-pipeline-fix-targeted-rerun/SKILL.md` v1.44.41、
+`docs/TROUBLESHOOTING.md §230`。
