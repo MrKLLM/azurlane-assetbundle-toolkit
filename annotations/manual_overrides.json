@@ -1,0 +1,23 @@
+{
+ "schema_version": 1,
+ "purpose": "权威表缺失字段的人工裁定；每条必须带 via（依据）与 at（日期）",
+ "entries": {
+  "lingmin_alter": {
+   "fields": {
+    "rarity": "精锐",
+    "rarity_code": 4
+   },
+   "via": "wiki 灵敏·META / 凯尔圣·META 均为精锐(SR)；用户 2026-12-02 复核确认",
+   "at": "2026-12-02"
+  },
+  "kaiersheng_alter": {
+   "fields": {
+    "rarity": "精锐",
+    "rarity_code": 4
+   },
+   "via": "wiki 灵敏·META / 凯尔圣·META 均为精锐(SR)；用户 2026-12-02 复核确认",
+   "at": "2026-12-02"
+  }
+ },
+ "nationality_labels": {}
+}

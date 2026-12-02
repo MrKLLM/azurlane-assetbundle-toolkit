@@ -79,6 +79,30 @@ add('旧阵营非空时 category 不许改', smd.group_table_fix(
 add('cn 列不许借组表放行', smd.group_table_fix(
     (K, 'cn', '灵敏', '凯尔圣'), new_m, old_m, mod), False)
 
+# ---- 人工裁定：只认白名单字段 + 逐字等于裁定值 + 带出处 ----
+manual = {'entries': {'lingmin_alter': {
+    'fields': {'rarity': '精锐', 'rarity_code': 4},
+    'via': 'wiki + 用户 2026-12-02', 'at': '2026-12-02'}}}
+new_o = {'manual_via': 'wiki + 用户 2026-12-02', 'rarity': '精锐', 'rarity_code': 4}
+old_o = {'rarity': '', 'rarity_code': None}
+add('人工裁定正向 rarity', smd.manual_fix(
+    ('lingmin_alter', 'rarity', '', '精锐'), new_o, old_o, manual), True)
+add('人工裁定正向 rarity_code', smd.manual_fix(
+    ('lingmin_alter', 'rarity_code', None, 4), new_o, old_o, manual), True)
+add('人工裁定反向：有值→空', smd.manual_fix(
+    ('lingmin_alter', 'rarity', '精锐', ''), old_o, new_o, manual), False)
+add('人工裁定改别的列不许放行', smd.manual_fix(
+    ('lingmin_alter', 'cn', '灵敏', '凯尔圣'), new_o, old_o, manual), False)
+add('人工裁定无出处不许放行', smd.manual_fix(
+    ('lingmin_alter', 'rarity', '', '精锐'), dict(new_o, manual_via=''), old_o, manual), False)
+add('人工裁定值不符不许放行', smd.manual_fix(
+    ('lingmin_alter', 'rarity', '', '稀有'), dict(new_o, rarity='稀有'), old_o, manual), False)
+add('未裁定的条目不许放行', smd.manual_fix(
+    ('other_ship', 'rarity', '', '精锐'), new_o, old_o, manual), False)
+add('变体按 base_painting 跟本体裁定', smd.manual_fix(
+    ('lingmin_alter_n', 'rarity', '', '精锐'),
+    dict(new_o, base_painting='lingmin_alter'), old_o, manual), True)
+
 bad = [n for n, got, want in cases if got != want]
 for n, got, want in cases:
     print('%s %s (期望 %s / 实得 %s)' % ('✗' if got != want else '✓', n, want, got))

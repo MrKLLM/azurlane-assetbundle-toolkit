@@ -5917,3 +5917,34 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 `scripts/diag/test_ship_meta_proofs.py`（新）、`scripts/build_gallery_index.py`（本轮未改，只重跑）、
 `.agents/skills/safe-pipeline-fix-targeted-rerun/SKILL.md` v1.44.41、
 `docs/TROUBLESHOOTING.md §230`。
+
+---
+
+### WF-66: 机器判不出来时的人工裁定台——正本入库 + 闸门留痕 + 面板入口（2026-12-02）
+
+**判据**：人工补录必须同时满足四条，缺一不可：① 正本是入库 JSON（`annotations/manual_overrides.json`），
+带 `via`（依据）和 `at`（日期）；② 字段白名单 `rarity/rarity_code/type/type_code/cn/category/faction`，
+品类值域受限；③ 消费方最后落笔并写 `manual_via`；④ 闸门 `manual_fix` 只放行
+"值逐字等于裁定 + 出处一致 + 字段在白名单"，反向/无出处/改别的列全部红。
+写入走原子替换（同目录临时文件 + `os.replace`），失败不留半份。
+
+**面板布局**：第 4 步（看图对比）主屏大字不动，只在 `why` 小字与 `acts` 增加
+「人工裁定 N 项」；列表按 `base_painting` 归组（2 艘 META 只出 2 项，`_n` 变体跟本体），
+另列未映射阵营码。底部两个动作：「仅保存」/「保存并重算元数据」（后者起 `meta` 单阶段任务）。
+待裁定集刻意只取 `group_via` 条目与未映射码——历史空缺另有口径，不能刷屏。
+
+**踩坑记录**：
+- `build_ship_meta.py` 里原本已有手抄舰名字典 `MANUAL`，新增裁定变量若也叫 `MANUAL`
+  会被后面的字面量覆盖，闸门看到 0 变化；改名 `OVERRIDES` 后才生效。
+- 裁定按 stem 优先、再按 `base_painting`；闸门也要按同一口径回查，否则 `_n` 变体
+  的字段变化落不进判据（实测 4 处改动里 2 处曾被判红）。
+- 所有人工标注类文件放 `annotations/` 而不是 `inputs/gamecfg/`：后者有 `MANIFEST.json`
+  机器台账，且共享工作树里常被并行会话改动，提交时容易把别人的文件一起带上。
+- 面板是每请求 import 模块，`/api/overrides` 的写入会即时反映到下次闸门；测试用的
+  POST 要备份并还原正本文件，避免把测试项带进提交。
+
+**涉及文件**：`scripts/manual_overrides.py`（新）、`annotations/manual_overrides.json`（新）、
+`scripts/build_ship_meta.py`、`scripts/diag/ship_meta_authority_diff.py`、
+`scripts/diag/test_ship_meta_proofs.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、
+`.agents/skills/safe-pipeline-fix-targeted-rerun/SKILL.md` v1.44.42、
+`docs/TROUBLESHOOTING.md §231`。

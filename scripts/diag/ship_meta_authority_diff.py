@@ -303,6 +303,24 @@ def group_table_fix(t, new_entry, old_entry, mod):
     return False
 
 
+def manual_fix(t, new_entry, old_entry, manual):
+    """方向性判据：人工裁定正本里显式声明的字段补录（带 via/at）才放行。
+
+    只认白名单字段、值逐字等于裁定正本、`manual_via` 等于该条 via；
+    反向（有值→空）、改别的列、无出处一律 False。
+    """
+    k, f, a, b = t
+    ov = (manual.get('entries') or {}).get(k)
+    if not ov:   # 与 build_meta 同口径：_n/_hx 变体跟本体走
+        ov = (manual.get('entries') or {}).get(new_entry.get('base_painting'))
+    if not ov or f not in (ov.get('fields') or {}):
+        return False
+    via = str(ov.get('via') or '').strip()
+    if not via or str(new_entry.get('manual_via') or '').strip() != via:
+        return False
+    return b == ov['fields'][f] and a != b
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--expect-unresolved', type=int, default=3)
@@ -401,9 +419,13 @@ def main():
     def _group(t):
         return group_table_fix(t, new[t[0]], old[t[0]], mod)
 
+    def _manual(t):
+        return manual_fix(t, new[t[0]], old[t[0]], mod.OVERRIDES)
+
     # 每条改动都必须落到某一条**方向性判据**上；落不进就是回退。
     # 判据之间互斥地按顺序取第一条成立的，所以计数不会重复计同一处。
-    PROOFS = (('皮肤标题→NPC 实体名', justified),
+    PROOFS = (('人工裁定补录（带出处）', _manual),
+              ('皮肤标题→NPC 实体名', justified),
               ('脏 stats 行→基皮肤行', base_fix),
               ('快照缺行→权威表已有行', lambda t: row_backed(t, tab_paint)),
               ('本体船行→META 补桥（允许去错贴值）', _bridge),

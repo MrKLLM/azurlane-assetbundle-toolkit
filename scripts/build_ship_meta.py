@@ -17,6 +17,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 import skin_table   # 皮肤表唯一读取口（azdata 快照 + 设备侧权威表逐字段合并）
+import manual_overrides   # 人工裁定正本（权威表拿不到的字段，带 via/at 才生效）
 AZDATA = os.path.join(ROOT, 'inputs', 'azdata')   # 权威快照，台账 inputs/azdata/MANIFEST.json
 OUT = os.path.join(ROOT, 'Output')
 
@@ -46,6 +47,11 @@ NATIONALITY = {
     # `2.5DimensionalSeduction`，按本表既有 `联动-<作品名>` 口径命名；此前未映射 ⇒ 画廊落「其他」。
     118: '联动-2.5次元的诱惑',
 }
+# 人工裁定里新补的阵营码标签（带 via/at）覆盖同名硬编码项，未裁定也算绿=False 不放行。
+OVERRIDES = manual_overrides.load()   # 不与下面手抄舰名表 MANUAL 重名
+for _code, _rec in OVERRIDES.get('nationality_labels', {}).items():
+    if str(_rec.get('via') or '').strip() and str(_rec.get('faction') or '').strip():
+        NATIONALITY[int(_code)] = _rec['faction']
 RARITY = {2: '普通', 3: '稀有', 4: '精锐', 5: '超稀有', 6: '海上传奇', 18: '超稀有'}
 TYPE = {
     1: '驱逐', 2: '轻巡', 3: '重巡', 4: '战巡', 5: '战列', 6: '轻航', 7: '航母', 8: '潜艇',
@@ -513,6 +519,15 @@ def build_meta(skin, stats, wiki, verbose=False, work=None):
                 entry['source'] = 'manual'
         if entry.get('cn') in NAME_FIX:
             entry['cn'] = NAME_FIX[entry['cn']]
+        # 人工裁定最后落笔：按 stem 优先、再按 base_painting（让 `_n`/`_hx` 变体跟着本体走）。
+        # 只覆盖白名单字段，并写 `manual_via` 留痕；闸门据此放行，反向/无出处一律红。
+        ovkey = stem if stem in OVERRIDES.get('entries', {}) else entry.get('base_painting')
+        ov = OVERRIDES.get('entries', {}).get(ovkey)
+        if ov and str(ov.get('via') or '').strip():
+            for f, v in (ov.get('fields') or {}).items():
+                if f in manual_overrides.FIELDS:
+                    entry[f] = v
+            entry['manual_via'] = ov['via']
         meta[stem] = entry
     return meta, painting2skin, stats_by_group, wiki_by_name
 

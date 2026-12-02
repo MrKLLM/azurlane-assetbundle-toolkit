@@ -1505,6 +1505,22 @@ body.night #bglabelmodal{--gl-has:#8fc1ee;--gl-has-l:rgba(143,193,238,.18);--gl-
 #signmodal .sact #signAlt{margin-right:auto!important;border-bottom-color:var(--ochre)!important;color:var(--ochre)!important}
 #signmodal .sact .pact{padding:11px 22px!important;font-size:12px!important}
 #signmodal .sact .pact:disabled{opacity:.3!important;cursor:not-allowed!important}
+/* ── 人工裁定台（第 4 步）：只补权威表拿不到的字段，每条留出处 ───────── */
+#ovmodal{position:fixed;inset:0;z-index:81;display:none}
+#ovmodal.on{display:flex;align-items:center;justify-content:center}
+#ovmodal .veil{position:absolute;inset:0;background:rgba(6,9,16,.68)}
+#ovmodal .sheet{position:relative;width:min(760px,92vw);max-height:86vh;overflow:auto;background:var(--card);border:1px solid var(--line2);border-radius:var(--r-card);padding:22px 26px}
+#ovmodal .kicker{font-size:11px;letter-spacing:.16em;color:var(--dim)}
+#ovmodal h3{font-size:20px;font-weight:500;margin:6px 0 4px}
+#ovmodal .lead{font-size:12px;color:var(--txt2);line-height:1.6;margin:0 0 12px}
+#ovmodal .ovrow{border-top:1px solid var(--line);padding:12px 0}
+#ovmodal .ovrow .k{font-family:var(--fm);font-size:13px;color:var(--txt)}
+#ovmodal .ovrow .why{font-size:12px;color:var(--dim);margin-top:3px}
+#ovmodal .ovfld{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+#ovmodal .ovfld label{font-size:12px;color:var(--txt2);min-width:52px}
+#ovmodal input,#ovmodal select{background:var(--raise);color:var(--txt);border:1px solid var(--line2);border-radius:var(--r-ctl);padding:6px 8px;font-size:12px;font-family:var(--fb)}
+#ovmodal input.ovvia{flex:1;min-width:200px}
+#ovmodal .ovact{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
 
 /* ── 窄屏：右栏折回底部横排 ─────────────────────────────────────── */
 @media (max-width:1080px){
@@ -1954,6 +1970,21 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
       <button type="button" class="ghost" id="signAlt" hidden></button>
       <button type="button" class="ghost" data-sclose>取消</button>
       <button type="button" class="pact" id="signGo" disabled>签字放行</button>
+    </div>
+  </div>
+</div>
+
+<div id="ovmodal" aria-hidden="true">
+  <div class="veil" data-ovclose></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <span class="kicker">MANUAL REVIEW · 人工裁定</span>
+    <h3 id="ovTitle">补上权威表拿不到的字段</h3>
+    <p class="lead">只列有权威出处、但配置侧没有字段的条目。每条都要写依据，裁定写入 annotations/manual_overrides.json，可复现、可回滚。</p>
+    <div id="ovList"></div>
+    <div class="ovact">
+      <button type="button" class="ghost" data-ovclose>取消</button>
+      <button type="button" class="ghost" id="ovSaveOnly">仅保存</button>
+      <button type="button" class="pact" id="ovSaveRun">保存并重算元数据</button>
     </div>
   </div>
 </div>
@@ -3182,10 +3213,14 @@ function askOf(n){
     const data=(mNew?('线上新增 '+mNew[1]+' 个文件'+
         (mGrp?(' / '+mGrp[1]+' 组（'+mGrp[2]+' 个皮肤）'):'')+
         ' · 内容有变 '+(mChg?mChg[1]:'0')+'。'):'');
+    /* 文件级对照为 0 不等于元数据齐全：权威表没字段的条目还需人工裁定。 */
+    const pendN=((S.pending||{}).items||[]).length;
+    const ovAct=pendN?{a:'override',t:'人工裁定 '+pendN+' 项',k:'pact mag'}:null;
     return {eb, ask:allStagesPass()?'对照表好了，本轮也已换入':'对照表好了，看一眼再决定',
-      why:data+(mNew?'对照表按皮肤/本体分两张。':'')+nxRv.why,
-      acts:[{a:'detail',t:'打开对照表',k:'pact mag'},
-            {a:'review',t:'重新出对照表',k:'link2'},nxRv.act]};
+      why:data+(mNew?'对照表按皮肤/本体分两张。':'')+
+           (pendN?'另有 '+pendN+' 项元数据要人工补（稀有度/阵营等）。':'')+nxRv.why,
+      acts:[ovAct,{a:'detail',t:'打开对照表',k:'pact mag'},
+            {a:'review',t:'重新出对照表',k:'link2'},nxRv.act].filter(Boolean)};
   }
 
   const live5=list.filter(s=>s.tier==='live'), aw5=live5.filter(s=>stn(s.key)==='await');
@@ -3588,6 +3623,53 @@ $('#signAlt').onclick=()=>{
 };
 $$('#signmodal [data-sclose]').forEach(el=>el.onclick=closeSign);
 
+/* 人工裁定台：只列权威表拿不到的字段；每条必须写依据才允许保存。 */
+function openOverrides(){
+  const pend=(S.pending||{}).items||[];
+  bgHeal();
+  $('#ovList').innerHTML=pend.length?pend.map((p,i)=>{
+    const flds=(p.fields||[]).map(f=>{
+      const opts=(f.choices||[]).map(c=>'<option value="'+esc(c)+'"'+(f.current===c?' selected':'')+'>'+esc(c)+'</option>').join('');
+      const ctl=(f.choices&&f.choices.length)
+        ? '<select data-ov="'+i+'" data-field="'+esc(f.field)+'">'+opts+'</select>'
+        : '<input data-ov="'+i+'" data-field="'+esc(f.field)+'" type="text" maxlength="40" placeholder="填官方值">';
+      return '<div class="ovfld"><label>'+esc(f.label)+'</label>'+ctl+'</div>';
+    }).join('');
+    return '<div class="ovrow"><div class="k">'+esc(p.name)+' · '+esc(p.key)+'</div>'+
+      '<div class="why">依据：'+esc(p.evidence||'权威表没有这个字段')+'</div>'+flds+
+      '<div class="ovfld"><label>出处</label><input class="ovvia" data-ovvia="'+i+'" type="text" maxlength="120" placeholder="wiki / 游戏内截图 / 用户裁定"></div></div>';
+  }).join(''):'<p class="lead">当前没有待裁定项。</p>';
+  $('#ovmodal').classList.add('on');
+  $('#ovmodal').setAttribute('aria-hidden','false');
+}
+function closeOverrides(){
+  $('#ovmodal').classList.remove('on');
+  $('#ovmodal').setAttribute('aria-hidden','true');
+}
+function collectOverrides(){
+  const pend=(S.pending||{}).items||[], out=[];
+  pend.forEach((p,i)=>{
+    const via=((document.querySelector('#ovmodal [data-ovvia="'+i+'"]')||{}).value||'').trim();
+    document.querySelectorAll('#ovmodal [data-ov="'+i+'"]').forEach(el=>{
+      const v=(el.value||'').trim();
+      if(v&&via) out.push({key:p.key,field:el.getAttribute('data-field'),value:v,via:via});
+    });
+  });
+  return out;
+}
+async function saveOverrides(run){
+  const items=collectOverrides();
+  if(!items.length){ alert('至少填一项值和出处'); return; }
+  const r=await fetch('/api/overrides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items})});
+  const j=await r.json();
+  if(!j.ok){ alert('保存失败：'+(j.error||'未知原因')); return; }
+  closeOverrides();
+  if(run) post({stages:['meta'],approve:['meta'],force:true},{label:'应用人工裁定并重算'});
+}
+$$('#ovmodal [data-ovclose]').forEach(el=>el.onclick=closeOverrides);
+$('#ovSaveOnly').onclick=()=>saveOverrides(false);
+$('#ovSaveRun').onclick=()=>saveOverrides(true);
+
 /* 每个动作**只跑自己这一步的阶段**。跨步的前置条件（配置表过期）由卡点说明，
    不再悄悄把整条管线从 preflight 拉起 —— 那样 preflight 一红就什么都不跑，
    界面又只留一个「再查一次」，用户点了没反应，自然不知道发生了什么。 */
@@ -3616,6 +3698,7 @@ function ctaRun(a, to){
   if(a==='detail') return void openDetail();
   if(a==='newround') return void openNew();
   if(a==='bglabel') return void openBgLabel();
+  if(a==='override') return void openOverrides();
   if(a==='diff'||a==='recheck') return post({stages:['preflight']},{label:'重查闸门'});
   if(a==='pullcheck') return post({stages:['pull']},{label:'看设备差异'});
   if(a==='pull'){

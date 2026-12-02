@@ -964,6 +964,7 @@ class H(BaseHTTPRequestHandler):
                 # 所以"这轮跑了多久 / 停在哪"要由主屏那句话带出来。
                 'last': _last_run(),
                 'news': newsafe(),
+                'pending': pending_overrides(),
                 # 一次 /api/state 只算**一遍**输入指纹（walk 9 万多个源包），往下传。
                 # 以前各处各算，实测冷缓存那一拍要 5.8 秒 —— 前端轮询超时，看着就是进度不动。
                 'fingerprint': (fp := ((fp_pair_safe() or {}).get('full')
@@ -985,6 +986,14 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {'ok': True,
                                         'url': 'http://127.0.0.1:8777/gallery_v2/index.html'})
             return self._send(200, {'ok': False, 'error': msg})
+        if u.path == '/api/overrides':
+            try:
+                if HERE not in sys.path:
+                    sys.path.insert(0, HERE)
+                import manual_overrides as mo
+                return self._send(200, {'overrides': mo.load(), 'pending': pending_overrides()})
+            except Exception as e:
+                return self._send(500, {'error': '%s: %s' % (type(e).__name__, str(e)[:120])})
         if u.path == '/api/selfcheck':
             # 新机器接手体检：只读，每项带「缺了怎么办」。
             try:
@@ -1069,6 +1078,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, bg_roots_save(body))
         if u.path == '/api/newround':
             return self._send(200, new_round())
+        if u.path == '/api/overrides':
+            return self._send(200, overrides_save(body))
         if u.path != '/api/run':
             return self._send(404, {'error': 'not found'})
         valid = {s['key'] for s in stage_keys()[0]}
@@ -1658,6 +1669,93 @@ def page_html(as_build=None):
     页面全裸、无样式无脚本，截图上是一屏引号）。
     """
     return PAGE.replace('__BUILD__', as_build or BUILD).encode('utf-8')
+
+
+def pending_overrides():
+    """只读列出「权威表拿不到、又不许猜」的待裁定项（按 base_painting 归组）。
+
+    范围刻意收窄到有 `group_via` 留痕的 META 条目 + 未映射阵营码：
+    i13/i404 那些历史空缺另有口径，不能把整张表刷成几十条噪音。
+    """
+    try:
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import manual_overrides as mo
+        import build_ship_meta as bsm
+        meta = json.load(open(os.path.join(ROOT, 'Output', 'ship_meta.json'), encoding='utf-8'))
+    except Exception as e:
+        return {'items': [], 'error': '%s: %s' % (type(e).__name__, str(e)[:120])}
+    ov = mo.load()
+    items = []
+    grouped = {}
+    for k, e in meta.items():
+        if not e.get('group_via'):
+            continue
+        grouped.setdefault(e.get('base_painting') or k, []).append((k, e))
+    for base, rows in grouped.items():
+        if base in ov['entries']:
+            continue
+        e = rows[0][1]
+        need = []
+        if not e.get('rarity'):
+            need.append({'field': 'rarity', 'label': '稀有度',
+                         'choices': ['精锐', '稀有', '超稀有', '海上传奇', '普通'], 'current': ''})
+        if not e.get('type'):
+            need.append({'field': 'type', 'label': '舰种',
+                         'choices': ['驱逐', '轻巡', '重巡', '战列', '轻航', '航母', '潜艇'],
+                         'current': ''})
+        if not e.get('cn') or e['cn'] == base:
+            need.append({'field': 'cn', 'label': '中文名', 'choices': [], 'current': ''})
+        if e.get('category') != 'ship':
+            need.append({'field': 'category', 'label': '分类',
+                         'choices': ['ship', 'story', 'other'], 'current': e.get('category') or ''})
+        if need:
+            items.append({'key': base, 'name': e.get('cn') or base, 'fields': need,
+                          'evidence': e.get('group_via') or ''})
+    codes = {}
+    for e in meta.values():
+        c = e.get('nationality_code')
+        if c is not None and c not in bsm.NATIONALITY:
+            codes[str(c)] = codes.get(str(c), 0) + 1
+    for c, n in codes.items():
+        if c in ov['nationality_labels']:
+            continue
+        items.append({'key': 'code:' + c, 'name': '阵营码 ' + c,
+                      'fields': [{'field': 'faction', 'label': '阵营标签',
+                                  'choices': [], 'current': ''}],
+                      'evidence': '%d 条条目未映射' % n})
+    items.sort(key=lambda x: x['key'])
+    return {'items': items,
+            'applied': len(ov['entries']) + len(ov['nationality_labels'])}
+
+
+def overrides_save(body):
+    """写人工裁定正本（annotations/manual_overrides.json），逐条校验出处。"""
+    try:
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import manual_overrides as mo
+    except Exception as e:
+        return {'ok': False, 'error': '%s: %s' % (type(e).__name__, str(e)[:120])}
+    items = body.get('items') if isinstance(body, dict) else None
+    if not isinstance(items, list) or not items:
+        return {'ok': False, 'error': '没有裁定项'}
+    d = mo.load()
+    done = []
+    for it in items:
+        if not isinstance(it, dict):
+            return {'ok': False, 'error': '裁定项格式不对'}
+        key = str(it.get('key') or '')
+        field = str(it.get('field') or '')
+        value = str(it.get('value') or '')
+        via = str(it.get('via') or '')
+        err = (mo.set_label(d, key.split(':', 1)[1], value, via) if key.startswith('code:')
+               else mo.set_entry(d, key, field, value, via))
+        if err:
+            return {'ok': False, 'error': key + ': ' + err}
+        done.append(key + '/' + (field or 'faction'))
+    mo.save(d)
+    return {'ok': True, 'saved': len(done), 'items': done}
 
 
 def main():
