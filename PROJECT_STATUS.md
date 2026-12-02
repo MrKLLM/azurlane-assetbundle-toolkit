@@ -1,6 +1,6 @@
 # 碧蓝航线 AssetBundles 解包项目 — 进度总结
 
-> **生成时间**: 2026-11-29（控制台等待/日志/进度/背景台/灯箱/文案；音乐对账，§215/§216/§221）
+> **生成时间**: 2026-12-02（第 3 步 meta 闸门历史补记口径，§229 / WF-64；11-29 的控制台等待/日志/进度/背景台/灯箱/文案与音乐对账见 §215/§216/§221）
 > **外迁台账**：本文超 400 行红线的溢出段一律**逐字外迁**进 `docs/archive/`（A1~A29 段；每段搬了什么、去哪个文件找，查 **`docs/archive/README.md` 的段号表**，逐轮行数增减看 `git log --oneline -- PROJECT_STATUS.md`）。今天连做两轮：**第一轮** §6 四条重条目（36 花瓣轮六~九轮 / 37 交接项已判完 / 待办 5·8 的抄本与溯源）101 行 → A28 段，535→450；**第二轮** §9.3 根因 7/8/9 详解 + 待办 6/7 已闭环流水 21 行 → A29 段，451→435。两次四条核对与 `--verify` 全过、`git diff --numstat` 都是局部形状。**红线本身已改规则并装上强制闸（2026-10-10）**：435 行里 §6 占 180 行、其中 ~80 行是真·未闭环的 ⏳/⛔ 交接现场，**再压就要动交接状态本身** ⇒ 单靠外迁到不了 400，也不该去。
 现行做法：AGENTS.md「体量红线」改成**四项棘轮预算**（总行数 ≤460 / §6 ≤190 行 / 总字节 ≤96,000 / 最长单物理行 ≤4,800 字节，**字节口径**，非字符），由 `pre-commit` 新增的**闸 3** 在每次提交时量暂存区 blob 强制；绕行 `LINE_CHECK_SKIP=1`。装闸自测又抓到四个假绿灯（合规分支没触发、字符/字节口径混用、temp index 还原方向写反、退出码被管道吃掉），全记在 **§132 补二**；流程见 **WF-39**，红线为何会失效见 **§132**。
 > 结论知识见 `docs/TROUBLESHOOTING.md` / `docs/WORKFLOWS.md`；本文只留当前状态。核验见 **WF-39 / §132**。
@@ -144,7 +144,7 @@ vgmstream/ffmpeg 钉在 `C:\Users\KLLM\AppData\Local`）⇒ **换盘符或换用
 - **项目技能库 `.agents/skills/`**（8 个，入库）：`live2d-web-runtime-integration`(新建)、`unity-assetbundle-painting-restore`、`headless-chrome-cdp-batch-export`、`safe-pipeline-fix-targeted-rerun`、`windows-hardlink-dedup-verify`、`windows-local-server-launcher`、`cn-blocked-resource-mirror-fetch`、`project-doc-governance`——做同类任务前先查这里，别从零摸索
 - `docs/archive/` 历史归档（含 `PROJECT_STATUS_历史归档.md`、旧目录审计报告、旧 Spine 交接）
 
-**数据**：`asset_manifest.json`、`Output/dependency_manifest.json`(86,398 条官方依赖表)、`Output/WikiData/ship_data.json`、`Output/gallery_v2/index.json`。
+**数据**：`asset_manifest.json`、`Output/dependency_manifest.json`(86,398 条官方依赖表)、`Output/WikiData/ship_data.json`、`Output/gallery_v2/index.json`、`Output/ship_meta.json`（4559→4575；历史补记 16 条，§229，2026-12-02 已签字换入）。
 
 ---
 

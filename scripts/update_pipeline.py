@@ -770,7 +770,22 @@ def st_meta(approved):
     stage = {os.path.splitext(os.path.basename(p))[0]
              for p in glob.glob(os.path.join(WORK, 'Paintings_v2', '*.png'))}
     new_stems = len(stage - live)
-    expect_added = max(delta, new_stems)
+    # 补记口径（2026-12-02）：cfg_delta 只统计**本轮**皮肤表新增行；如果上一轮立绘已经换入
+    # 正式区、但 meta 因闸门红没换入，这批立绘在本轮就是"旧"的 ⇒ delta=0 且 new_stems=0，
+    # 可重建出的 meta 仍比旧 meta 多一批条目，闸门会永远红、永远追不上。
+    # 解法：新增条目里凡 `base_painting` 能在正式区/临时区找到立绘的，按「历史补记」放行；
+    # 找不到立绘的新条目一律不抬上限 —— 这条不能变成凭空造条目的白名单。
+    catchup = []
+    try:
+        old_mp = os.path.join(OUT, 'ship_meta.json')
+        old_meta = json.load(open(old_mp, encoding='utf-8')) if os.path.isfile(old_mp) else {}
+        new_meta = json.load(open(os.path.join(tmpdir, 'ship_meta.json'), encoding='utf-8'))
+        paintings = {s.lower() for s in live | stage}
+        catchup = [k for k in new_meta if k not in old_meta
+                   and str(new_meta[k].get('base_painting') or '').strip().lower() in paintings]
+    except Exception:
+        pass                      # 读不出来就不放水，让闸门自己红
+    expect_added = max(delta, new_stems, len(catchup))
     # ⚠️ 闸门必须在**换入之前**跑：old = 当前正式区 ship_meta，new = 带 --work 的重算。
     #    旧版先 copy 到正式区再跑，等于拿新文件跟它自己比 —— 临时区新增的皮肤永远漏检。
     rc2, so2, _ = run([PY, 'scripts/diag/ship_meta_authority_diff.py',
@@ -786,7 +801,7 @@ def st_meta(approved):
     shutil.copy2(os.path.join(tmpdir, 'ship_meta.json'), os.path.join(OUT, 'ship_meta.json'))
     return verdict('meta', True,
                    f'已换入并跑权威闸门 ship_meta_authority_diff → 绿（期望新增 ≤{expect_added}，'
-                   f'临时区新增 {new_stems} 个 stem）'
+                   f'临时区新增 {new_stems} 个 stem · 历史补记 {len(catchup)} 条）'
                    + (f'：{(so2.strip().splitlines() or ["?"])[-1][:80]}' if so2.strip() else ''))
 
 

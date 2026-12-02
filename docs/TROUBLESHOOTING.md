@@ -13000,3 +13000,46 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 
 **已排除的假设**：这些说明是用户操作必需、删掉会丢失排错能力；帮助与证据抽屉仍保留技术
 细节，主屏不需要重复展示。
+
+---
+
+## §229 第 3 步 meta 闸门永远红：立绘已换入、ship_meta 还停在上一批（2026-12-02）
+
+**现象**：控制台第 3 步「重建 ship_meta 元数据 未通过」，日志只有
+`权威闸门红，未换入（期望新增 ≤0）：闸门: 红 - 新增条目数超过 cfg.disk 报出的差分`。
+用户点「再跑一次」无效，卡住。
+
+**只读取证**：`cfg_delta.json` 报 `rows_pub=2903 → rows_new=2903 · added=0`，
+临时区相对正式区新 stem 也是 0；但闸门实测 **新增 16 条、丢失 0**，
+`受保护档字段改动 0 处 / 换档 0 / 无源 3（期望 3）` 全绿 —— 只有条目数一项红。
+16 条是 `kaiersheng_alter(_n)`、`keliaopeitela_3(_n)`、`maliyahuanghou(_2,_2_n)`、
+`moluotuofu(_2,_2_n)`、`u556_4(_n)`、`xinuopu(_,_2,_2_n,_n)`，
+归 9 个 base；**9 个立绘全部已在 `Output/Paintings_v2`，但都不在旧 `ship_meta.json`**
+（正式区 meta 停在 11-24）。
+
+**根因**：`st_meta` 的 `expect_added = max(cfg_delta.added, 临时区新 stem 数)` 只统计
+**本轮**新增。上一轮立绘换入了、meta 没换入时，两者都是 0 ⇒ 闸门要求的"新增 ≤0"
+与重建结果必然多出的 16 条矛盾；再跑几次也追不上，形成死锁。
+这不是新条目本身有问题（闸门其余三项全绿、16 条逐条都有立绘实物）。
+
+**修法**：`st_meta` 在换入前对比临时区新 meta 与正式区旧 meta，把新增条目里
+`base_painting` 能在正式区/临时区找到立绘的按「历史补记」计入上限：
+`expect_added = max(delta, new_stems, len(catchup))`。
+无实物支撑的新增条目**不抬上限**，闸门照红；读数失败也不放水。verdict 明示
+「临时区新增 0 个 stem · 历史补记 16 条」。
+
+**判据**：当前数据复算 `delta=0 / new_stems=0 / catchup=16 / unbacked=0` ⇒ 上限 16；
+同一闸门 `--expect-added 16` 退出码 0（受保护档改动 0、丢失 0、无源 3）；
+`--expect-added 0` 退出码 1 且只报"新增条目数超过 cfg.disk 差分"。
+面板是**每任务起子进程**跑 `update_pipeline.py`，改完不用重启控制台，
+点「再跑一次」即按新口径签字换入（旧 meta 备份在 `.diag/pipeline/ship_meta.prev.json`）。
+
+**已排除的假设**：不是配置表没发布（2903 行新旧一致）、不是解析失败（painting/中文健全性闸绿）、
+不是字段回退（4280 条受保护档零改动）、不是 `_n` 变体误入（都与 base 同实体、有立绘实物）。
+
+**实跑（同日 15:40）**：用户已签过字，直接定向重跑
+`py -3 scripts/update_pipeline.py --only meta --force --approve meta`，2 秒完成：
+`闸门：绿（期望新增 ≤16，临时区新增 0 个 stem · 历史补记 16 条）`，
+`Output/ship_meta.json` 4559→4575 条，面板 `verdict.meta.ok=true`；
+旧表备份 `.diag/pipeline/ship_meta.prev.json`。不必在界面重跑整段第 3 步
+（那会把 bg/paintings/spine/live2d/audio/bgm/cg 一并重来）。

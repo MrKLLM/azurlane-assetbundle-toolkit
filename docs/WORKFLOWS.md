@@ -5857,3 +5857,31 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 `scripts/extract_cv_voice.py`、`scripts/extract_live2d_voice.py`、`scripts/export_cue_audio.py`、
 `scripts/rebuild_bgm_library.py`、`scripts/rebuild_labels.py`、`scripts/pipeline_panel.py`、
 `scripts/diag/check_page_js.py`、`scripts/diag/check_paths.py`、`docs/TROUBLESHOOTING.md §207~208`。
+
+---
+
+### WF-64: 闸门「新增上限」要覆盖历史补记，不能只算本轮差分（2026-12-02）
+
+**判据**：`st_meta` 换入前先算三路上限——本轮 `cfg_delta.added`、临时区新 stem 数、
+以及「新 meta 相对旧 meta 的新增条目里 `base_painting` 在正式区/临时区有立绘实物」的条数，
+取三者最大值传 `--expect-added`。第三路只抬有实物支撑的新增；`unbacked` 必须仍为 0，
+否则闸门必须红。verdict 要把三路数字都写出来（本案 `0 / 0 / 16`），不许静默放水。
+只读复算：`py -3 scripts/diag/ship_meta_authority_diff.py --expect-added <上限> --work .diag\pipeline`
+退出码 0 且「受保护档改动 0 / 丢失 0 / 无源数 == 期望」才算可换入。
+
+**踩坑记录**：
+- 上一轮立绘换入、meta 没换入时，`cfg_delta.added=0` 且 `new_stems=0`，
+  只按本轮差分算上限会让闸门永远红（本案 16 条、连点多次「再跑一次」都过不去）。
+- 不要反过来把上限直接设成 `len(new) - len(old)`：那等于给凭空造条目开白名单。
+  必须逐条回查 `base_painting` 对应的立绘文件确实存在。
+- 面板按任务起子进程跑 `update_pipeline.py`，改管线代码后无需重启控制台；
+  但改阶段名/白名单仍需重启（面板启动时只读 `STAGES` 元数据）。
+
+**涉及文件**：`scripts/update_pipeline.py`（`st_meta`）、
+`scripts/diag/ship_meta_authority_diff.py`（闸门本体，本轮未改）、
+`.agents/skills/safe-pipeline-fix-targeted-rerun/SKILL.md` v1.44.40、
+`docs/TROUBLESHOOTING.md §229`。
+
+**落地（2026-12-02 15:40）**：`py -3 scripts/update_pipeline.py --only meta --force --approve meta`
+2 秒完成，闸门绿、旧表自动备份、面板 verdict 转正。界面「再跑一次」会按 `actStages('export')`
+重跑整段第 3 步（含 7 个耗时阶段），只为修 meta 不要走它；用上面的定向命令。
