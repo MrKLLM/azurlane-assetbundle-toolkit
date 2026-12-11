@@ -5,10 +5,11 @@
 避免每次更新都重传几十 GB。
 
 用法:
-  python mumu_sync.py diff                 只读对比，列出新增/缺失文件（不下载）
-  python mumu_sync.py sync                 dry-run，只报告将要下载什么
-  python mumu_sync.py sync --apply         实际下载
-  python mumu_sync.py sync --apply --limit 20   先拉 20 个做样本测试
+  python mumu_sync.py diff                 旧口径只读对比（仅路径+大小，不下载）
+  python mumu_sync.py sync                 旧口径 dry-run，不代表完整更新范围
+  python mumu_sync.py sync --apply         安全闸：暂时禁止无备份覆盖
+
+旧 diff 的 --list-out 同样暂停：它遗漏同大小内容变化，不能作为正式增量范围。
 
 前置条件：MuMu 模拟器已启动。
 """
@@ -304,6 +305,12 @@ def stat_remote(rel):
 
 
 def cmd_diff(args):
+    # 旧路径只比大小，既漏同尺寸变更，又会把已清理包当作新增。
+    # 在可靠扫描与签字计划接入前，不允许把它发布为下游增量范围。
+    if getattr(args, 'list_out', ''):
+        print('E_UNSAFE_DETECT: 旧版大小比对不完整，暂不允许生成更新范围；'
+              '请等待安全检测接入。未读取设备、未更改清单。')
+        return 2
     if not connect():
         print(f"✗ 连不上模拟器（已扫端口 {ADB_PORT_RANGE.start}-{ADB_PORT_RANGE.stop - 1}），"
               f"请先启动 MuMu 再试")
@@ -374,11 +381,18 @@ def cmd_diff(args):
         print("\n== 本地独有: 0 个 ==")
 
     if added or size_diff:
-        print(f"\n下一步：python mumu_sync.py sync --apply   # 同步新增+更新")
+        print('\n[警告] 本报告只按路径和大小比较，会漏掉同大小变化；'
+              '旧版 sync --apply 因缺少备份已暂停。')
     return 0
 
 
 def cmd_sync(args):
+    # 旧入口会直接覆盖旧包且没有校验备份；在安全计划绑定并验收前禁止写入。
+    # 必须在连接设备和创建目录之前拦截，CLI / 面板均不可绕过。
+    if args.apply:
+        print('E_UNSAFE_SYNC: 旧版直接覆盖无备份，暂时禁止 sync --apply；'
+              '安全同步尚在建设，未连接设备、未修改资产。')
+        return 2
     if not connect():
         print(f"✗ 连不上模拟器（已扫端口 {ADB_PORT_RANGE.start}-{ADB_PORT_RANGE.stop - 1}），"
               f"请先启动 MuMu 再试")
@@ -405,7 +419,8 @@ def cmd_sync(args):
 
     if not args.apply:
         total = sum(r_files[x] for x in targets)
-        print(f"[dry-run] 待下载 {len(targets)} 个文件，总计 {human(total)}")
+        print(f"[旧口径 dry-run] {len(targets)} 个文件，总计 {human(total)}；"
+              '仅按大小计算且包含部分已清理包，不是安全同步计划。')
         # 按大小降序列出最大的几个
         largest = sorted(targets, key=lambda x: -r_files[x])[:10]
         for f in largest:
@@ -455,14 +470,14 @@ def main():
     # 让 diff 把差异**路径**落盘：下游要按"哪些包变了"定重跑范围，而屏幕输出
     # 只给按目录聚合的计数，名字拿不到。
     dp.add_argument("--list-out", default="", dest="list_out",
-                    help="把 新增+大小不一致 的相对路径逐行写到这里（不写=只打印）")
+                    help="暂时禁用：旧大小检测不能生成可靠的增量范围")
     dp.add_argument("--only", default="",
                     help="只比对这些类型（逗号分隔，如 painting,cue,spinepainting；"
                          "不带 = 全部）。**与 --list-out 互斥**：带过滤的比对不能当重跑范围")
     dp.set_defaults(func=cmd_diff)
 
     sp = sub.add_parser("sync", help="同步新增文件")
-    sp.add_argument("--apply", action="store_true", help="实际下载（默认 dry-run）")
+    sp.add_argument("--apply", action="store_true", help="暂时禁用：旧入口无备份，不允许覆盖")
     sp.add_argument("--limit", type=int, default=0, help="只处理前 N 个，0=全部")
     sp.add_argument("--only", default="",
                     help="只拉这些类型（逗号分隔，如 painting,cue）；不带 = 全部")

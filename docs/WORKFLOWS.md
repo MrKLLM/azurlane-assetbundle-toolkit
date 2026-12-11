@@ -5956,3 +5956,13 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：重装只改变 mtime 不会改变哈希；重打包 APK 也不必然改内置资源或设备外置包。同大小哈希不同可漏过旧 diff，但字节不同不等于新画面。清单文件未必同步现存源包；按大小记账的已归档源包不可证明其内容一致。双次哈希及前后状态检查也不能证明不存在所有并发变化。不能凭样本外推全库，也不能在签字前覆盖旧源包。
 
 **涉及文件**：`scripts/diag/mumu_hash_sample.py`、`scripts/diag/test_mumu_hash_sample.py`、`scripts/mumu_sync.py`（仍旧口径，未接入新探针）、`docs/TROUBLESHOOTING.md §232`。需要完整检测和同步时，先设计枚举完整性、归档未知、设备绑定、清单与执行一致、备份/复验，并经用户确认样本后再跑全量。
+
+**2026-12-11 安全闸**：旧 `diff --list-out`、`sync --apply`、控制台签字拉包及旧范围跳步导出均拒绝，任何检测失败不得降级为旧范围可续跑；无 `--list-out` 的旧 diff 仍仅作不完整大小参考。反向判据运行 `py -3 -B scripts/diag/test_mumu_safety_guard.py`，安全新计划与备份链未验证接通前不得放行旧入口。长驻控制台进程可能缓存旧状态和页面，重启验证前不声称其显示已更新；子进程入口仍受总闸限制。
+
+### WF-68: 安全计划和备份组件的隔离验收（进行中）
+
+**判据**：`py -3 -B scripts/diag/test_mumu_safe_plan.py` 验计划分类/排除/摘要绑定及样本不可执行；`py -3 -B scripts/diag/test_mumu_safe_store.py` 在独立临时目录验备份、哈希复验、竞态与失败。`py -3 -B scripts/diag/mumu_safe_plan_sample.py --device <序列号> <包路径>...` 只允许 1–3 个样本，读取真实台账并只输出不可执行计划（无落盘）；配套 `test_mumu_safe_plan_sample.py` 验证输入/失败边界。严禁把样本计划作为正式范围或签字计划。
+
+**踩坑记录**：计划的 `scan_complete` 只是调用方声明，摘要可重算、不是签名；审批 ID 要独立保存并验证。`store_one` 不处理 ADB 或事务日志，既有文件的最终复验与替换之间仍有非协作进程竞态，不能当作独占锁；进程崩溃后必须靠外层持久化日志恢复。清理台账无旧内容哈希，同尺寸亦不能证明相等。
+
+**涉及文件**：`scripts/mumu_safe_plan.py`、`scripts/mumu_safe_store.py`、`scripts/diag/mumu_safe_plan_sample.py`、`scripts/diag/test_mumu_safe_plan_sample.py`、`scripts/diag/test_mumu_safe_plan.py`、`scripts/diag/test_mumu_safe_store.py`、`docs/TROUBLESHOOTING.md §232`。严格设备枚举、审批绑定、事务恢复、缓存代际及控制台接线未完成；不得接生产写入。

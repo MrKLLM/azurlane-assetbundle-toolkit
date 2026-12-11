@@ -412,7 +412,7 @@ def t_freshness_key():
 
 
 def t_device_down():
-    print('\n[10] 模拟器没开：包已在本地时不许把整条线卡在第 1 步')
+    print('\n[10] 模拟器没开：旧清单不能冒充本次设备验证')
     def body(d):
         real = up.fingerprint
         up.fingerprint = lambda: 'bundles=1 deps=test'
@@ -430,9 +430,9 @@ def t_device_down():
             finally:
                 up.run = old
             v = up.RESULTS['pull']
-            ck('设备不可达 + 清单有效 → 判绿（沿用清单继续，不卡线）', ok is True, str(v))
-            ck('结论说清"设备不可达"与"沿用清单"两件事',
-               '设备不可达' in v['detail'] and '沿用清单' in v['detail'], v['detail'])
+            ck('设备不可达 + 旧清单存在 → 判红，不冒充本轮验证', ok is False, str(v))
+            ck('结论说明设备未核实，旧清单不作为通过依据',
+               '设备未核实' in v['detail'] and '旧范围不作为' in v['detail'], v['detail'])
             ck('没试图跑 sync --apply（设备没开时绝不能去写 files/）',
                not [c for c in rec.calls if '--apply' in c],
                str(rec.calls))
@@ -445,8 +445,8 @@ def t_device_down():
             finally:
                 up.run = old
             v2 = up.RESULTS['pull']
-            ck('设备不可达且清单也不可用 → 判红（这时确实没法知道范围）',
-               ok2 is False and '不可用' in v2['detail'], str(v2))
+            ck('设备不可达且清单也不可用 → 判红，不把旧范围当本轮依据',
+               ok2 is False and '设备未核实' in v2['detail'], str(v2))
         finally:
             up.fingerprint = real
     tmp_work(body)
@@ -769,8 +769,8 @@ def t_promote_staged():
 
 
 def t_pull_diff_failure_resume():
-    """关网页/重启后 diff 连不上设备：本地清单有效就沿用继续，且错误详情不刷整份清单。"""
-    print('\n[19] pull diff 失败后的续跑：清单有效则沿用，详情只报数量')
+    """扫描失败时不能用仅按包数盖章的旧清单冒充本轮设备验证。"""
+    print('\n[19] pull diff 失败：旧范围保留，但不能当成本轮检测通过')
     def body(d):
         old_run, old_scope, old_stems = up.run, up.scope_state, up.affected_stems
         try:
@@ -780,16 +780,16 @@ def t_pull_diff_failure_resume():
             up.affected_stems = lambda full: ['skin_a', 'skin_b']
             up.st_pull(set())
             v = up.RESULTS['pull']
-            ck('设备不可达但本地清单有效 ⇒ 判绿沿用', v.get('ok') is True, str(v)[:120])
-            ck('详情写明原因与清单数量', '设备不可达' in v.get('detail', '')
-               and '3 个源包' in v.get('detail', ''), v.get('detail', '')[:120])
+            ck('设备不可达即使旧清单有效 ⇒ 判红', v.get('ok') is False, str(v)[:120])
+            ck('详情说明本轮未核实且不能把旧范围当依据', '设备未核实' in v.get('detail', '')
+               and '旧范围不作为' in v.get('detail', ''), v.get('detail', '')[:120])
             ck('详情不再整段贴旧清单', "['AssetBundles/a'" not in v.get('detail', ''),
                v.get('detail', '')[:80])
             up.scope_state = lambda full: ('stale', [])
             up.st_pull(set())
             v2 = up.RESULTS['pull']
-            ck('清单也不可用时才判红', v2.get('ok') is False, str(v2)[:120])
-            ck('红详情也只报数量不刷清单', '0 个源包' in v2.get('detail', '')
+            ck('清单也不可用时仍判红', v2.get('ok') is False, str(v2)[:120])
+            ck('红详情说明未核实且不刷旧路径', '设备未核实' in v2.get('detail', '')
                and 'AssetBundles/a' not in v2.get('detail', ''), v2.get('detail', '')[:120])
         finally:
             up.run, up.scope_state, up.affected_stems = old_run, old_scope, old_stems
@@ -912,4 +912,6 @@ def main():
 
 
 if __name__ == '__main__':
+    # 历史阶段机回归使用模拟范围；产品默认总闸由独立反向测试验证。
+    up.SAFE_UPDATE_SCOPE_READY = True
     sys.exit(main())

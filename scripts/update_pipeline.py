@@ -338,6 +338,9 @@ STEPS = {
 }
 
 
+# 临时总闸：旧范围只按包数盖章，不可用于本轮更新。
+# 不接受环境变量或命令行绕过；须待安全计划、备份及验收链落地再移除。
+SAFE_UPDATE_SCOPE_READY = False
 RESULTS = {}
 
 
@@ -626,34 +629,30 @@ def write_scope(paths, new, changed):
 
 
 def st_pull(approved):
+    # 旧批准只表示同意覆盖，不绑定已核验的目标、设备与备份。
+    # 新计划/备份链验收前，不得启动旧式拉包，亦不许把旧范围伪装成本次签字。
+    if 'pull' in approved:
+        return verdict('pull', False, '旧版拉包缺少已绑定的安全计划和备份，暂不允许签字写入；'
+                                     '未读取设备或修改资产。')
     os.makedirs(WORK, exist_ok=True)
     lst = os.path.join(WORK, 'diff_paths.txt')
     rc, so, se = run([PY, 'scripts/mumu_sync.py', 'diff', '--list-out', lst],
                      timeout=1800, echo=['新增', '大小不一致', '本地独有', '合计', '写出'])
     if rc != 0:
+        # 安全闸被触发不等同于设备离线：旧清单不能作为本轮完成证据，
+        # 更不能因为 scope_state('ok') 就把不完整检测伪装成绿灯。
+        if 'E_UNSAFE_DETECT' in (so + se):
+            return verdict('pull', False, '旧版差异检测不完整，安全同步尚未接入；'
+                                         '未生成本轮清单，未连接设备或拉包。')
         # 失败原因优先取 stderr 的最后一行（traceback 的真正错误在那里），
         # 别拿 stdout 的进度行「读取模拟器文件列表…」当原因。
         err_lines = [x.strip() for x in se.splitlines() if x.strip()]
         out_lines = [x.strip() for x in so.splitlines() if x.strip()]
         why = (err_lines[-1] if err_lines else (out_lines[-1] if out_lines else f'rc={rc}'))[:160]
-        txt0 = so + se
-        dev = any(k in txt0 for k in ('连不上模拟器', 'ls 顶层失败', 'adb', 'offline', 'device',
-                                      'no devices', 'emulator', 'cannot connect', 'connection refused',
-                                      '读取模拟器文件列表', 'remote_files'))
-        mode, payload = scope_state(False)
-        n_scope = len(payload or [])
-        # 关网页/重启控制台后最常见的红是「模拟器没连上」，但包与范围清单都还在本地。
-        # 这时不该把整条线钉死在第 1 步，更不该把整份旧清单刷进错误详情
-        # （2026-11-12 用户截图：一屏 AssetBundles/... 看着像大失败）。
-        if mode == 'ok':
-            n_stem = len(affected_stems(False) or [])
-            head = '设备不可达' if dev else 'diff 没跑成'
-            return verdict('pull', True, f'{head}（{why}）· 但源包已在本地、范围清单仍有效'
-                                         f'（{n_scope} 个源包 → {n_stem} 个皮肤 stem）'
-                                         f' ⇒ 沿用清单继续；要拉新包请先开模拟器再点「再算一遍差异」')
-        return verdict('pull', False, f'mumu_sync diff 失败：{why}'
-                                      f' ⇒ 先确认模拟器已开且 adb 可连，再点「再试一次」；'
-                                      f'本地范围清单也不可用（{n_scope} 个源包），需要一次能连上设备的 diff')
+        # 老范围只按包数量盖章，同尺寸覆盖/外部变更可能让它看似有效。
+        # 在可验证计划接入之前，任何扫描失败都不得靠旧范围续跑冒充本轮通过。
+        return verdict('pull', False, f'差异检查失败：{why}；本轮设备未核实，'
+                                      '旧范围不作为本次更新的通过依据。')
     txt = so + se
     m_new = re.search(r'新增[^\d]*(\d+)', txt)
     m_dir = re.search(r'大小不一致[^\d]*(\d+)', txt)
@@ -837,6 +836,9 @@ def scope_stamp():
     只比输入指纹不够：2026-10-01 实测，清单被冲空之后跑出来的 `paintings: 本次增量没有立绘源包
     ⇒ 跳过` 也记在**同一个输入指纹**下；清单复原之后，界面照搬那条结论就还是绿的。
     """
+    if not SAFE_UPDATE_SCOPE_READY:
+        # 不与任何旧范围摘要相同，阻止重新启动的面板把旧结果显示为当前绿灯。
+        return 'unverified-scope-blocked'
     p = os.path.join(WORK, 'affected.txt')
     try:
         return hashlib.md5(open(p, 'rb').read()).hexdigest()[:10]
@@ -860,6 +862,9 @@ def scope_state(full, fp=None):
     `fp` 让调用方把**已经算好的**输入指纹传进来：算一次要 walk 9 万多个源包，面板一次
     `/api/state` 里以前各处各算 4~6 遍，实测那一拍 5.8 秒 ⇒ 前端轮询超时，看着就是进度不动。
     """
+    if not SAFE_UPDATE_SCOPE_READY:
+        return 'stale', ('旧范围未经安全计划验证，已保留作历史；'
+                         '安全计划与备份未接入前不可用于导出。')
     if full:
         return 'full', None
     p = os.path.join(WORK, 'affected.txt')
@@ -1740,6 +1745,15 @@ def main():
     if a.plan:
         return cmd_plan(a.full)
 
+    want = {x.strip() for x in a.only.split(',') if x.strip()}
+    # 只保留不发布/覆盖资产的检查入口；包括 --only / --force / --full
+    # 的所有阶段选择均不能绕过，避免第3步绕开旧 pull 或命中陈旧缓存。
+    # review 会从旧暂存生成对照结果，不可伪装成本轮验证。
+    safe_checks = {'preflight'}
+    if not SAFE_UPDATE_SCOPE_READY and (not want or not want <= safe_checks):
+        log('安全更新范围与备份尚未接入：旧范围仅作历史保留，暂不允许运行更新/导出阶段。')
+        return 2
+
     if a.full:
         n = sum(len(f) for _, _, f in os.walk(os.path.join(AB, 'painting')))
         print(f'--full：将重跑全部产物（源包 painting/ 下 {n} 个文件），'
@@ -1749,7 +1763,6 @@ def main():
 
     os.makedirs(WORK, exist_ok=True)
     flags = set(a.approve) | ({'force'} if a.force else set())
-    want = {x.strip() for x in a.only.split(',') if x.strip()}
     fp = fingerprint()
     sc = scope_stamp()      # 结论的第二枚章：范围清单的身份
     st = json.load(open(STATE, encoding='utf-8')) if os.path.isfile(STATE) else {}
