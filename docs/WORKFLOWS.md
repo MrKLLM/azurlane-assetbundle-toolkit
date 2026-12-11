@@ -5965,7 +5965,7 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 **涉及文件**：`scripts/update_pipeline.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/mumu_sync.py`、`scripts/mumu_safe_plan.py`、`scripts/mumu_safe_store.py`、`scripts/mumu_safe_journal.py`、`scripts/mumu_strict_scan.py`、`docs/TROUBLESHOOTING.md §232`。
 
-本轮新worktree只恢复并补 CLI 总闸，未提交；需与共享工作区里同批安全模块/面板修复对齐后，由单一索引owner合并，避免混合暂存。
+2026-12-11 独立分支 `6bdf3bd` 落了 CLI 总闸与不写旧状态的预检分支。它不包含共享工作区里的 scanner/plan/store/journal 或面板改动；前端旧窗口、`mumu_adb.py` 等独立入口不在此门禁范围。原阶段回归在无 `files/`/部分 `inputs` 的隔离 worktree 中失败，不能将它记成完整通过；模拟安全闸4项与 Python 编译通过。
 
 ### WF-67: 更新数激增时先核对内容样本（2026-12-11）
 
