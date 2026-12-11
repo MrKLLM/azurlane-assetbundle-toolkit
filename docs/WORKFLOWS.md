@@ -6012,6 +6012,14 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 **判据**：`scripts/mumu_strict_inventory.py` 只接收调用方提供的双遍目录枚举、双遍文件元数据、设备身份声明和清理台账，验证路径无别名、集合稳定、元数据完整且双遍一致；可选独立字节读取器可反证调用方元数据。任何异常即拒绝构建。合成回归 `py -3 -B scripts/diag/test_mumu_strict_inventory.py` 10 项通过；结果始终 `executable=false`。本模块没有ADB适配器、硬件可信身份、不可伪造扫描证明、签字存储或计划执行入口。
 
-**踩坑记录**：两遍相同只能证明“调用方两次给出相同结果”，不能证明枚举器没漏项、设备回报未截断、identity声明真实或两遍来自独立可信路径。路径列表哈希也不是签名。适配器须逐层检测 ADB/设备返回码、完整分页/哨兵、总数与重复项、目录权限和符号链接，并用与其实现独立的核对路径验证；在此之前不得调用结果为可信全量扫描，不得把 `complete=true` 接入授权。真实全量扫描尚未运行。
+**踩坑记录**：两遍相同只能证明“调用方两次给出相同结果”，不能证明枚举器没漏项、设备回报未截断、identity声明真实或两遍来自独立可信路径。路径列表哈希也不是签名。首版ADB适配器曾假定普通 shell 会保留 NUL；实测它会把 `\0` 变成文本，故改用 `exec-out` 保留原始字节，并以Toybox `find -printf '%p\\0'` + 完整标记；ADB输出被父进程截断时无终止标记则硬失败。即使如此，输出内截断但标记仍执行、目录权限/链接等完备性仍需独立交叉验证；当前枚举两遍相同不等于完整。真实全库哈希扫描尚未运行，不能把结果授权执行。
 
-**涉及文件**：`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`scripts/mumu_safe_plan.py`、`scripts/update_pipeline.py`、`docs/TROUBLESHOOTING.md §234`、`PROJECT_STATUS.md §2.1`。
+**涉及文件**：`scripts/mumu_strict_inventory.py`、`scripts/mumu_strict_adb.py`、`scripts/diag/test_mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/diag/mumu_strict_sample_report.py`、`scripts/mumu_safe_plan.py`、`scripts/update_pipeline.py`、`docs/TROUBLESHOOTING.md §234~235`、`PROJECT_STATUS.md §2.1`。
+
+### WF-72: MuMu严格ADB适配器的显式样本核对（2026-12-11；独立分支）
+
+**判据**：`py -3 -B scripts/diag/mumu_strict_sample_report.py --device <精确序列号> --local-root <files根> <1–3个AssetBundles路径>` 固定序列号，不自动连接/选设备；只对最多3个指定文件取设备与本地哈希，并在前后重复枚举/取元数据，缺权限、路径歧义、目录变化、无完整NUL终止标记、设备命令错误即非零退出。输出应为 `scope=sample`、`scan_complete=false`、`executable=false`、`user_approval_status=not_authorized`。合成回归 `test_mumu_strict_adb.py` 7项、`test_mumu_strict_inventory.py` 10项；选定 `127.0.0.1:16384` 真实只读3样本通过，结果分别同大小哈希不同×1、大小不同×2。独立枚举得到设备路径50,675条，连续两次集合相同、摘要一致。
+
+**踩坑记录**：Android 普通 `adb shell` 的输出会把NUL转为字面 `\\0`，不能当二进制安全列表；改用ADB原始输出通道。完整尾标记可侦测进程被截断，但无法单独证明被扫描目录无权限遗漏；两台其他在线设备只提供同款机型/系统指纹/游戏版本，序列号不构成稳定硬件身份，且 `android_id` 可能可复制/重置。本样本输出绑定序列号但明确 identity 非唯一；不得据此启用全量更新。无全库 SHA-256、无审批计划、无下载/写入。
+
+**涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/mumu_strict_sample_report.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`PROJECT_STATUS.md §2.1`、`docs/TROUBLESHOOTING.md §235`。

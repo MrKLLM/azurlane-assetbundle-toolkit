@@ -13182,3 +13182,13 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **仍未解决与已排除假设**：清单模型没有可信ADB/本地适配器、没有签名或可信身份根，也未和现有计划模型、单文件恢复写入器、面板授权接通。两遍一致不等于枚举完整或来源可信；摘要不是签名。因而**没有真实全量扫描，也没有任何执行权**。旧范围总闸继续关闭。尚未进行/尚未证明：ADB分页/截断哨兵、Android文件名换行与不可见字符、设备目录遍历权限与符号链接、哈希期间并发写、调用者身份不可伪造。
 
 **涉及文件**：`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`scripts/mumu_safe_plan.py`、`scripts/update_pipeline.py`、`docs/WORKFLOWS.md WF-71`、`PROJECT_STATUS.md §2.1`。
+
+## §235 ADB样本适配器仅证明指定文件，不证明全量可更新（2026-12-11）
+
+**问题**：普通ADB shell会将NUL分隔符转成字面字符，若把文本当目录清单就会误读文件边界。
+
+**修法与验证**：新增严格ADB只读适配器，要求显式序列号，目录枚举走原始字节通道，Toybox `find -printf` 输出NUL路径并带结束标记；样本模式限制1–3项，对目录和目标元数据都做前后复核，任何命令错误、路径别名、坏编码或状态变化即失败。合成适配器7项、清单10项测试通过。对选定设备 `127.0.0.1:16384` 核对 `aierwen_2`、`bote`、`yingrui_4`：1项同大小不同哈希、2项大小不同。报告仍不可执行且未获批准。
+
+**信任边界**：该次只读枚举得到50,675条路径且连续两次完全相同，但这不能证明没有目录权限遗漏、命令本身遗漏或设备端截断后仍打印终止标记。它不是全库哈希，不是独立审核，也不是设备唯一身份（当前3台设备在线，设备序列号可复制/重置风险未解决）。没有下载、覆盖或真实更新计划。批量更新闸门保持关闭。
+
+**涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/mumu_strict_sample_report.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`docs/WORKFLOWS.md WF-72`、`PROJECT_STATUS.md §2.1`。
