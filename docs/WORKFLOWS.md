@@ -5948,3 +5948,11 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 `scripts/diag/test_ship_meta_proofs.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、
 `.agents/skills/safe-pipeline-fix-targeted-rerun/SKILL.md` v1.44.42、
 `docs/TROUBLESHOOTING.md §231`。
+
+### WF-67: 更新数激增时先核对内容样本（2026-12-11）
+
+**判据**：仅对用户确认的 1–3 个具体 `AssetBundles/` 路径，固定设备执行 `py -3 -B scripts/diag/mumu_hash_sample.py --device <序列号> <相对路径> ...`。输出区分 `same_bytes`、`different_size`、`same_size_different_bytes`、缺失或不可访问、`unknown`；先看两侧字节数和 SHA-256，未知不得叫一致。`py -3 -B scripts/diag/test_mumu_hash_sample.py` 验正反例；此工具不得替代生产 diff 清单。
+
+**踩坑记录**：重装只改变 mtime 不会改变哈希；重打包 APK 也不必然改内置资源或设备外置包。同大小哈希不同可漏过旧 diff，但字节不同不等于新画面。清单文件未必同步现存源包；按大小记账的已归档源包不可证明其内容一致。双次哈希及前后状态检查也不能证明不存在所有并发变化。不能凭样本外推全库，也不能在签字前覆盖旧源包。
+
+**涉及文件**：`scripts/diag/mumu_hash_sample.py`、`scripts/diag/test_mumu_hash_sample.py`、`scripts/mumu_sync.py`（仍旧口径，未接入新探针）、`docs/TROUBLESHOOTING.md §232`。需要完整检测和同步时，先设计枚举完整性、归档未知、设备绑定、清单与执行一致、备份/复验，并经用户确认样本后再跑全量。
