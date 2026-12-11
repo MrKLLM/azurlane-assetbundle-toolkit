@@ -242,9 +242,9 @@ def build_plan(*, scope: str, serial: str, remote_root: str, local_root: str,
     counts = Counter(item['classification'] for item in items)
     summary = {kind: counts[kind] for kind in _CLASSES}
     eligible_action_count = sum(counts[kind] for kind in ('new', 'size_changed', 'same_size_hash_changed'))
-    # This checks data shape only; it does not attest enumeration, approval or backups.
-    structurally_actionable = bool(scope == 'full' and scan_complete and eligible_action_count > 0
-                                   and not counts['unknown'])
+    # A bounded sample never establishes a full-scan actionable range.
+    structurally_actionable = False
+    sample_data_shape_checked = bool(items and not counts['unknown'])
     body = {'version': 1, 'scope': scope, 'serial': serial, 'remote_root': remote_root,
             'local_root': local_root, 'pruned_sha256': ledger_hash,
             'policy': {'always_excluded_asset_categories': list(_ALWAYS_EXCLUDED_CATEGORIES),
