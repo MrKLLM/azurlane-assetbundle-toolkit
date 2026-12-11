@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Isolated synthetic tests: no device, actual bundles, or project data."""
 import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -24,7 +25,8 @@ class SafeStoreTests(unittest.TestCase):
         self.target_root = root / 'target'
         self.backup_root = root / 'backup'
         self.stage_root = root / 'staging'
-        for path in (self.target_root, self.backup_root, self.stage_root):
+        self.journal_root = root / 'journal'
+        for path in (self.target_root, self.backup_root, self.stage_root, self.journal_root):
             path.mkdir()
         (self.target_root / 'assets').mkdir()
         self.target = self.target_root / 'assets' / 'bundle'
@@ -38,6 +40,7 @@ class SafeStoreTests(unittest.TestCase):
 
     def install(self, old):
         return store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
+                               journal_dir=self.journal_root,
                                relative_path='assets/bundle', staging_file=self.stage,
                                expected_new_sha256=self.new, expected_old_sha256=old)
 
@@ -55,6 +58,7 @@ class SafeStoreTests(unittest.TestCase):
         self.assertEqual(Path(result['backup_path']).read_bytes(), b'old content')
         self.assertEqual(result['backup_sha256'], self.old)
         self.assertEqual(len(self.backups()), 1)
+        self.assertEqual(store.pending_transactions(self.journal_root), [])
 
     def test_new_target_succeeds_without_backup(self):
         result = self.install(None)
@@ -157,7 +161,7 @@ class SafeStoreTests(unittest.TestCase):
                     'assets\\bundle', 'assets/NUL', 'assets/name.', 'assets//bundle'):
             with self.subTest(rel=rel):
                 result = store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
-                                         relative_path=rel, staging_file=self.stage,
+                                         journal_dir=self.journal_root, relative_path=rel, staging_file=self.stage,
                                          expected_new_sha256=self.new, expected_old_sha256=None)
                 self.assertFalse(result['ok'])
                 self.assertEqual(result['code'], 'invalid_path')
@@ -201,7 +205,7 @@ class SafeStoreTests(unittest.TestCase):
         except (OSError, NotImplementedError) as exc:
             self.skipTest(f'directory symlink creation unavailable: {exc}')
         result = store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
-                                 relative_path='escape/file', staging_file=self.stage,
+                                 journal_dir=self.journal_root, relative_path='escape/file', staging_file=self.stage,
                                  expected_new_sha256=self.new, expected_old_sha256=None)
         self.assertEqual(result['code'], 'unsafe_directory')
         self.assertFalse((outside / 'file').exists())
@@ -213,7 +217,7 @@ class SafeStoreTests(unittest.TestCase):
         except (OSError, NotImplementedError) as exc:
             self.skipTest(f'symlink creation unavailable: {exc}')
         result = store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
-                                 relative_path='assets/bundle', staging_file=alias,
+                                 journal_dir=self.journal_root, relative_path='assets/bundle', staging_file=alias,
                                  expected_new_sha256=self.new, expected_old_sha256=None)
         self.assertEqual(result['code'], 'unsafe_file')
         self.assertFalse(self.target.exists())
@@ -226,7 +230,7 @@ class SafeStoreTests(unittest.TestCase):
         except (OSError, NotImplementedError) as exc:
             self.skipTest(f'directory symlink creation unavailable: {exc}')
         result = store.store_one(target_root=self.target_root, backup_dir=alias,
-                                 relative_path='assets/bundle', staging_file=self.stage,
+                                 journal_dir=self.journal_root, relative_path='assets/bundle', staging_file=self.stage,
                                  expected_new_sha256=self.new, expected_old_sha256=None)
         self.assertEqual(result['code'], 'unsafe_directory')
         self.assertFalse(self.target.exists())
@@ -254,25 +258,120 @@ class SafeStoreTests(unittest.TestCase):
         self.assertFalse(self.backups())
         self.assertIsNone(result['temp_path'])
 
+    def test_distinct_roots_sharing_only_common_parent_are_allowed(self):
+        self.target.write_bytes(b'old content')
+        result = store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
+                                 journal_dir=self.journal_root, relative_path='assets/bundle',
+                                 staging_file=self.stage, expected_new_sha256=self.new,
+                                 expected_old_sha256=self.old)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(self.target.read_bytes(), b'new content')
+
+    def test_backup_and_journal_alias_rejected(self):
+        result = store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
+                                 journal_dir=self.backup_root, relative_path='assets/bundle',
+                                 staging_file=self.stage, expected_new_sha256=self.new,
+                                 expected_old_sha256=None)
+        self.assertEqual(result['code'], 'overlapping_roots')
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.backups())
+
     def test_backup_inside_target_root_rejected(self):
         result = store.store_one(target_root=self.target_root, backup_dir=self.target_root / 'assets',
-                                 relative_path='assets/bundle', staging_file=self.stage,
+                                 journal_dir=self.journal_root, relative_path='assets/bundle', staging_file=self.stage,
                                  expected_new_sha256=self.new, expected_old_sha256=None)
         self.assertEqual(result['code'], 'overlapping_roots')
         self.assertFalse(self.target.exists())
+        self.assertFalse(store.pending_transactions(self.journal_root))
 
     def test_staging_cannot_be_target(self):
         self.target.write_bytes(b'old content')
         result = store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
-                                 relative_path='assets/bundle', staging_file=self.target,
+                                 journal_dir=self.journal_root, relative_path='assets/bundle', staging_file=self.target,
                                  expected_new_sha256=self.old, expected_old_sha256=self.old)
         self.assertEqual(result['code'], 'same_source_target')
         self.assertEqual(self.target.read_bytes(), b'old content')
         self.assertFalse(self.backups())
+        self.assertEqual(store.pending_transactions(self.journal_root), [])
+
+    def test_durable_journal_and_verified_recovery(self):
+        self.target.write_bytes(b'old content')
+        result = self.install(self.old)
+        self.assertTrue(result['ok'], result)
+        self.assertEqual(self.target.read_bytes(), b'new content')
+        self.assertEqual(store.pending_transactions(self.journal_root), [])
+        self.assertEqual(self.stage.read_bytes(), b'new content')
+        self.assertEqual(self.backups()[0].read_bytes(), b'old content')
+
+        events = store.read_journal(self.journal_root)
+        self.assertGreaterEqual(len(events), 4)
+        self.assertEqual(events[0]['state'], 'prepared')
+        self.assertEqual(events[1]['state'], 'backup_allocated')
+        self.assertEqual(events[2]['state'], 'backup_verified')
+        self.assertEqual(events[-1]['event'], 'installed')
+        self.assertEqual(events[-1]['expected_old_sha256'], self.old)
+        prepared_tx = events[0]['txid']
+        self.assertTrue(all(e['txid'] == prepared_tx for e in events))
+
+        # Model a crash after atomic replacement but before the terminal journal event.
+        journal = self.journal_root / store._JOURNAL
+        journal.write_bytes(b''.join((json.dumps(e, sort_keys=True, separators=(',', ':')).encode('ascii') + b'\n')
+                                     for e in events[:-1]))
+        pending = store.pending_transactions(self.journal_root)
+        self.assertEqual(len(pending), 1)
+        recovered = store.recover_one(target_root=self.target_root, backup_dir=self.backup_root,
+                                      journal_dir=self.journal_root, txid=result['txid'])
+        self.assertTrue(recovered['ok'], recovered)
+        self.assertEqual(self.target.read_bytes(), b'old content')
+        recovered_events = store.read_journal(self.journal_root)
+        journal.write_bytes(b''.join((json.dumps(e, sort_keys=True, separators=(',', ':')).encode('ascii') + b'\n')
+                                     for e in recovered_events[:-1]))
+        recovered_again = store.recover_one(target_root=self.target_root, backup_dir=self.backup_root,
+                                            journal_dir=self.journal_root, txid=result['txid'])
+        self.assertTrue(recovered_again['ok'], recovered_again)
+        self.assertEqual(self.target.read_bytes(), b'old content')
+        self.assertEqual(store.pending_transactions(self.journal_root), [])
+
+    def test_recovery_refuses_third_party_target_bytes(self):
+        self.target.write_bytes(b'old content')
+        result = self.install(self.old)
+        self.assertTrue(result['ok'], result)
+        events = store.read_journal(self.journal_root)
+        journal = self.journal_root / store._JOURNAL
+        journal.write_bytes(b''.join((json.dumps(e, sort_keys=True, separators=(',', ':')).encode('ascii') + b'\n')
+                                     for e in events[:-1]))
+        self.target.write_bytes(b'third party')
+        recovered = store.recover_one(target_root=self.target_root, backup_dir=self.backup_root,
+                                      journal_dir=self.journal_root, txid=result['txid'])
+        self.assertFalse(recovered['ok'])
+        self.assertEqual(recovered['code'], 'recovery_conflict')
+        self.assertEqual(self.target.read_bytes(), b'third party')
+        self.assertEqual(len(store.pending_transactions(self.journal_root)), 1)
+
+    def test_recovery_refuses_prebackup_crash_without_touching_target(self):
+        self.target.write_bytes(b'old content')
+        prepared = {'event': 'prepared', 'txid': 'f' * 32,
+                    'relative_path': 'assets/bundle', 'target_path': str(self.target),
+                    'backup_path': None, 'expected_old_sha256': self.old,
+                    'expected_new_sha256': self.new, 'backup_sha256': None, 'state': 'prepared'}
+        (self.journal_root / store._JOURNAL).write_bytes(
+            json.dumps(prepared, sort_keys=True, separators=(',', ':')).encode('ascii') + b'\n')
+        recovered = store.recover_one(target_root=self.target_root, backup_dir=self.backup_root,
+                                      journal_dir=self.journal_root, txid=prepared['txid'])
+        self.assertFalse(recovered['ok'])
+        self.assertEqual(recovered['code'], 'recovery_backup_missing')
+        self.assertEqual(self.target.read_bytes(), b'old content')
+
+    def test_truncated_journal_fails_closed(self):
+        (self.journal_root / store._JOURNAL).write_bytes(b'{"event":"prepared"}')
+        with self.assertRaises(store.StoreError) as caught:
+            store.pending_transactions(self.journal_root)
+        self.assertEqual(caught.exception.code, 'journal_truncated')
 
     def test_old_expectation_is_mandatory(self):
         with self.assertRaises(TypeError):
             store.store_one(target_root=self.target_root, backup_dir=self.backup_root,
+                            journal_dir=self.journal_root,
                             relative_path='assets/bundle', staging_file=self.stage,
                             expected_new_sha256=self.new)
 

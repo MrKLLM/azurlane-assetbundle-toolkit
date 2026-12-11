@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""旧扫描和无备份覆盖的临时安全闸；不连接设备、不读取真实资产。"""
+"""旧扫描和无备份覆盖安全闸的模拟回归；不连接设备或读取真实资产。"""
 import contextlib
 import io
 import sys
@@ -56,6 +56,20 @@ class LegacySafetyGuardTests(unittest.TestCase):
             self.assertEqual(result, 2)
             self.assertIn('E_UNSAFE_DETECT', out.getvalue())
             self.assertEqual(target.read_text(encoding='utf-8'), 'original')
+
+    def test_legacy_diff_refuses_scope_output_even_after_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'scope.txt'
+            target.write_text('keep me', encoding='utf-8')
+            args = SimpleNamespace(list_out=str(target), only='', func=sync.cmd_diff)
+            with patch.object(sync, 'connect', return_value=True), \
+                 patch.object(sync, 'remote_files', return_value={'AssetBundles/a': 1}), \
+                 patch.object(sync, 'local_files', return_value={}), \
+                 contextlib.redirect_stdout(io.StringIO()) as out:
+                result = sync.cmd_diff(args)
+            self.assertEqual(result, 2)
+            self.assertIn('E_UNSAFE_DETECT', out.getvalue())
+            self.assertEqual(target.read_text(encoding='utf-8'), 'keep me')
 
     def test_pipeline_rejects_signed_pull_before_any_subprocess(self):
         with tempfile.TemporaryDirectory() as tmp:

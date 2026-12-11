@@ -491,9 +491,7 @@ def main():
     # 带类型过滤的 diff 是**部分**比对，拿它当范围清单会让流水线以为"别处都没变"
     # ⇒ 直接拒绝，而不是加个警告让人忽略（这条判据在 gating 里也有对应断言）。
     if args.func is cmd_diff and getattr(args, "only", "") and getattr(args, "list_out", ""):
-        print("✗ --only 与 --list-out 不能同时用：范围清单必须来自一次**完整**比对。")
-        print("  要按类型只拉一部分：去掉 --list-out（清单交给 update_pipeline 的 pull 阶段写）；")
-        print("  要生成范围清单：去掉 --only 做一次全量比对。")
+        print("E_UNSAFE_DETECT: --only 与旧 --list-out 组合也拒绝；旧口径不能生成可靠更新范围。")
         sys.exit(2)
 
     sys.exit(args.func(args) or 0)

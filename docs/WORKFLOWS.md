@@ -5994,8 +5994,16 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 ### WF-69: 用清理台账和不可执行样本报告复核内容差异（2026-12-11；独立分支）
 
-**判据**：`py -3 -B scripts/diag/mumu_safe_plan_report.py --device <serial> --local-root <files根> <1–3个AssetBundles路径>` 只对明确列出的 1–3 个文件读双方字节与 SHA-256；不连接设备、不枚举整库、不拉包、不写报告文件。输出需显示 `scope=sample`、清理台账数量与摘要、默认排除策略、`executable=false` 和未批准标记。任一侧缺件/不可读时非零退出、不产 plan_id。模拟测试 `test_mumu_safe_plan_report.py` 7项、计划测试 `test_mumu_safe_plan.py` 19项、CLI闸门 `test_update_safety_guard.py` 4项。
+**判据**：`py -3 -B scripts/diag/mumu_safe_plan_report.py --device <serial> --local-root <files根> <1–3个AssetBundles路径>` 只对明确列出的 1–3 个文件读双方字节与 SHA-256；不连接设备、不枚举整库、不拉包、不写报告文件。输出需显示 `scope=sample`、清理台账数量与摘要、默认排除策略、`executable=false` 和未批准标记。任一侧缺件/不可读时非零退出、不产 plan_id。模拟测试 `test_mumu_safe_plan_report.py` 7项、计划测试 `test_mumu_safe_plan.py` 20项、CLI闸门 `test_update_safety_guard.py` 4项。
 
 **踩坑记录**：哈希不同只证明样本字节不同，不等于画面变化。独立 worktree 缺源包时必须失败关闭，不得把其他工作树的历史样本冒充当前观测。清理台账有21,286条登记但无旧哈希，不能证明被清理资产内容。报告计划不能授权覆盖；完整扫描、可信双端证明和备份恢复链仍未实现。
 
 **涉及文件**：`scripts/diag/mumu_safe_plan_report.py`、`scripts/diag/test_mumu_safe_plan_report.py`、`scripts/mumu_safe_plan.py`、`scripts/diag/test_mumu_safe_plan.py`、`scripts/update_pipeline.py`、`scripts/diag/test_update_safety_guard.py`。
+
+### WF-70: 单文件本地换入的持久日志与人工恢复边界（2026-12-11；独立分支）
+
+**判据**：`mumu_safe_store.store_one()` 只对明确 staging 文件做单项写入：旧文件必须先验证旧 SHA-256、将准备事务 fsync 到独立日志、分配不覆盖的备份名、备份 fsync 后回读哈希一致，再复验 staging/目标/备份，最后替换并验证新哈希。`pending_transactions()` 只读列出未闭环事务；日志尾截断、事件乱序或哈希不符必须失败关闭。`recover_one()` 仅恢复一个明确 txid：目标仍是预期新内容时从已校验备份恢复；目标为第三方内容、备份缺失/无效、或旧文件原本不存在时拒绝自动覆盖并留待人工处理。模拟回归 `py -3 -B scripts/diag/test_mumu_safe_store.py` 28 项与 `test_mumu_safe_journal.py` 10 项全绿，包含替换后模拟崩溃恢复、第三方内容冲突拒绝、预备/备份阶段崩溃拒绝及伪造/乱序日志事件拒绝。
+
+**踩坑记录**：日志是持久审计/恢复提示，不是并发锁；调用方仍须独占目标、备份、暂存和日志目录。现有文件最终检查与 `os.replace` 之间仍有不可移植消除的竞态；本原型没有接 ADB 下载、全库扫描、可信设备身份、独立审批或批量执行，不能用于生产批量换包。旧 `mumu_sync.py diff --list-out` 必须在连接前即拒绝（哪怕扫描后仍不能落旧范围）；普通旧 `diff` 仅作历史大小观察。
+
+**涉及文件**：`scripts/mumu_safe_store.py`、`scripts/diag/test_mumu_safe_store.py`、`scripts/diag/test_mumu_safe_journal.py`、`scripts/mumu_sync.py`、`scripts/diag/test_mumu_safety_guard.py`、`docs/TROUBLESHOOTING.md §233`、`PROJECT_STATUS.md §2.1`。
