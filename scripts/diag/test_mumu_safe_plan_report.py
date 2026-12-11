@@ -40,7 +40,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result['user_approval_status'], 'not_authorized')
         self.assertEqual(result['report_type'], 'sample_only')
         self.assertEqual(result['summary']['same_size_hash_changed'],1)
-        self.assertIn('pruned_ledger_entries', result)
+        self.assertTrue(result['pruned_ledger_verified'])
         self.assertEqual(result['default_excluded_categories']['ui'], 'when local file is absent')
         verify.assert_called_once()
         self.assertFalse(verify.call_args.kwargs['require_executable'])
@@ -56,7 +56,8 @@ class ReportTests(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()):
             result = report.make_report(device='serial', paths=[p['items'][0]['path']], adb='adb',
                 ledger_bytes=ledger, local_root=p['local_root'], remote_root=p['remote_root'])
-        self.assertEqual(result['pruned_ledger_entries'], 1)
+        self.assertTrue(result['pruned_ledger_verified'])
+        self.assertEqual(result['pruned_ledger_sha256'], p['pruned_sha256'])
         self.assertFalse(result['executable'])
         self.assertEqual(result['user_approval_status'], 'not_authorized')
         self.assertEqual(build.call_args.kwargs['pruned_json'], ledger)

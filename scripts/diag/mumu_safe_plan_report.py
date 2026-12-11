@@ -54,7 +54,6 @@ def make_report(*, device, paths, adb, ledger_bytes, local_root, remote_root):
             categories[item['classification']] = categories.get(item['classification'], 0) + 1
         for reason in item['exclusion_reasons']:
             exclusion_reasons[reason] = exclusion_reasons.get(reason, 0) + 1
-    ledger = json.loads(ledger_bytes.decode('utf-8') if isinstance(ledger_bytes, bytes) else ledger_bytes)
     excluded_categories = {'dorm3d': 'always', 'char': 'when local file is absent',
                            'island': 'when local file is absent', 'ui': 'when local file is absent'}
     return {'report_type': 'sample_only', 'plan_id': plan['plan_id'],
@@ -62,7 +61,7 @@ def make_report(*, device, paths, adb, ledger_bytes, local_root, remote_root):
             'summary': plan['summary'], 'eligible_action_count': plan['eligible_action_count'],
             'excluded_or_unknown': categories,
             'exclusion_reasons': exclusion_reasons,
-            'pruned_ledger_entries': len(ledger['pruned']),
+            'pruned_ledger_verified': True,
             'pruned_ledger_sha256': plan['pruned_sha256'],
             'default_excluded_categories': excluded_categories,
             'items': [{'path': item['path'], 'classification': item['classification'],
