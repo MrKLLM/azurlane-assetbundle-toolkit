@@ -156,6 +156,11 @@ def build_inventory(*, serial: str, remote_root: str, local_root: str,
     l2 = _metadata(local_meta_b, local_paths, side='local pass 2')
     if r1 != r2 or l1 != l2:
         raise InventoryError('file metadata changed between passes')
+    # A complete inventory must always be corroborated by a separate size-only
+    # traversal; caller-supplied metadata and a self-asserted complete flag alone
+    # cannot establish that all entries were enumerated.
+    if independent_remote_sizes is None or independent_local_sizes is None:
+        raise InventoryError('independent remote and local size maps are mandatory')
     for records, expected, side in ((independent_remote_sizes, r1, 'remote'),
                                    (independent_local_sizes, l1, 'local')):
         if records is None:

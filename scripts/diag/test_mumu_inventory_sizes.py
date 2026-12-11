@@ -19,7 +19,7 @@ class VerifyInventoryTests(unittest.TestCase):
              patch.object(verify.adapter, 'enumerate_remote', side_effect=[['AssetBundles/a/x'], ['AssetBundles/a/x'], ['AssetBundles/a/x']]), \
              patch.object(verify.adapter, 'remote_tree_summary', return_value={'file_count': 1, 'size_total': 3}), \
              patch.object(verify.adapter, 'enumerate_local', side_effect=[(['AssetBundles/a/x'], {}, {}), (['AssetBundles/a/x'], {}, {})]), \
-             patch.object(verify.adapter, 'enumerate_local_sizes', return_value={'AssetBundles/a/x': 3}), \
+             patch.object(verify.adapter, 'enumerate_local_sizes', side_effect=[{'AssetBundles/a/x': 3},{'AssetBundles/a/x': 3}]), \
              contextlib.redirect_stdout(io.StringIO()) as out:
             rc=verify.main()
         return rc, out.getvalue()
@@ -40,6 +40,17 @@ class VerifyInventoryTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn('complete', out.getvalue())
         self.assertFalse(json_load(out.getvalue()).get('complete', True))
+
+    def test_local_size_drift_fails_closed(self):
+        with patch.object(sys, 'argv', ['verify.py', '--device', 'serial', '--local-root', 'local']), \
+             patch.object(verify.adapter, 'enumerate_remote', return_value=['AssetBundles/a/x']), \
+             patch.object(verify.adapter, 'remote_tree_summary', return_value={'file_count':1,'size_total':3}), \
+             patch.object(verify.adapter, 'enumerate_local', return_value=(['AssetBundles/a/x'], {}, {})), \
+             patch.object(verify.adapter, 'enumerate_local_sizes', side_effect=[{'AssetBundles/a/x':3},{'AssetBundles/a/x':4}]), \
+             contextlib.redirect_stdout(io.StringIO()) as out:
+            rc=verify.main()
+        self.assertEqual(rc,1)
+        self.assertIn('local path/size inventory drifted',out.getvalue())
 
     def test_batch_parameter_is_fixed_supported_choice(self):
         with patch.object(sys, 'argv', ['verify.py', '--device', 'serial', '--batch-size', '32']):

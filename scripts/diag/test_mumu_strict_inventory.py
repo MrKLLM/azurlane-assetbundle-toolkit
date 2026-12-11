@@ -27,7 +27,8 @@ def build(**kw):
                 remote_meta_a=copy.deepcopy(META), remote_meta_b=copy.deepcopy(META),
                 local_meta_a=copy.deepcopy(META), local_meta_b=copy.deepcopy(META),
                 pruned_json=LEDGER,
-                remote_identity={'adb_serial': '127.0.0.1:16384', 'android_id_hash': 'a' * 64})
+                remote_identity={'adb_serial': '127.0.0.1:16384', 'android_id_hash': 'a' * 64},
+                independent_remote_sizes={P1:1,P2:1}, independent_local_sizes={P1:1,P2:1})
     args.update(kw)
     return inv.build_inventory(**args)
 
@@ -38,6 +39,10 @@ class InventoryTests(unittest.TestCase):
         self.assertTrue(result['complete'])
         self.assertFalse(result['executable'])
         self.assertEqual([x['classification'] for x in result['items']], ['same', 'same'])
+
+    def test_claimed_inventory_without_independent_size_maps_is_rejected(self):
+        with self.assertRaises(inv.InventoryError):
+            build(independent_remote_sizes=None, independent_local_sizes=None)
 
     def test_plan_digest_is_deterministic(self):
         self.assertEqual(build()['inventory_id'], build()['inventory_id'])
@@ -90,7 +95,8 @@ class InventoryTests(unittest.TestCase):
     def test_remote_and_local_only_entries_are_explicit_not_deletions(self):
         result = build(remote_enum_a=[P1, P2], remote_enum_b=[P1, P2],
                        local_enum_a=[P1], local_enum_b=[P1],
-                       local_meta_a={P1: META[P1]}, local_meta_b={P1: META[P1]})
+                       local_meta_a={P1: META[P1]}, local_meta_b={P1: META[P1]},
+                       independent_remote_sizes={P1:1,P2:1}, independent_local_sizes={P1:1})
         self.assertEqual(result['items'][1]['classification'], 'device_only')
         self.assertNotIn('delete', [row['classification'] for row in result['items']])
         self.assertFalse(result['executable'])

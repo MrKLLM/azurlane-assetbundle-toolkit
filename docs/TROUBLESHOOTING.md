@@ -13201,4 +13201,6 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 
 **限制**：数字相符不能证明没有权限漏项、同一命令家族共同漏项或目录快照原子；不能替代逐文件内容哈希，也不能断言应该覆盖或删除单边文件。本次全库内容哈希未运行，计划/审批仍未接通。
 
+**额外护栏**：设备摘要批大小锁定为实测256，其他参数拒绝。清单模型还要求远端和本地独立大小映射必须同时提供，路径集合与每项大小都精确相符，否则不产完整inventory。该护栏有合成正反测试；设备实际核对50,675条路径、50,675条大小记录、29,524,042,840逻辑字节。它仍不是内容哈希证据。
+
 **涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/verify_mumu_inventory_sizes.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/diag/test_mumu_strict_inventory.py`、`docs/WORKFLOWS.md WF-73`、`PROJECT_STATUS.md §2.1`。

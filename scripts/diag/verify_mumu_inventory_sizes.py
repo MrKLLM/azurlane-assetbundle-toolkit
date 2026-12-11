@@ -43,8 +43,10 @@ def main(argv=None):
         local_a, _, _ = adapter.enumerate_local(args.local_root)
         local_sizes_a = adapter.enumerate_local_sizes(args.local_root)
         local_b, _, _ = adapter.enumerate_local(args.local_root)
-        if local_a != local_b or set(local_sizes_a) != set(local_a):
-            raise adapter.AdbInventoryError('local path inventory drifted between passes')
+        local_sizes_b = adapter.enumerate_local_sizes(args.local_root)
+        if (local_a != local_b or set(local_sizes_a) != set(local_a)
+                or local_sizes_a != local_sizes_b):
+            raise adapter.AdbInventoryError('local path/size inventory drifted between passes')
         result = {'device': args.device, 'remote_entries': len(names_a),
                   'remote_path_sha256': hashlib.sha256('\n'.join(names_a).encode('utf-8')).hexdigest(),
                   'remote_size_entries': summary['file_count'], 'remote_total_bytes': summary['size_total'],
