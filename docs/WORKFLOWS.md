@@ -6018,8 +6018,16 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 ### WF-72: MuMu严格ADB适配器的显式样本核对（2026-12-11；独立分支）
 
-**判据**：`py -3 -B scripts/diag/mumu_strict_sample_report.py --device <精确序列号> --local-root <files根> <1–3个AssetBundles路径>` 固定序列号，不自动连接/选设备；只对最多3个指定文件取设备与本地哈希，并在前后重复枚举/取元数据，缺权限、路径歧义、目录变化、无完整NUL终止标记、设备命令错误即非零退出。输出应为 `scope=sample`、`scan_complete=false`、`executable=false`、`user_approval_status=not_authorized`。合成回归 `test_mumu_strict_adb.py` 7项、`test_mumu_strict_inventory.py` 10项；选定 `127.0.0.1:16384` 真实只读3样本通过，结果分别同大小哈希不同×1、大小不同×2。独立枚举得到设备路径50,675条，连续两次集合相同、摘要一致。
+**判据**：`py -3 -B scripts/diag/mumu_strict_sample_report.py --device <精确序列号> --local-root <files根> <1–3个AssetBundles路径>` 固定序列号，不自动连接/选设备；只对最多3个指定文件取设备与本地哈希，并在前后重复枚举/取元数据，缺权限、路径歧义、目录变化、无完整NUL终止标记、设备命令错误即非零退出。输出应为 `scope=sample`、`scan_complete=false`、`executable=false`、`user_approval_status=not_authorized`。合成回归 `test_mumu_strict_adb.py` 12项、`test_mumu_strict_inventory.py` 11项；选定 `127.0.0.1:16384` 真实只读3样本通过，结果分别同大小哈希不同×1、大小不同×2。独立枚举得到设备路径50,675条，连续两次集合相同、摘要一致。
 
 **踩坑记录**：Android 普通 `adb shell` 的输出会把NUL转为字面 `\\0`，不能当二进制安全列表；改用ADB原始输出通道。完整尾标记可侦测进程被截断，但无法单独证明被扫描目录无权限遗漏；两台其他在线设备只提供同款机型/系统指纹/游戏版本，序列号不构成稳定硬件身份，且 `android_id` 可能可复制/重置。本样本输出绑定序列号但明确 identity 非唯一；不得据此启用全量更新。无全库 SHA-256、无审批计划、无下载/写入。
 
 **涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/mumu_strict_sample_report.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`PROJECT_STATUS.md §2.1`、`docs/TROUBLESHOOTING.md §235`。
+
+### WF-73: 对完整ADB清单做路径/大小双通道交叉核（2026-12-11；独立分支）
+
+**判据**：只运行 `py -3 -B scripts/diag/verify_mumu_inventory_sizes.py --device <精确序列号> --local-root <files根> --batch-size 256`（批次值固定且有选择校验），该程序不写结果文件、不拉取文件、不生成可执行更新计划。它要求设备目录通过NUL原始列表双遍、每次列表都带终止标记；另一路用NUL分隔的 `xargs` 分批对全部文件取大小并求和，须与独立分批计数、路径数一致；开始/结束清单一致。合成和错误路径覆盖见 `test_mumu_strict_adb.py` 与 `test_mumu_strict_inventory.py`。2026-12-11选定 `127.0.0.1:16384` 只读测得设备 50,675 文件、分批size 50,675条、29,524,042,840字节；设备树第二统计也是50,675文件、2,004目录、du 29,533,586,520字节（du口径含目录/块占用，不等于文件逻辑长度）。本地独立遍历75,952文件、26,248,864,968字节；路径差为设备独有14,227、本地独有39,504。
+
+**踩坑记录**：对50,675个路径每个单独ADB取stat极慢；一次性 `find -exec stat {} +` 在本设备触发参数过长，`xargs` 若不用NUL会拆空格文件名，计数少6。已改成 NUL + `xargs -0` 分组；摘要程序还曾把每256条的累计计数相加，50,675被错算为5,043,443，修为取最后块累计号。另将设备摘要批大小限定为当前已实测的256，其他值拒绝，防止摘要与独立计数参数不一致。上述交叉只验证当前路径与大小统计对账，不是内容哈希，也不能证明目录权限无漏或快照原子；未运行全量内容哈希、未形成更新计划、未下载/覆盖源包。计划仍不可执行、总闸关闭。
+
+**涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/verify_mumu_inventory_sizes.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/diag/test_mumu_strict_inventory.py`、`scripts/update_pipeline.py`、`PROJECT_STATUS.md §2.1`、`docs/TROUBLESHOOTING.md §236`。

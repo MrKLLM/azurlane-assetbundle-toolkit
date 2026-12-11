@@ -13192,3 +13192,13 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **信任边界**：该次只读枚举得到50,675条路径且连续两次完全相同，但这不能证明没有目录权限遗漏、命令本身遗漏或设备端截断后仍打印终止标记。它不是全库哈希，不是独立审核，也不是设备唯一身份（当前3台设备在线，设备序列号可复制/重置风险未解决）。没有下载、覆盖或真实更新计划。批量更新闸门保持关闭。
 
 **涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/mumu_strict_sample_report.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`docs/WORKFLOWS.md WF-72`、`PROJECT_STATUS.md §2.1`。
+
+## §236 设备大目录的独立大小核对要NUL分块和累计账本（2026-12-11）
+
+**现象**：MuMu里约5万文件；旧一次性统计要么 stdout 可能截断，要么一次传入全部路径触发 `Argument list too long`。按 shell 空格拆分路径也会静默漏文件：`xargs -n 256 stat` 把 `bgm-aoi hougeki-short.b` 拆成两份，计数得到50,669并报文件不存在。
+
+**修法与验证**：改用 `find -print0 | xargs -0 -n 256 stat`，限制参数批次；与目录NUL清单、独立分批计数、起止重复目录清单核对。首版设备端摘要把每块累计行号又求和，实际50,675误判为5,043,443；已修正为取最后块累计号并检查序列递增。目标设备只读核实：NUL清单两遍各50,675、摘要一致；分批大小记录50,675、逻辑总字节29,524,042,840；独立分批计数50,675；另一路设备目录计数50,675文件 / 2,004目录，`du -sb` 为29,533,586,520（含目录/占用差异）。无下载/覆盖。
+
+**限制**：数字相符不能证明没有权限漏项、同一命令家族共同漏项或目录快照原子；不能替代逐文件内容哈希，也不能断言应该覆盖或删除单边文件。本次全库内容哈希未运行，计划/审批仍未接通。
+
+**涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/verify_mumu_inventory_sizes.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/diag/test_mumu_strict_inventory.py`、`docs/WORKFLOWS.md WF-73`、`PROJECT_STATUS.md §2.1`。

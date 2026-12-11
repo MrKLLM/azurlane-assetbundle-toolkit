@@ -65,6 +65,13 @@ class InventoryTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(inv.InventoryError):
                 build(remote_meta_a=bad)
 
+    def test_independent_size_maps_must_match_exact_file_sets_and_values(self):
+        for mapping in ({P1: 1}, {P1: 1, P2: 9}, {P1: True, P2: 1}):
+            with self.subTest(mapping=mapping), self.assertRaises(inv.InventoryError):
+                build(independent_remote_sizes=mapping)
+        self.assertFalse(build(independent_remote_sizes={P1: 1, P2: 1},
+                               independent_local_sizes={P1: 1, P2: 1})['executable'])
+
     def test_missing_identity_or_invalid_ledger_rejected(self):
         with self.assertRaises(inv.InventoryError):
             build(remote_identity={})

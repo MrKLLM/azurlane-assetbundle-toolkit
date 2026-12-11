@@ -105,6 +105,8 @@ def build_inventory(*, serial: str, remote_root: str, local_root: str,
                     local_enum_a: list[str], local_enum_b: list[str],
                     remote_meta_a: dict, remote_meta_b: dict,
                     local_meta_a: dict, local_meta_b: dict,
+                    independent_remote_sizes: dict | None = None,
+                    independent_local_sizes: dict | None = None,
                     pruned_json: str | bytes,
                     remote_identity: dict,
                     remote_reader: Callable[[str], dict] | None = None,
@@ -154,6 +156,15 @@ def build_inventory(*, serial: str, remote_root: str, local_root: str,
     l2 = _metadata(local_meta_b, local_paths, side='local pass 2')
     if r1 != r2 or l1 != l2:
         raise InventoryError('file metadata changed between passes')
+    for records, expected, side in ((independent_remote_sizes, r1, 'remote'),
+                                   (independent_local_sizes, l1, 'local')):
+        if records is None:
+            continue
+        if not isinstance(records, dict) or set(records) != set(expected):
+            raise InventoryError(f'independent {side} size paths do not exactly match')
+        if any(type(records[path]) is not int or records[path] != expected[path]['size']
+               for path in expected):
+            raise InventoryError(f'independent {side} size records disagree')
 
     if remote_reader:
         for path in remote_paths:

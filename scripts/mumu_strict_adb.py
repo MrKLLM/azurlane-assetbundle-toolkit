@@ -102,17 +102,140 @@ def _decode_find(raw: bytes, root: str) -> list[str]:
     return sorted(paths)
 
 
+def _read_adb_stream(adb: str, serial: str, args: list[str], *, timeout: int, max_output: int) -> tuple[bytes, bytes]:
+    """Read a raw stdout stream with a hard output ceiling; return stdout/stderr."""
+    if not _ALLOWED_SERIAL.fullmatch(serial):
+        raise AdbInventoryError('an exact, safe device serial is mandatory')
+    try:
+        proc = subprocess.Popen([adb, '-s', serial, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        stdout, stderr = proc.communicate(timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        raise AdbInventoryError(f'ADB streaming command failed: {exc}') from exc
+    if proc.returncode != 0:
+        raise AdbInventoryError(f'ADB streaming rc={proc.returncode}: {stderr[-300:]!r}')
+    if stderr.strip():
+        raise AdbInventoryError(f'ADB streaming stderr not empty: {stderr[-300:]!r}')
+    if len(stdout) > max_output:
+        raise AdbInventoryError('ADB streaming output exceeded configured cap')
+    return stdout, stderr
+
+
 def enumerate_remote(adb: str, serial: str, remote_root: str) -> list[str]:
     if not isinstance(remote_root, str) or not remote_root.startswith('/') or "'" in remote_root:
         raise AdbInventoryError('unsafe exact remote root')
     root = remote_root.rstrip('/') + '/AssetBundles'
     # Android toybox find is NUL-delimited. A marker confirms the shell command
     # reached its end; shell set -e propagates find errors. No output cap bypass.
+    # First enumerate a sorted NUL name stream plus a sentinel. In parallel, a
+    # separate find walk emits only a file count on stderr; counts must agree.
     command = ("set -e; test -d " + shlex.quote(root) + "; "
                "find " + shlex.quote(root) + " -type f -printf '%p\\0'; "
                "printf '\\0" + _SENTINEL.decode('ascii') + "\\0'")
-    raw = _adb(adb, serial, ['exec-out', 'sh', '-c', command], timeout=300)
-    return _decode_find(raw, root)
+    raw, _ = _read_adb_stream(adb, serial, ['exec-out', 'sh', '-c', command],
+                              timeout=900, max_output=64 * 1024 * 1024)
+    paths = _decode_find(raw, root)
+    count_cmd = ("set -e; test -d " + shlex.quote(root) + "; "
+                 "find " + shlex.quote(root) + " -type f | wc -l")
+    count_raw = _adb(adb, serial, ['shell', count_cmd], timeout=900)
+    try:
+        count_text = count_raw.decode('ascii', 'strict').strip()
+    except UnicodeError as exc:
+        raise AdbInventoryError('independent count output is not ASCII') from exc
+    if not count_text.isdigit() or int(count_text) != len(paths):
+        raise AdbInventoryError('independent file count disagrees with NUL enumeration')
+    return paths
+
+
+def metadata_remote_sizes(adb: str, serial: str, remote_root: str, paths: Iterable[str], *, batch_size: int = 32) -> dict:
+    """Verify path/size records independently, batching commands to avoid ARG_MAX."""
+    if type(batch_size) is not int or not 1 <= batch_size <= 64:
+        raise AdbInventoryError('batch_size must be between 1 and 64')
+    wanted = list(paths)
+    if len(wanted) != len(set(wanted)):
+        raise AdbInventoryError('duplicate path in size verification request')
+    root = remote_root.rstrip('/')
+    result = {}
+    for start in range(0, len(wanted), batch_size):
+        batch = wanted[start:start + batch_size]
+        absolute = [root + '/' + strict._path(rel) for rel in batch]
+        quoted = ' '.join(shlex.quote(path) for path in absolute)
+        command = ("set -e; for f in " + quoted + "; do "
+                   'if [ -L "$f" ]; then echo __LINK__; exit 31; fi; '
+                   'stat -c \'%s|%n\' -- "$f"; done')
+        raw = _adb(adb, serial, ['shell', command], timeout=300)
+        try:
+            lines = raw.decode('utf-8', 'strict').splitlines()
+        except UnicodeError as exc:
+            raise AdbInventoryError('batched stat output is not UTF-8') from exc
+        if len(lines) != len(batch):
+            raise AdbInventoryError('batched stat line count mismatch')
+        expected = set(absolute)
+        for line in lines:
+            fields = line.split('|', 1)
+            if len(fields) != 2 or not fields[0].isdigit() or fields[1] not in expected:
+                raise AdbInventoryError('unexpected or malformed batched stat record')
+            if fields[1] in result:
+                raise AdbInventoryError('duplicate batched stat record')
+            result[fields[1]] = int(fields[0])
+    if set(result) != set(root + '/' + rel for rel in wanted):
+        raise AdbInventoryError('batched stat path set mismatch')
+    return {rel: result[root + '/' + rel] for rel in wanted}
+
+
+def remote_tree_summary(adb: str, serial: str, remote_root: str, *, batch_size: int = 256) -> dict:
+    """Compare NUL-path listing with independent count and bounded size summaries.
+
+    Device-side `find -exec ... +` receives OS-sized batches; any stderr (e.g.
+    ARG_MAX failures), nonzero status, malformed count/size record or mismatch
+    fails closed. This is not an atomic snapshot or proof against traversal gaps.
+    """
+    if type(batch_size) is not int or batch_size != 256:
+        raise AdbInventoryError('the tested Android-safe summary batch size is fixed at 256')
+    if not isinstance(remote_root, str) or not remote_root.startswith('/') or "'" in remote_root:
+        raise AdbInventoryError('unsafe exact remote root')
+    root = remote_root.rstrip('/') + '/AssetBundles'
+    # The size/count channel is independent of the NUL path stream; a separate
+    # count command below guards against missing stat records.
+    command = (
+        "set -e; root=" + shlex.quote(root) + "; test -d \"$root\"; "
+        "find \"$root\" -type f -print0 | xargs -0 -n 256 stat -c '%s' | "
+        "awk 'NR%256==0{print NR, sum; sum=0} "
+        "{if($0 !~ /^[0-9]+$/) exit 21; sum+=$0} END{if(NR%256) print NR, sum}'; "
+        "echo " + shlex.quote(_SENTINEL.decode('ascii'))
+    )
+    raw = _adb(adb, serial, ['shell', command], timeout=900)
+    try:
+        lines = raw.decode('ascii', 'strict').splitlines()
+    except UnicodeError as exc:
+        raise AdbInventoryError('device summary output not ASCII') from exc
+    if not lines or lines[-1] != _SENTINEL.decode('ascii'):
+        raise AdbInventoryError('device summary final marker missing')
+    chunks = []
+    for line in lines[:-1]:
+        fields = line.split()
+        if len(fields) != 2 or not all(part.isdigit() for part in fields):
+            raise AdbInventoryError('malformed device chunk summary')
+        chunks.append((int(fields[0]), int(fields[1])))
+        if chunks[-1][0] <= (chunks[-2][0] if len(chunks) > 1 else 0):
+            raise AdbInventoryError('device summary chunk sequence is not increasing')
+    if not chunks:
+        raise AdbInventoryError('device summary returned no records')
+    count = chunks[-1][0]
+    total_bytes = sum(size for _, size in chunks)
+    if count <= 0:
+        raise AdbInventoryError('device summary returned no file records')
+    count_cmd = ('set -e; find ' + shlex.quote(root) +
+                 ' -type f -print0 | xargs -0 -n 256 stat -c %s | wc -l')
+    count_out = _adb(adb, serial, ['shell', count_cmd], timeout=900)
+    count_text = count_out.decode('ascii', 'strict').strip()
+    if not count_text.isdigit() or int(count_text) != count:
+        raise AdbInventoryError(f'independent NUL/xargs file count disagrees with stat summary: {count_text} vs {count}')
+    return {'file_count': count, 'size_total': total_bytes,
+            'chunk_count': len(chunks), 'chunks': chunks}
 
 
 def _stat_one(adb: str, serial: str, remote_root: str, rel: str) -> dict:
@@ -192,6 +315,29 @@ def enumerate_local(local_root: str) -> tuple[list[str], dict[str, dict], dict[s
             meta[rel] = {'size': after.st_size, 'sha256': h.hexdigest()}
             signatures[rel] = sig
     return sorted(found), meta, signatures
+
+
+def enumerate_local_sizes(local_root: str) -> dict[str, int]:
+    """Independent size-only traversal, fail-closed on every filesystem error."""
+    root = Path(local_root) / 'AssetBundles'
+    if not root.is_dir() or root.is_symlink():
+        raise AdbInventoryError('local AssetBundles root unavailable or symlinked')
+    result = {}
+    def onerror(exc):
+        raise exc
+    for parent, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=onerror):
+        parent_path = Path(parent)
+        for name in dirs:
+            item = parent_path / name
+            if item.is_symlink() or (hasattr(os.path, 'isjunction') and os.path.isjunction(item)):
+                raise AdbInventoryError('local symlink or junction rejected')
+        for name in files:
+            item = parent_path / name
+            rel = strict._path('AssetBundles/' + item.relative_to(root).as_posix())
+            if item.is_symlink() or not item.is_file() or rel in result:
+                raise AdbInventoryError('local file path collision or link')
+            result[rel] = item.stat().st_size
+    return result
 
 
 def build_sample_inventory(*, adb: str, serial: str, remote_root: str, local_root: str,
