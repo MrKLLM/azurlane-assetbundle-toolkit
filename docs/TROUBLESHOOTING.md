@@ -13172,3 +13172,13 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **仍未解决的风险**：全量可靠枚举/设备唯一身份/范围清单与执行计划绑定/独立确认均未实现；调用方独占文件系统仍是前提；既有目标的最终哈希检查与 `os.replace` 存在 OS 无 CAS 时无法消除的并发窗口。不得将任何无关工具或直接 ADB 视为已受总闸保护。
 
 **涉及文件**：`scripts/mumu_safe_store.py`、`scripts/diag/test_mumu_safe_store.py`、`scripts/diag/test_mumu_safe_journal.py`、`scripts/mumu_sync.py`、`scripts/diag/test_mumu_safety_guard.py`、`docs/WORKFLOWS.md WF-70`。
+
+## §234 两遍一致的文件清单仍不足以证明完整扫描（2026-12-11）
+
+**问题**：早期更新原型使用调用方提供的文件列表和元数据，调用者可以伪造 `scan_complete` 或把被截断的ADB输出当全量。单纯对列表做摘要只绑定了收到的内容，不能证明没有漏项。
+
+**当前改进**：独立分支新增 `mumu_strict_inventory.py` 的只读证据模型，要求本地和设备两次枚举路径集合一致、两遍元数据一致、每个条目路径无危险别名、清理台账结构有效，并支持可选的独立字节读取器反证元数据。其产物仍硬编码不可执行。10项合成测试通过，覆盖枚举漂移、重复/大小写冲突、文件与目录前缀冲突、元数据缺失/多余/变化、错误身份、重复JSON键、台账异常、独立读值冲突和清理项排除。
+
+**仍未解决与已排除假设**：清单模型没有可信ADB/本地适配器、没有签名或可信身份根，也未和现有计划模型、单文件恢复写入器、面板授权接通。两遍一致不等于枚举完整或来源可信；摘要不是签名。因而**没有真实全量扫描，也没有任何执行权**。旧范围总闸继续关闭。尚未进行/尚未证明：ADB分页/截断哨兵、Android文件名换行与不可见字符、设备目录遍历权限与符号链接、哈希期间并发写、调用者身份不可伪造。
+
+**涉及文件**：`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`scripts/mumu_safe_plan.py`、`scripts/update_pipeline.py`、`docs/WORKFLOWS.md WF-71`、`PROJECT_STATUS.md §2.1`。

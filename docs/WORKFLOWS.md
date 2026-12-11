@@ -6007,3 +6007,11 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：日志是持久审计/恢复提示，不是并发锁；调用方仍须独占目标、备份、暂存和日志目录。现有文件最终检查与 `os.replace` 之间仍有不可移植消除的竞态；本原型没有接 ADB 下载、全库扫描、可信设备身份、独立审批或批量执行，不能用于生产批量换包。旧 `mumu_sync.py diff --list-out` 必须在连接前即拒绝（哪怕扫描后仍不能落旧范围）；普通旧 `diff` 仅作历史大小观察。
 
 **涉及文件**：`scripts/mumu_safe_store.py`、`scripts/diag/test_mumu_safe_store.py`、`scripts/diag/test_mumu_safe_journal.py`、`scripts/mumu_sync.py`、`scripts/diag/test_mumu_safety_guard.py`、`docs/TROUBLESHOOTING.md §233`、`PROJECT_STATUS.md §2.1`。
+
+### WF-71: 完整清单证据模型的边界与适配器前置要求（2026-12-11；独立分支）
+
+**判据**：`scripts/mumu_strict_inventory.py` 只接收调用方提供的双遍目录枚举、双遍文件元数据、设备身份声明和清理台账，验证路径无别名、集合稳定、元数据完整且双遍一致；可选独立字节读取器可反证调用方元数据。任何异常即拒绝构建。合成回归 `py -3 -B scripts/diag/test_mumu_strict_inventory.py` 10 项通过；结果始终 `executable=false`。本模块没有ADB适配器、硬件可信身份、不可伪造扫描证明、签字存储或计划执行入口。
+
+**踩坑记录**：两遍相同只能证明“调用方两次给出相同结果”，不能证明枚举器没漏项、设备回报未截断、identity声明真实或两遍来自独立可信路径。路径列表哈希也不是签名。适配器须逐层检测 ADB/设备返回码、完整分页/哨兵、总数与重复项、目录权限和符号链接，并用与其实现独立的核对路径验证；在此之前不得调用结果为可信全量扫描，不得把 `complete=true` 接入授权。真实全量扫描尚未运行。
+
+**涉及文件**：`scripts/mumu_strict_inventory.py`、`scripts/diag/test_mumu_strict_inventory.py`、`scripts/mumu_safe_plan.py`、`scripts/update_pipeline.py`、`docs/TROUBLESHOOTING.md §234`、`PROJECT_STATUS.md §2.1`。
