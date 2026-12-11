@@ -5951,6 +5951,24 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 ### WF-67: 更新数激增时先核对内容样本（2026-12-11）
 
+**判据**：对 1–3 个明确 AssetBundles 路径，用固定已连接设备直接比较两侧实际 SHA-256 和大小；哈希相同才称字节相同。样本报告不可作为批量范围或同步计划。
+
+**踩坑记录**：文件时间变化不等于内容变化；同大小也可能内容不同。路径/大小扫描漏同大小差异；本地清理台账只记录删除时大小，旧版本内容不可验证。字节不同也不等于画面不同。文件缺失只有在确认枚举完整时才能说「本次设备未枚举」，不可擅自说已删除。
+
+**涉及文件**：`scripts/diag/mumu_hash_sample.py`、`scripts/mumu_sync.py`、`docs/TROUBLESHOOTING.md §232`。
+
+### WF-68: 更新安全闸与离线原型验收（2026-12-11）
+
+**判据**：`py -3 -B scripts/diag/test_mumu_safety_guard.py`、`test_mumu_safe_plan.py`、`test_mumu_safe_store.py`、`test_mumu_safe_journal.py`、`test_mumu_strict_scan.py` 全绿；旧大小范围不能用于预检/阶段缓存，更新总闸默认关闭；批量计划和执行入口在实机全量枚举、独立审批和备份/恢复验收前不开放。
+
+**踩坑记录**：计划哈希不是签名；Python进程内HMAC能力也不能证明同进程调用者不可伪造；完整度布尔是调用方自报。原型扫描没有原子目录快照，ADB单次大输出会截断；备份的 `os.replace` 有并发竞态，JSONL journal不能验证文件系统目录项断电持久化。仅保护控制台/编排器不等于禁止独立ADB工具（如 `mumu_adb.py`）写入。长驻旧控制台未重启不保证路由已加载。
+
+**涉及文件**：`scripts/update_pipeline.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/mumu_sync.py`、`scripts/mumu_safe_plan.py`、`scripts/mumu_safe_store.py`、`scripts/mumu_safe_journal.py`、`scripts/mumu_strict_scan.py`、`docs/TROUBLESHOOTING.md §232`。
+
+本轮新worktree只恢复并补 CLI 总闸，未提交；需与共享工作区里同批安全模块/面板修复对齐后，由单一索引owner合并，避免混合暂存。
+
+### WF-67: 更新数激增时先核对内容样本（2026-12-11）
+
 **判据**：仅对用户确认的 1–3 个具体 `AssetBundles/` 路径，固定设备执行 `py -3 -B scripts/diag/mumu_hash_sample.py --device <序列号> <相对路径> ...`。输出区分 `same_bytes`、`different_size`、`same_size_different_bytes`、缺失或不可访问、`unknown`；先看两侧字节数和 SHA-256，未知不得叫一致。`py -3 -B scripts/diag/test_mumu_hash_sample.py` 验正反例；此工具不得替代生产 diff 清单。
 
 **踩坑记录**：重装只改变 mtime 不会改变哈希；重打包 APK 也不必然改内置资源或设备外置包。同大小哈希不同可漏过旧 diff，但字节不同不等于新画面。清单文件未必同步现存源包；按大小记账的已归档源包不可证明其内容一致。双次哈希及前后状态检查也不能证明不存在所有并发变化。不能凭样本外推全库，也不能在签字前覆盖旧源包。

@@ -344,6 +344,10 @@ SAFE_UPDATE_SCOPE_READY = False
 RESULTS = {}
 
 
+def update_request_allowed(want, *, full=False):
+    return SAFE_UPDATE_SCOPE_READY or (not full and bool(want) and set(want) <= {'preflight'})
+
+
 def verdict(key, ok, detail):
     RESULTS[key] = {'ok': ok, 'detail': detail, 'at': time.strftime('%Y-%m-%d %H:%M:%S')}
     log(f'  {"✅" if ok else "❌"} {key}: {detail}')
@@ -571,6 +575,18 @@ def st_cfg_publish(approved):
 
 
 # ---------------------------------------------------------- 1 preflight
+def st_preflight_readonly():
+    """只报告预检结论，不重判或重写旧阶段缓存。"""
+    saved = dict(RESULTS)
+    try:
+        RESULTS.clear()
+        st_preflight()
+        return 0 if RESULTS.get('preflight', {}).get('ok') else 1
+    finally:
+        RESULTS.clear()
+        RESULTS.update(saved)
+
+
 def st_preflight():
     bad = []
     for led in ('azdata', 'gamecfg'):
@@ -847,7 +863,7 @@ def scope_stamp():
 
 
 def scope_state(full, fp=None):
-    """这次更新的范围 → (mode, payload)：
+    """当前范围状态；SAFE_UPDATE_SCOPE_READY 关闭时旧范围始终不可用。
 
       'full'    —— 显式 --full，payload=None
       'ok'      —— payload = 变更源包的相对路径清单（`AssetBundles/<top>/<file>`）
@@ -863,8 +879,7 @@ def scope_state(full, fp=None):
     `/api/state` 里以前各处各算 4~6 遍，实测那一拍 5.8 秒 ⇒ 前端轮询超时，看着就是进度不动。
     """
     if not SAFE_UPDATE_SCOPE_READY:
-        return 'stale', ('旧范围未经安全计划验证，已保留作历史；'
-                         '安全计划与备份未接入前不可用于导出。')
+        return 'stale', '旧大小范围仅作历史保留；安全计划/备份尚未接入。'
     if full:
         return 'full', None
     p = os.path.join(WORK, 'affected.txt')
@@ -1742,17 +1757,18 @@ def main():
     ap.add_argument('--force', action='store_true', help='忽略"本指纹已完成"缓存，staged 阶段重跑')
     a = ap.parse_args()
 
+    if a.full and not SAFE_UPDATE_SCOPE_READY:
+        log('安全更新范围尚未接入，暂不允许 --full。')
+        return 2
     if a.plan:
         return cmd_plan(a.full)
 
     want = {x.strip() for x in a.only.split(',') if x.strip()}
-    # 只保留不发布/覆盖资产的检查入口；包括 --only / --force / --full
-    # 的所有阶段选择均不能绕过，避免第3步绕开旧 pull 或命中陈旧缓存。
-    # review 会从旧暂存生成对照结果，不可伪装成本轮验证。
-    safe_checks = {'preflight'}
-    if not SAFE_UPDATE_SCOPE_READY and (not want or not want <= safe_checks):
+    if not update_request_allowed(want, full=a.full):
         log('安全更新范围与备份尚未接入：旧范围仅作历史保留，暂不允许运行更新/导出阶段。')
         return 2
+    if not SAFE_UPDATE_SCOPE_READY and want == {'preflight'}:
+        return st_preflight_readonly()
 
     if a.full:
         n = sum(len(f) for _, _, f in os.walk(os.path.join(AB, 'painting')))
