@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Pure-data plan for a future, separately implemented safe sync.
+"""Sample-only difference model; not a scanner, approval or sync facility.
 
-No filesystem, device, process, backup or write operations are performed here.
-See ``build_plan`` and ``verify_plan``. A plan ID is an unkeyed content digest,
-not a signature: the approved ID must be supplied independently to verify_plan.
-The caller must independently establish the truth and completeness of evidence.
+The caller supplies observations for display/testing; this cannot prove full
+coverage. The digest is unkeyed and is not a signature. Every plan remains
+non-executable, and this module performs no device, filesystem or write actions.
 """
 from __future__ import annotations
 
@@ -175,23 +174,17 @@ def _evidence(value: Any, side: str) -> dict[str, Any]:
 def build_plan(*, scope: str, serial: str, remote_root: str, local_root: str,
                pruned_json: str | bytes, observations: list[dict[str, Any]],
                scan_complete: bool) -> dict[str, Any]:
-    """Construct a sorted, digest-bound data plan; never perform synchronization.
+    """Construct a digest-bound sample report; never create a full plan or sync.
 
-    ``observations`` is a list of {path, device, local}. Each side has explicit
-    state: {state:'present', size:int, sha256:hex}, {state:'absent'}, or
-    {state:'unknown', reason:str}. 'absent' is the caller's observed claim,
-    not an inference from missing enumeration. Device absence is unknown and
-    never treated as a deletion. A structurally actionable full plan requires
-    the caller's scan_complete=True assertion, actions, and no unknowns.
-    All present sides, including excluded files, require full SHA-256 evidence.
-    scan_complete is only an external assertion, not proof of enumeration.
-    Every plan in this prototype is non-executable, irrespective of scope;
-    structurally_actionable expresses data shape only, never authorization.
+    Each observation is caller-supplied evidence and is not authenticated by
+    this function. The scope is forcibly sample and scan_complete must be false;
+    a full-scope request is rejected. Device absence is unknown, never a delete.
+    The resulting plan is always non-executable; its digest is not approval.
     """
-    if scope not in ('sample', 'full'):
-        raise PlanError('scope must be sample or full')
-    if type(scan_complete) is not bool or (scope == 'sample' and scan_complete):
-        raise PlanError('sample cannot claim full scan completeness')
+    if scope != 'sample':
+        raise PlanError('this prototype accepts sample reports only; no full plan can be built')
+    if type(scan_complete) is not bool or scan_complete:
+        raise PlanError('sample reports cannot claim full scan completeness')
     serial, remote_root, local_root = _identity(serial, remote_root, local_root)
     ledger, ledger_hash = _pruned(pruned_json)
     if not isinstance(observations, list):
@@ -299,6 +292,8 @@ def verify_plan(plan: Any, *, expected_plan_id: str, serial: str, remote_root: s
         if not isinstance(item, dict) or set(item) != {'path', 'device', 'local', 'classification', 'exclusion_reasons'}:
             raise PlanError('invalid plan item shape')
         obs.append({'path': item['path'], 'device': item['device'], 'local': item['local']})
+    if plan.get('scope') != 'sample' or plan.get('scan_complete') is not False:
+        raise PlanError('verification accepts sample reports only; full scans need a trusted scanner')
     rebuilt = build_plan(scope=plan['scope'], serial=serial, remote_root=remote_root,
                          local_root=local_root, pruned_json=pruned_json,
                          observations=obs, scan_complete=plan['scan_complete'])

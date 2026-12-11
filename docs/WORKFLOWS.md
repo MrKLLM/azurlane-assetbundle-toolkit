@@ -5957,15 +5957,15 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 **涉及文件**：`scripts/diag/mumu_hash_sample.py`、`scripts/mumu_sync.py`、`docs/TROUBLESHOOTING.md §232`。
 
-### WF-68: 更新安全闸与离线原型验收（2026-12-11）
+### WF-68: CLI旧范围安全闸（2026-12-11；独立分支）
 
-**判据**：`py -3 -B scripts/diag/test_mumu_safety_guard.py`、`test_mumu_safe_plan.py`、`test_mumu_safe_store.py`、`test_mumu_safe_journal.py`、`test_mumu_strict_scan.py` 全绿；旧大小范围不能用于预检/阶段缓存，更新总闸默认关闭；批量计划和执行入口在实机全量枚举、独立审批和备份/恢复验收前不开放。
+**判据**：`py -3 -B scripts/diag/test_update_safety_guard.py` 4项模拟测试和 `py -3 -B -m py_compile scripts/update_pipeline.py` 通过；总闸默认关闭，普通更新/导出、跳步与 `--full` 在扫描和状态缓存前拒绝；仅显式预检通过只读包装，不保存旧阶段缓存。
 
-**踩坑记录**：计划哈希不是签名；Python进程内HMAC能力也不能证明同进程调用者不可伪造；完整度布尔是调用方自报。原型扫描没有原子目录快照，ADB单次大输出会截断；备份的 `os.replace` 有并发竞态，JSONL journal不能验证文件系统目录项断电持久化。仅保护控制台/编排器不等于禁止独立ADB工具（如 `mumu_adb.py`）写入。长驻旧控制台未重启不保证路由已加载。
+**踩坑记录**：不能因为某阶段标作 `read` 就允许进入旧主循环；旧主循环仍会按包数重判并覆写 `pipeline_state.json`。总闸必须在解析阶段后、任何遍历或缓存写入前判定。本门禁只约束 `update_pipeline.py`，不约束 `mumu_adb.py`、直接ADB或旧长驻面板进程。
 
-**涉及文件**：`scripts/update_pipeline.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/mumu_sync.py`、`scripts/mumu_safe_plan.py`、`scripts/mumu_safe_store.py`、`scripts/mumu_safe_journal.py`、`scripts/mumu_strict_scan.py`、`docs/TROUBLESHOOTING.md §232`。
+**涉及文件**：`scripts/update_pipeline.py`、`scripts/diag/test_update_safety_guard.py`、`PROJECT_STATUS.md`、`docs/TROUBLESHOOTING.md §232`。完整设备扫描、可信计划和备份恢复均未接入，批量同步仍未开放。
 
-2026-12-11 独立分支 `6bdf3bd` 落了 CLI 总闸与不写旧状态的预检分支。它不包含共享工作区里的 scanner/plan/store/journal 或面板改动；前端旧窗口、`mumu_adb.py` 等独立入口不在此门禁范围。原阶段回归在无 `files/`/部分 `inputs` 的隔离 worktree 中失败，不能将它记成完整通过；模拟安全闸4项与 Python 编译通过。
+独立分支提交：`6bdf3bd` CLI安全闸，`1f50e60` 部署边界说明。原阶段回归在无 `files/` 和部分 `inputs/` 的隔离worktree中失败，不能宣称全套通过。
 
 ### WF-67: 更新数激增时先核对内容样本（2026-12-11）
 
@@ -5975,12 +5975,27 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 **涉及文件**：`scripts/diag/mumu_hash_sample.py`、`scripts/diag/test_mumu_hash_sample.py`、`scripts/mumu_sync.py`（仍旧口径，未接入新探针）、`docs/TROUBLESHOOTING.md §232`。需要完整检测和同步时，先设计枚举完整性、归档未知、设备绑定、清单与执行一致、备份/复验，并经用户确认样本后再跑全量。
 
+**独立worktree样本报告原型（Round 2）**：`py -3 -B scripts/diag/mumu_safe_plan_report.py --device <serial> --local-root <本地files根> <1–3个AssetBundles路径>` 只输出内存里的sample报告，显式列设备/文件数/哈希差异/清理台账摘要/默认排除策略，并硬编码 `executable=false`、`NOT_APPROVED_SAMPLE_ONLY`。任一侧缺失/不可读即退出1且不输出plan_id；不得把未枚举项当作删除或新包。模拟回归 `py -3 -B scripts/diag/test_mumu_safe_plan_report.py` 覆盖5项。
+
+**已知限制/结论更正**：Round 2 worktree本身没有 `files/AssetBundles/`。早先使用默认 worktree 本地根时，`aierwen_2`（18,621字节）报告 local_missing 并退出1；**此结论已被本轮随后显式指定主项目只读根的真实核验替代**，不是设备样本未知。
+
+**Round 2真实样本**：读取主工作区 `D:\\Azur Lane Assets\\files` 与设备 `127.0.0.1:16384` 的 `AssetBundles/paintingface/aierwen_2`：两边各 18,621 B，SHA-256不相同，分类 `same_size_hash_changed`。报告 `scope=sample`、清理台账 21,286 条、`executable=false`、`NOT_APPROVED_SAMPLE_ONLY`；未读第二/第三文件、未写报告文件、未下载/覆盖。仅一个样本，不能外推全库或代表画面变化。未运行全量扫描。
+
+
 **2026-12-11 安全闸**：旧 `diff --list-out`、`sync --apply`、控制台签字拉包及旧范围跳步导出均拒绝，任何检测失败不得降级为旧范围可续跑；无 `--list-out` 的旧 diff 仍仅作不完整大小参考。反向判据运行 `py -3 -B scripts/diag/test_mumu_safety_guard.py`，安全新计划与备份链未验证接通前不得放行旧入口。长驻控制台进程可能缓存旧状态和页面，重启验证前不声称其显示已更新；子进程入口仍受总闸限制。
 
-### WF-68: 安全计划和备份组件的隔离验收（进行中）
+### WF-68: 旧范围CLI安全闸（独立分支已提交）
 
-**判据**：`py -3 -B scripts/diag/test_mumu_safe_plan.py` 验计划分类/排除/摘要绑定及样本不可执行；`py -3 -B scripts/diag/test_mumu_safe_store.py` 在独立临时目录验备份、哈希复验、竞态与失败。`py -3 -B scripts/diag/mumu_safe_plan_sample.py --device <序列号> <包路径>...` 只允许 1–3 个样本，读取真实台账并只输出不可执行计划（无落盘）；配套 `test_mumu_safe_plan_sample.py` 验证输入/失败边界。严禁把样本计划作为正式范围或签字计划。
+**判据**：`py -3 -B scripts/diag/test_update_safety_guard.py` 4 项模拟测试通过；`py -3 -B -m py_compile scripts/update_pipeline.py` 通过。CLI 的普通更新/导出、`--full` 和旧范围均在资源遍历或状态缓存处理前拒绝；显式单独预检可通过只读包装返回，不保存旧阶段缓存。
 
-**踩坑记录**：计划的 `scan_complete` 只是调用方声明，摘要可重算、不是签名；审批 ID 要独立保存并验证。`store_one` 不处理 ADB 或事务日志，既有文件的最终复验与替换之间仍有非协作进程竞态，不能当作独占锁；进程崩溃后必须靠外层持久化日志恢复。清理台账无旧内容哈希，同尺寸亦不能证明相等。
+**踩坑记录**：不能因为某个阶段本身是 `read` 就允许它进入旧主循环；主循环仍会按源包数量重判并保存 `pipeline_state.json`。总闸要在解析阶段后、任何全量遍历之前统一执行，预检需绕开重判/写缓存逻辑。此门禁仅限 CLI 编排器，不控制独立 `mumu_adb.py` 或直接 ADB。
 
-**涉及文件**：`scripts/mumu_safe_plan.py`、`scripts/mumu_safe_store.py`、`scripts/diag/mumu_safe_plan_sample.py`、`scripts/diag/test_mumu_safe_plan_sample.py`、`scripts/diag/test_mumu_safe_plan.py`、`scripts/diag/test_mumu_safe_store.py`、`docs/TROUBLESHOOTING.md §232`。严格设备枚举、审批绑定、事务恢复、缓存代际及控制台接线未完成；不得接生产写入。
+**涉及文件**：`scripts/update_pipeline.py`、`scripts/diag/test_update_safety_guard.py`、`PROJECT_STATUS.md`、`docs/TROUBLESHOOTING.md §232`。严格扫描器、可信计划、备份与恢复链及控制台接线不在此分支；批量同步仍未开放。
+
+### WF-69: 用清理台账和不可执行样本报告复核内容差异（2026-12-11；独立分支）
+
+**判据**：`py -3 -B scripts/diag/mumu_safe_plan_report.py --device <serial> --local-root <files根> <1–3个AssetBundles路径>` 只对明确列出的 1–3 个文件读双方字节与 SHA-256；不连接设备、不枚举整库、不拉包、不写报告文件。输出需显示 `scope=sample`、清理台账数量与摘要、默认排除策略、`executable=false` 和未批准标记。任一侧缺件/不可读时非零退出、不产 plan_id。模拟测试 `test_mumu_safe_plan_report.py` 7项、计划测试 `test_mumu_safe_plan.py` 19项、CLI闸门 `test_update_safety_guard.py` 4项。
+
+**踩坑记录**：哈希不同只证明样本字节不同，不等于画面变化。独立 worktree 缺源包时必须失败关闭，不得把其他工作树的历史样本冒充当前观测。清理台账有21,286条登记但无旧哈希，不能证明被清理资产内容。报告计划不能授权覆盖；完整扫描、可信双端证明和备份恢复链仍未实现。
+
+**涉及文件**：`scripts/diag/mumu_safe_plan_report.py`、`scripts/diag/test_mumu_safe_plan_report.py`、`scripts/mumu_safe_plan.py`、`scripts/diag/test_mumu_safe_plan.py`、`scripts/update_pipeline.py`、`scripts/diag/test_update_safety_guard.py`。

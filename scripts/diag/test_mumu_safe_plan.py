@@ -34,15 +34,16 @@ def observation(path, device, local):
     return {'path': path, 'device': device, 'local': local}
 
 
-def plan(rows, *, scope='full', complete=True, ledger=EMPTY):
+def plan(rows, *, scope='sample', complete=False, ledger=EMPTY):
     return safe.build_plan(scope=scope, serial=SERIAL, remote_root=REMOTE,
                            local_root=LOCAL, pruned_json=ledger,
                            observations=rows, scan_complete=complete)
 
 
 def verify(p, *, ledger=EMPTY, serial=SERIAL, remote=REMOTE, local=LOCAL,
-           approved=None, require_executable=False):
-    return safe.verify_plan(p, expected_plan_id=approved or p['plan_id'],
+           expected_digest=None, require_executable=False):
+    # A self-digest checks only this fixture's content; it is not user approval.
+    return safe.verify_plan(p, expected_plan_id=expected_digest or p['plan_id'],
                             serial=serial, remote_root=remote, local_root=local,
                             pruned_json=ledger, require_executable=require_executable)
 
@@ -54,7 +55,7 @@ class PlanTests(unittest.TestCase):
                 observation('AssetBundles/painting/a', present(4, A), absent())]
         p = plan(rows)
         self.assertFalse(p['executable'])
-        self.assertTrue(p['structurally_actionable'])
+        self.assertFalse(p['structurally_actionable'])
         self.assertEqual(p['eligible_action_count'], 3)
         self.assertEqual([i['classification'] for i in p['items']],
                          ['new', 'same_size_hash_changed', 'size_changed'])
@@ -67,7 +68,7 @@ class PlanTests(unittest.TestCase):
                   observation('version.txt', present(1, B), absent())])
         self.assertEqual([i['classification'] for i in p['items']], ['same', 'new'])
         self.assertEqual(p['eligible_action_count'], 1)
-        self.assertTrue(p['structurally_actionable'])
+        self.assertFalse(p['structurally_actionable'])
         self.assertFalse(p['executable'])
 
     def test_pruned_excluded_even_when_size_changed(self):
@@ -137,6 +138,18 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(p['executable'])
         self.assertFalse(p['structurally_actionable'])
 
+    def test_full_scope_and_caller_asserted_scan_complete_are_rejected(self):
+        row = observation('AssetBundles/painting/x', present(4, A), absent())
+        with self.assertRaises(safe.PlanError):
+            plan([row], scope='full', complete=True)
+        with self.assertRaises(safe.PlanError):
+            plan([row], scope='full', complete=False)
+        sample_plan = plan([row], scope='sample', complete=False)
+        forged = dict(sample_plan, scope='full', scan_complete=True)
+        forged['plan_id'] = safe._digest({k:v for k,v in forged.items() if k!='plan_id'})
+        with self.assertRaises(safe.PlanError):
+            verify(forged, expected_digest=forged['plan_id'], require_executable=False)
+
     def test_sample_can_never_execute(self):
         p = plan([observation('AssetBundles/painting/x', present(4, A), absent())],
                  scope='sample', complete=False)
@@ -171,17 +184,22 @@ class PlanTests(unittest.TestCase):
                 with self.assertRaises(safe.PlanError):
                     verify(p, require_executable=True)
 
-    def test_full_structurally_actionable_still_never_executable(self):
-        p = plan([observation('AssetBundles/painting/x', present(4, A), absent())])
-        self.assertEqual(p['eligible_action_count'], 1)
-        self.assertTrue(p['structurally_actionable'])
-        self.assertFalse(p['executable'])
+    def test_full_plan_requests_are_rejected(self):
+        row = observation('AssetBundles/painting/x', present(4, A), absent())
+        for complete in (True, False):
+            with self.subTest(complete=complete), self.assertRaises(safe.PlanError):
+                plan([row], scope='full', complete=complete)
+        sample_report = plan([row])
+        self.assertEqual(sample_report['scope'], 'sample')
+        self.assertEqual(sample_report['eligible_action_count'], 1)
+        self.assertFalse(sample_report['structurally_actionable'])
+        self.assertFalse(sample_report['executable'])
         with self.assertRaises(safe.PlanError):
-            verify(p, require_executable=True)
+            verify(sample_report, require_executable=True)
         with self.assertRaises(safe.PlanError):
-            safe.verify_plan(p, expected_plan_id=p['plan_id'], serial=SERIAL,
+            safe.verify_plan(sample_report, expected_plan_id=sample_report['plan_id'], serial=SERIAL,
                              remote_root=REMOTE, local_root=LOCAL, pruned_json=EMPTY)
-        self.assertEqual(verify(p), p)
+        self.assertEqual(verify(sample_report), sample_report)
 
     def test_invalid_and_inconsistent_evidence_rejected(self):
         bad = [
@@ -245,10 +263,10 @@ class PlanTests(unittest.TestCase):
         changed = copy.deepcopy(p)
         changed['items'][0]['device']['size'] = 8
         with self.assertRaises(safe.PlanError):
-            verify(changed, approved=approved)
+            verify(changed, expected_digest=approved)
         changed['plan_id'] = safe._digest({k: v for k, v in changed.items() if k != 'plan_id'})
         with self.assertRaises(safe.PlanError):
-            verify(changed, approved=approved)
+            verify(changed, expected_digest=approved)
         with self.assertRaises(safe.PlanError):
             verify(p, serial='127.0.0.1:7555')
         with self.assertRaises(safe.PlanError):
@@ -271,7 +289,7 @@ class PlanTests(unittest.TestCase):
                 forged[field] = True
             forged['plan_id'] = safe._digest({k: v for k, v in forged.items() if k != 'plan_id'})
             with self.subTest(field=field), self.assertRaises(safe.PlanError):
-                verify(forged, approved=forged['plan_id'])
+                verify(forged, expected_digest=forged['plan_id'])
 
     def test_forged_sample_and_policy_rejected_even_if_rehashed(self):
         p = plan([observation('AssetBundles/ui/x', present(4, A), absent())], scope='sample', complete=False)
@@ -282,7 +300,7 @@ class PlanTests(unittest.TestCase):
         forged['items'][0]['exclusion_reasons'] = []
         forged['plan_id'] = safe._digest({k: v for k, v in forged.items() if k != 'plan_id'})
         with self.assertRaises(safe.PlanError):
-            verify(forged, approved=forged['plan_id'])
+            verify(forged, expected_digest=forged['plan_id'])
 
 
 if __name__ == '__main__':
