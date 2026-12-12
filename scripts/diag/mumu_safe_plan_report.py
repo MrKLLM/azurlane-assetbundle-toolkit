@@ -44,9 +44,11 @@ def _sample_plan(*, device, paths, pruned_json, local_root, remote_root, adb):
 def make_report(*, device, paths, adb, ledger_bytes, local_root, remote_root):
     plan = _sample_plan(device=device, paths=paths, pruned_json=ledger_bytes,
                         local_root=local_root, remote_root=remote_root, adb=adb)
-    safe.verify_plan(plan, expected_plan_id=plan['plan_id'], serial=device,
-                     remote_root=remote_root, local_root=local_root,
-                     pruned_json=ledger_bytes, require_executable=False)
+    # Self-consistency only: rebuild from the report's own items and context.
+    # Passing the report's own id as an "approved" id would be self-authorization,
+    # so this must never be reported as verification against a user decision.
+    safe.rebuild_and_compare(plan, serial=device, remote_root=remote_root,
+                             local_root=local_root, pruned_json=ledger_bytes)
     categories = {}
     exclusion_reasons = {}
     for item in plan['items']:
@@ -62,6 +64,8 @@ def make_report(*, device, paths, adb, ledger_bytes, local_root, remote_root):
             'excluded_or_unknown': categories,
             'exclusion_reasons': exclusion_reasons,
             'pruned_ledger_verified': True,
+            'verification': 'self_consistency_only',
+            'approval_verified': False,
             'pruned_ledger_sha256': plan['pruned_sha256'],
             'default_excluded_categories': excluded_categories,
             'items': [{'path': item['path'], 'classification': item['classification'],

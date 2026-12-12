@@ -13252,3 +13252,19 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **踩坑记录**：三条并行工作线（master 未提交 / `asset-safe-update` / `asset-safe-hardening`）里，**最新分支不等于最全分支**——面板侧总闸只在最早那条线上。交接文档写「面板受保护」时必须回查代码里 `_writes_allowed` 是否真的存在，不能只凭 CLI 侧测试全绿就写进 §238。切换主线前要按「文件级 diff vs 各分支」逐项判去留，不能按「哪条线新」判。另：主树未暂存改动曾把 `st_preflight_readonly()` 内联进 `main()` 而函数仍在（测试在用），属重复逻辑，已随切换丢弃。
 
 **涉及文件**：`scripts/pipeline_panel.py`（17 处 `_writes_allowed`）、`scripts/panel_page.html`（`SAFE_SCOPE_BLOCKED`）、`scripts/mumu_sync.py`、`scripts/diag/test_mumu_safety_guard.py`；备份分支 `wip-master-20261212` + `stash@{0}`（含未移植的 `mumu_safe_journal.py` / `mumu_strict_scan.py`，其 journal SHA-256 链与 `_seal_inventory` HMAC 封签在 hardening 侧未完全覆盖，需要时从备份取）。
+
+## §240 审批凭据与可信清单来源：规格已定，机制选承诺式（2026-12-12）
+
+**背景**：§238 列出四道未完成条件，其中「一次性人工确认凭据」与「可信完整清单来源」此前**连规格都没有**——`mumu_safe_plan.verify_plan` 要求 `expected_plan_id` 来自"独立批准"，但没有任何模块能产出它。本轮只做纯离线规格与校验器，不碰设备、不碰资产、不动总闸。
+
+**自授权反模式（已修）**：`scripts/diag/mumu_safe_plan_report.py` 原先 `verify_plan(plan, expected_plan_id=plan['plan_id'], ...)` —— 拿计划**自己的**摘要当"独立批准"，校验退化成恒真（只能证明计划没被中途改坏，证明不了有人批准）。这正是 §238 排除的捷径③。修法＝`mumu_safe_plan` 新增 `rebuild_and_compare()`，只做自洽重建（**并保留 `plan_id` 完整性校验，不让检查强度下降**），报告字段改为 `verification: self_consistency_only` + `approval_verified: false`，并加一条静态断言测试禁止源码里再出现 `expected_plan_id`。
+
+**凭据机制＝承诺式（commitment）**：本机 `cryptography` / `pynacl` **都没装**，标准库无非对称原语。批准时人输入一次性口令，凭据只存 `PBKDF2-HMAC-SHA256(salt, 口令, 200000)` 的承诺值，**口令本身不落盘**；执行时必须由人再输一次才能验证。性质：凭据文件单独存在毫无用处、执行时人必须在场、执行器无法从待执行计划反推凭据。代价：口令要输两次，忘了就得重新批准。非对称签名留作以后要"无人值守执行"时的升级项。
+
+**绑定项（任一不符即失败关闭）**：设备序列号、远端根、本地根、`inventory_id`、`pruned_ledger_sha256`、**精确路径集（子集与超集都拒绝）**、操作类型（闭集）、`issued_at`/`expires_at`（TTL ≤ 24h）、nonce（已消费即拒）。校验时一律拿**调用方现给的意图**比对，不信凭据自己那份。
+
+**可信清单要求校验器**：`mumu_trust_policy.assess_trust()` 把"可信"拆成 6 条可判要求——枚举通道独立性（须有复核确认）、终止标记已观测、无不可读条目、原子快照、设备身份唯一、全量内容哈希覆盖。**当前证据必然判不可信**（身份不唯一、非原子、无全量哈希），这是如实结果。另记一条：`mumu_strict_inventory` body 里的 `'complete': True` 只表示"调用方两次给的枚举一致"，**不是遍历完整证明**，下游不许当证据用。
+
+**踩坑记录**：① 写判据时把 `enumeration_channel_independence` 写成 `require(..., True, ...)` 恒真＝假绿灯，改成需要复核确认的真实可失败项；② 改共享模块的调用点后，patch 旧符号的测试会整体失效（`test_mumu_safe_plan_report` 4 项红）——这是**契约变更**不是 bug，但必须同步改测试，并确认新函数不比旧函数弱（本次补回了 `plan_id` 完整性校验）；③ 恒真判据与"标签当证据"是同一类错误，判据必须能被证伪。
+
+**涉及文件**：`scripts/mumu_approval.py`（新）、`scripts/mumu_trust_policy.py`（新）、`scripts/mumu_safe_plan.py`（`validate_identity` / `rebuild_and_compare`）、`scripts/diag/mumu_safe_plan_report.py`、`scripts/diag/test_mumu_approval.py`（20 项）、`scripts/diag/test_mumu_trust_policy.py`（10 项）、`scripts/diag/test_mumu_safe_plan_report.py`（8 项）。mumu 全家 15 组 174 项全绿。**本轮不授予任何执行权**：凭据校验通过 ≠ 可以执行，总闸保持关闭。

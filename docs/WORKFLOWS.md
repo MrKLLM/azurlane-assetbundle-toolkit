@@ -6071,3 +6071,11 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：**最新分支不等于最全分支**——面板侧总闸只存在于最早的未提交改动里，hardening 虽晚 11 小时却缺它。交接文档写「X 受保护」时必须回查代码里对应符号是否存在（如 `_writes_allowed`），不能凭 CLI 侧测试全绿就写进文档。未暂存改动里可能有**重复逻辑**（`st_preflight_readonly()` 被内联进 `main()` 而函数仍在、测试在用），切换时一并丢弃。体量红线到顶时（本次 460/460 行）文档只能就地改写，禁止新增行。
 
 **涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/mumu_sync.py`、`scripts/diag/test_mumu_safety_guard.py`、`docs/TROUBLESHOOTING.md §239`、备份分支 `wip-master-20261212`。验证：`test_mumu_safety_guard.py` 20 项 + `test_update_safety_guard.py` 4 项 + `test_git_hook_lf.py` 2 项 + mumu 全家共 13 组 143 项全绿。
+
+### WF-78: 审批凭据与可信清单的离线规格（2026-12-12）
+
+**判据**：纯离线，不连设备、不读资产、不写资产、不动总闸。① 凭据：`mumu_approval.build_credential()` 产出的凭据**不含口令**，只含 PBKDF2 承诺；`verify_credential()` 拿调用方现给的意图逐项比对，路径集要求精确相等（子集/超集都拒）、过期与已消费 nonce 一律失败关闭，且**返回的凭据不带任何可执行标记**。② 可信清单：`mumu_trust_policy.assess_trust()` 输出未满足项清单；6 条要求全部满足才 `trusted=true`，当前证据必然 `false`。③ 自授权禁令：报告类脚本不得把计划自己的 `plan_id` 当"已批准 ID"传进校验器，改用 `mumu_safe_plan.rebuild_and_compare()`，并用静态断言测试钉住源码里不出现 `expected_plan_id`。
+
+**踩坑记录**：① **判据必须能被证伪**——把某条要求写成 `require(..., True, ...)` 就是恒真假绿灯，要改成需要外部复核确认的真实可失败项；② **改共享模块调用点＝契约变更**，patch 旧符号的测试会整体失效，这不是 bug 但必须同步改测试，且**新函数不得比旧函数弱**（本次补回了 `plan_id` 完整性校验）；③ 状态标签不是证据：`mumu_strict_inventory` 的 `'complete': True` 只代表两次枚举一致，下游不许当"已完整"用；④ 承诺式凭据的性质是"凭据文件单独存在毫无用处、执行时人必须在场"，别把它当签名——它不防"人替别的意图输了口令"，靠的是意图逐项比对。
+
+**涉及文件**：`scripts/mumu_approval.py`、`scripts/mumu_trust_policy.py`、`scripts/mumu_safe_plan.py`、`scripts/diag/mumu_safe_plan_report.py`、`scripts/diag/test_mumu_approval.py`、`scripts/diag/test_mumu_trust_policy.py`、`docs/TROUBLESHOOTING.md §240`。验证：mumu 全家 15 组 174 项全绿（新增 20 + 10 项）。

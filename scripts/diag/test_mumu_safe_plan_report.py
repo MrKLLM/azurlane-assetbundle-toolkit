@@ -33,7 +33,7 @@ class ReportTests(unittest.TestCase):
     def test_report_disclaims_authority_and_writing(self):
         p = self.plan()
         with patch.object(report, '_sample_plan', return_value=p), \
-             patch.object(report.safe, 'verify_plan', return_value=p) as verify:
+             patch.object(report.safe, 'rebuild_and_compare', return_value=p) as rebuild:
             result = report.make_report(device='serial', paths=[p['items'][0]['path']], adb='adb',
                 ledger_bytes=json.dumps({'schema':1,'pruned':{}}).encode(), local_root=p['local_root'], remote_root=p['remote_root'])
         self.assertFalse(result['executable'])
@@ -42,8 +42,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result['summary']['same_size_hash_changed'],1)
         self.assertTrue(result['pruned_ledger_verified'])
         self.assertEqual(result['default_excluded_categories']['ui'], 'when local file is absent')
-        verify.assert_called_once()
-        self.assertFalse(verify.call_args.kwargs['require_executable'])
+        rebuild.assert_called_once()
+        self.assertFalse(result['approval_verified'])
+        self.assertEqual(result['verification'], 'self_consistency_only')
+
+    def test_report_source_never_passes_its_own_id_as_an_approved_id(self):
+        source = Path(report.__file__).read_text(encoding='utf-8')
+        self.assertNotIn('expected_plan_id', source)
 
     def test_pruned_ledger_summary_is_bound_and_never_actionable(self):
         pruned = {'AssetBundles/ui/old': [1, 'removed by user', '2026-10-06']}
@@ -52,7 +57,7 @@ class ReportTests(unittest.TestCase):
         p['pruned_sha256'] = 'e' * 64
         p['plan_id'] = 'f' * 64
         with patch.object(report, '_sample_plan', return_value=p) as build, \
-             patch.object(report.safe, 'verify_plan', return_value=p), \
+             patch.object(report.safe, 'rebuild_and_compare', return_value=p), \
              contextlib.redirect_stdout(io.StringIO()):
             result = report.make_report(device='serial', paths=[p['items'][0]['path']], adb='adb',
                 ledger_bytes=ledger, local_root=p['local_root'], remote_root=p['remote_root'])
@@ -64,7 +69,7 @@ class ReportTests(unittest.TestCase):
 
     def test_local_root_is_explicitly_overridable_for_read_only_sample(self):
         with patch.object(report, '_sample_plan', return_value=self.plan()) as build, \
-             patch.object(report.safe, 'verify_plan', return_value=self.plan()), \
+             patch.object(report.safe, 'rebuild_and_compare', return_value=self.plan()), \
              contextlib.redirect_stdout(io.StringIO()):
             result = report.make_report(device='serial', paths=['AssetBundles/painting/x'], adb='adb',
                 ledger_bytes=json.dumps({'schema':1,'pruned':{}}).encode(),
@@ -86,7 +91,7 @@ class ReportTests(unittest.TestCase):
         p['items'][0]['classification'] = 'unknown'
         p['items'][0]['local'] = {'state':'unknown','reason':'local workspace unavailable'}
         with patch.object(report, '_sample_plan', return_value=p), \
-             patch.object(report.safe, 'verify_plan', return_value=p), \
+             patch.object(report.safe, 'rebuild_and_compare', return_value=p), \
              patch.object(sys, 'argv', ['report.py','--device','serial','--adb','adb','AssetBundles/painting/x']), \
              patch.object(Path, 'read_bytes', return_value=json.dumps({'schema':1,'pruned':{}}).encode()), \
              contextlib.redirect_stdout(io.StringIO()):
@@ -104,7 +109,7 @@ class ReportTests(unittest.TestCase):
     def test_cli_never_calls_sync_or_store(self):
         p = self.plan()
         with patch.object(report, '_sample_plan', return_value=p), \
-             patch.object(report.safe, 'verify_plan', return_value=p), \
+             patch.object(report.safe, 'rebuild_and_compare', return_value=p), \
              patch.object(sys, 'argv', ['report.py','--device','serial','--adb','adb','AssetBundles/painting/x']), \
              patch.object(Path, 'read_bytes', return_value=json.dumps({'schema':1,'pruned':{}}).encode()), \
              contextlib.redirect_stdout(io.StringIO()):

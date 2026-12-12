@@ -103,6 +103,48 @@ def _identity(serial: Any, remote_root: Any, local_root: Any) -> tuple[str, str,
     return serial, remote_root, local_root
 
 
+def validate_identity(serial: Any, remote_root: Any, local_root: Any) -> tuple[str, str, str]:
+    """Public wrapper around the exact serial and canonical root checks."""
+    return _identity(serial, remote_root, local_root)
+
+
+def rebuild_and_compare(plan: Any, *, serial: str, remote_root: str, local_root: str,
+                        pruned_json: str | bytes) -> dict[str, Any]:
+    """Recompute a sample report from its own items and require an exact match.
+
+    This is a self-consistency check only: it shows the report is unaltered and
+    still matches its own items, the supplied context and the ledger. It is NOT an
+    approval check -- no independently approved ID is involved -- so it must never
+    be reported as verification against a user decision.
+    """
+    if not isinstance(plan, dict) or set(plan) != {
+            'version', 'scope', 'serial', 'remote_root', 'local_root', 'pruned_sha256',
+            'policy', 'scan_complete', 'items', 'summary', 'eligible_action_count',
+            'structurally_actionable', 'executable', 'plan_id'}:
+        raise PlanError('invalid plan shape')
+    if not isinstance(plan['plan_id'], str) or not _ID.fullmatch(plan['plan_id']):
+        raise PlanError('invalid embedded plan ID')
+    body = {key: value for key, value in plan.items() if key != 'plan_id'}
+    if not hmac.compare_digest(_digest(body), plan['plan_id']):
+        raise PlanError('plan content hash does not match its embedded ID')
+    if not isinstance(plan['items'], list):
+        raise PlanError('plan items must be a list')
+    obs = []
+    for item in plan['items']:
+        if not isinstance(item, dict) or set(item) != {'path', 'device', 'local',
+                                                       'classification', 'exclusion_reasons'}:
+            raise PlanError('invalid plan item shape')
+        obs.append({'path': item['path'], 'device': item['device'], 'local': item['local']})
+    if plan.get('scope') != 'sample' or plan.get('scan_complete') is not False:
+        raise PlanError('rebuild accepts sample reports only')
+    rebuilt = build_plan(scope=plan['scope'], serial=serial, remote_root=remote_root,
+                         local_root=local_root, pruned_json=pruned_json,
+                         observations=obs, scan_complete=plan['scan_complete'])
+    if _canonical(rebuilt) != _canonical(plan):
+        raise PlanError('plan does not match its own items, context, ledger or policy')
+    return rebuilt
+
+
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result = {}
     for key, value in pairs:
