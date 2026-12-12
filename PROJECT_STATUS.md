@@ -1,10 +1,9 @@
 # 碧蓝航线 AssetBundles 解包项目 — 进度总结
 
-> **生成时间**: 2026-12-11（安全更新进展，§232~236 / WF-67~73；裁定台见 §229~231）
-> **外迁台账**：本文超 400 行红线的溢出段一律**逐字外迁**进 `docs/archive/`（A1~A29 段；每段搬了什么、去哪个文件找，查 **`docs/archive/README.md` 的段号表**，逐轮行数增减看 `git log --oneline -- PROJECT_STATUS.md`）。今天连做两轮：**第一轮** §6 四条重条目（36 花瓣轮六~九轮 / 37 交接项已判完 / 待办 5·8 的抄本与溯源）101 行 → A28 段，535→450；**第二轮** §9.3 根因 7/8/9 详解 + 待办 6/7 已闭环流水 21 行 → A29 段，451→435。两次四条核对与 `--verify` 全过、`git diff --numstat` 都是局部形状。**红线本身已改规则并装上强制闸（2026-10-10）**：435 行里 §6 占 180 行、其中 ~80 行是真·未闭环的 ⏳/⛔ 交接现场，**再压就要动交接状态本身** ⇒ 单靠外迁到不了 400，也不该去。
+> **生成时间**: 2026-12-12（安全更新进展，§232~237 / WF-67~74；裁定台见 §229~231）
 现行做法：AGENTS.md「体量红线」改成**四项棘轮预算**（总行数 ≤460 / §6 ≤190 行 / 总字节 ≤96,000 / 最长单物理行 ≤4,800 字节，**字节口径**，非字符），由 `pre-commit` 新增的**闸 3** 在每次提交时量暂存区 blob 强制；绕行 `LINE_CHECK_SKIP=1`。装闸自测又抓到四个假绿灯（合规分支没触发、字符/字节口径混用、temp index 还原方向写反、退出码被管道吃掉），全记在 **§132 补二**；流程见 **WF-39**，红线为何会失效见 **§132**。
 > 结论知识见 `docs/TROUBLESHOOTING.md` / `docs/WORKFLOWS.md`；本文只留当前状态。核验见 **WF-39 / §132**。
-> **最近三轮**：天津风皮肤2「少了空中那份」真根因 = **层绘制序按名字后缀猜**（**§110** / **WF-27**）｜磁盘盘点定口径 + 换入备份闸落地（**§111** / **WF-28**）｜**静态立绘两处系统性偏差：Pillow 把 alpha 缩放两次（全库柔边偏淡 + 白雪皮肤2 细缝 + `gezi_2` 发错表情）、画布只取 max 不减 min（≈90 张被裁掉一块）** —— 4496 张全量重渲换入、换入四道检查全绿、索引逐字节不变（**§114** / **WF-29**）｜**背景库 P0~P4 收官**：导出层「同名覆盖」找回 15 种画面（**§118** / **WF-33**）+ 1,305 格人工标注落成页面默认「隐藏无角色」（**§119** / **WF-34**）。逐轮流水已逐字外迁 A22 / A22b 段。｜**3D 宿舍接进画廊**：新页 `room3d.html`（包内数据默认开、三条推断默认关）+ 机位表改在构建期落盘 + **vendor 台账 18/18 全绿而页面整块不初始化**（import 闭包缺件，新增闭包闸）+ **探针点击未落地伪装成"开关无效"**（**§128~§130** / **WF-38 追加（2026-10-10）**，房间轮流水外迁 **A27 段**）｜**同日第二轮：行走漫游 + 角色接进页面**——`BufferAttribute` 没有 `uuid` 导致"唯一顶点数"塌成 224、站位只抄位置没抄旋转、"画面必须改变"要配可测前置条件（**§131** / **WF-38 追加第二轮**）。
+> **最近三轮**：立绘层序修复（§110/WF-27）｜磁盘盘点与备份闸（§111/WF-28）｜立绘画框修复并全量换入（§114/WF-29）｜背景库收官（§118~119/WF-33~34）｜3D宿舍页面与验证闭环（§128~131/WF-38）。细节已外迁A22~A27。
 > **用途**: 跨会话对接。**v1 时代历史已外迁 `docs/archive/PROJECT_STATUS_历史归档.md`**，本文只保留当前状态与主线。当前待办见 §6。
 >
 > **【其它待办】**~~§6.11 HitAreas 生成规则漏了 `touch_*` 组名~~ **已于 2026-09-22 修复落地**（13 模型真实判定区、全库 806/807）｜**官方交互层**：用 `CubismRaycastable` 真点击区替换现在猜的 `Touch*` drawable HitAreas、以及 `CubismExpressionController` 表情还原（注意运行时不读 pose3.json/exp 需验证）｜§6 待办 7「晶环联盟阵营码」三选一（A 逆向 sharecfgdata 加密 / B 走 381 旁路 / C 搁置）｜**剧情 CG 混进 `Paintings_v2/`** 的识别与分离（用户指出"脸黑的基本都是剧情 CG"，与缺脸是两类问题，见 §6.8）｜**结构隐患**：~~`azdata_*.json` 权威元数据源仍住在可被清理的 `.diag/`~~（**2026-09-24 已迁 `inputs/azdata/` + sha256 台账 `MANIFEST.json` + 校验 `scripts/diag/check_inputs.py`；数据本体仍不入库**，理由：9.2MB 游戏配置属资产、zlib 后 0.67MB 虽小但仓库原则是「只承载可复现的工具与知识」）——剩余一项：**21 个脚本硬编码 `D:\Azur Lane Assets` / `C:\Users\KLLM` 绝对路径**，其中 **13 阶段调用链上 9 个**
@@ -41,7 +40,13 @@ vgmstream/ffmpeg 钉在 `C:\Users\KLLM\AppData\Local`）⇒ **换盘符或换用
 ## 2. 各部分进度
 
 ### 2.1 目录扫描 ⚠️
-**71,393 文件 / 21.89 GB / 111 类**；上次确认 `asset_manifest.json`(20MB)。脚本 `scripts/scan_assets.py`。⚠️ 独立分支关闭旧范围/覆盖入口；1–3项样本报告仍不可执行。单文件写入原型增加日志与恢复（38项模拟）；旧 `diff --list-out` 扫描后也拒绝输出。路径/大小交叉核50,675项，非内容哈希；3样本只读。无唯一身份/审批，批量更新关闭；见 WF-69~73 / §233~236。
+| 指标 | 数值 |
+|---|---|
+| 本地旧基准 | 71,393文件 / 21.89GB / 111类（10-06） |
+| 设备核对 | 50,675路径/大小；3项样本于12-12复核 |
+| 安全状态 | 样本计划不可执行、未授权；全量哈希未获准，更新关闭 |
+
+扫描脚本 `scripts/scan_assets.py`；更新安全闸与单文件恢复原型分支独立。当前设备身份不唯一，哈希不同不等于视觉变化或覆盖建议。见 WF-69~74 / §233~237。
 > ✅ 2026-10-06 重建：上一份停在 06-19 的 86,849 / 26.62 GB（三个月没跑，且那批数里含已按类目删除的 dorm3d/island/char/ui）。新数与 `scripts/diag/check_disk_footprint.py` 独立量出的 71,393 **逐位吻合**（两套工具同一结论才算数）。⚠️ 顺带否掉我上一轮的一句话：这份 manifest **没有**"只扫一层"的缺陷（它的 `path` 用反斜杠，最深 9 层，20,407 条是嵌套包）——那条误判来自我用 `/` 数层级，属判据自身写错，见 §112。
 
 ### 2.2 立绘导出 ✅
@@ -134,22 +139,17 @@ vgmstream/ffmpeg 钉在 `C:\Users\KLLM\AppData\Local`）⇒ **换盘符或换用
 
 ## 5. 关键文件清单
 
-**核心脚本**：`scan_assets.py`、`export_assets.py`、`export_cue_audio.py`、`reconstruct_live2d.py`/`fix_model3.py`/`extract_motions.py`(★2026-09-21 权威映射重写)/`apply_live2d_motions.py`(★临时目录→备份换入)、`compose_paintings_v2.py`(★v2)、`extract_spine_v2.py`(★v2)、`export_dependency_manifest.py`、`build_gallery_index.py`、`make_thumbs.py`、`deploy_gallery.py`(gallery_src↔Output 硬链/漂移检查)、`fetch_gallery_vendor.py`(按 vendor 台账 sha256 补齐第三方库)、`mumu_sync.py`、`ship_name_map.py`、`scrape_wiki_fast.py`、**`run_v2_full.py`**(两阶段全量驱动)、**`update_pipeline.py`**(★2026-09-29 新增：WF-15 那条 runbook 的阶段机，一条命令跑到待确认、第二条命令签字换入，见 **WF-23**)。
+**核心脚本**：`scan_assets.py`、`export_assets.py`、`reconstruct_live2d.py`、`extract_motions.py`、`compose_paintings_v2.py`、`extract_spine_v2.py`、`build_gallery_index.py`、`deploy_gallery.py`、`mumu_sync.py`、`run_v2_full.py` 与 `update_pipeline.py`（更新阶段机，流程见 WF-15/WF-23）。
 
-**可复用诊断/验证工具 `scripts/diag/`**（68 个脚本，下面只列承重的；"18 件"是长期未更新的旧计数）：`scan_faces.py`(脸洞扫描)、`make_face_cmp.py`/`make_review_sheet.py`(改前后对比图/复核总表)、`l2d_motion_audit.py`(★全量动作健康审计：空壳/错位/PartOpacity/时长，`L2D_OUT_DIR` 可审任意产物目录)、`l2d_ab.py`(★同一模型新旧 motion 的渲染级 A/B，**只在换入前构成对照**)、`l2d_diff_dirs.py`(★两个产物目录逐 clip gained/changed/lost)、`l2d_sweep.py`(★全量加载+动作内容判据扫描；**2026-09-22 重写为 Python 侧逐条 evaluate + 每 N 模型重载页面**，修掉旧版「单次 evaluate 卡第一条不返回」与「单 Chrome ~110 后 WebGL 断连」，全库 269/269 一次跑通)、`l2d_verify.py`/`l2d_click.py`(抽样与真实点击路径无头校验)、`hit_verify.py`(按部位点击触发断言，支持 `--only`；2026-09-23 起合成点击经 V2P 走**真实路径**)、`interact_verify.py`(滚轮/拖拽/兜底/空白/部位五项交互断言)、`l2d_coord_forensics.py`(★**2026-09-23 新增**：坐标系取证——可见头/胸/髋三点反查应落 Head/Special/Body，专治「张冠李戴」且不构成自洽闭环)、`l2d_inspector_verify.py`(★**2026-09-23 新增**：判定区可视化+参数·部件面板+滑杆往返+过滤器四项验收)、`run_cg_export.py`(Spine CG 批量导出驱动)、`dedup_plan.py`/`dedup_apply.py`/`dedup_httpverify.py`(硬链去重三件套)、`gen_story_md.py`(复核清单生成)、`pipeline_panel.py` + 根目录 `启动资产更新控制台.bat`(★**2026-09-29 新增**：**资产更新控制台**——本地网页仪表盘，按钮驱动 `update_pipeline.py` 子进程；**一次只暴露下一步**（主屏=一句现状+一个行动+一行后果；13 张卡的写到/判据/上次、日志、对照表全在 `D` 抽屉）、状态色唯一、常驻「怎么用」抽屉；背景 = **显影式星野**（静止全黑、划过才亮、淡净回同一帧），控件 = **「指针携光」动效层**（边框光束/柔光/磁吸/点击把涟漪打进星野，`S` 关背景 `M` 关光效 `V` 新旧配色 `D` 开证据抽屉）；**常驻界面只留数据，为设计决定辩护的文案全部搬进抽屉**；版面 token 抄自公开设计系统的**禁止清单**（零投影 / 不拿薰衣草当卡片底 / 单一强调色 / 小标签不全大写），星体是预渲染精灵（高斯核 + 锥形衍射芒 + 幂律亮度 + 色温），主屏大字的可读性靠**星野避让矩形**而不是半透明纱，见 WF-23 三条追加与 §68~§71)、`peak_mem.py`(★**2026-10-01 新增**：给一条命令量**进程树峰值内存**——CreateToolhelp32Snapshot 走子进程 + psapi 采 WorkingSet，先拿已知 400MB 分配自测准头；回答"跑一次要多少 G"不再靠猜)、`test_pipeline_gating.py`(★**2026-10-01 新增 / 52 条**：控制台执行侧的闸门自测——**不看文案看行动**，只断言"未签字/缺范围时有没有 spawn 那个会覆写 `Output/` 的子进程"，含签字后的反向对照；它当场抓出 `_bj1` 躲过后缀表的映射洞，`[7]` 管住"0 变更被误判红 / 真清单被冲空"、`[8]` 管住依赖表闸门必须按**消费域**分级)、`panel_ui_probe.py`(★**2026-09-29 新增 / 09-30 三轮扩到 76 条**：该控制台的界面判据——结构计数 / 档位徽标不得借用状态色 / **静止不闪 3 条：带着 8 秒轮询跨一次 tick 整屏逐像素相同 + 节点未被重建 + `getAnimations()==0`** / 星野静止两帧逐像素相同、**划过才显影、只划一侧时另一侧必须 0 颗**、淡净回同一静止态 / **光效 10 条：边框光束真的在走、离开即收净回到同一张帧、柔光不进日志、M 键从简、指示条落位** / 数据面 alpha=1 且每个数据元素整张落在不透明面板内 / 键盘与日志筛选等 5 条交互 / "轮询不许把子进程杀掉"，见 §66~§70、`check_diag_hygiene.py`(★**2026-09-29 新增**：`.diag/` 顶层散落代码检查，退出码即结论，`--archive` 打包归档)、`server_wedge_probe.py`(★**2026-09-29 新增**：本地服务器"取消下载 ⇒ 泄漏 handler 线程"的剂量学探针，含真异常仍留痕的对照组，见 §63)、`precheck_red_test.py`(★**2026-09-29 新增**：给 WF-16 预检做红路径测试——用"照收连接、回 200 但 0 字节"的桩验闸门真的会红)。**游戏版本更新怎么跑 → WF-15**；**Live2D 动作重建怎么跑 → WF-7**；**Live2D 网页交互改动/回归怎么跑 → WF-16**。
+**可复用诊断/验证工具 `scripts/diag/`**：目录包含资产审计、浏览器验收、更新安全和控制台回归工具；具体可执行入口以目录脚本及 WF 文档为准。`scan_faces.py`/`make_face_cmp.py`（立绘审计）、`l2d_motion_audit.py`/`l2d_sweep.py`（Live2D动作审计）、`hit_verify.py`/`interact_verify.py`（真实交互回归）、`run_cg_export.py`（Spine导出）、`dedup_plan.py`/`dedup_apply.py`（硬链去重）、`pipeline_panel.py`与`panel_ui_probe.py`（更新控制台）、`check_diag_hygiene.py`（临时诊断卫生）。
 
-**文档**（导航见根目录 `README.md`，写入路由见 `AGENTS.md`）：
-- `docs/DEV_LOG.md` 操作手册 · `docs/WORKFLOWS.md` 可复用工作流 · `docs/TROUBLESHOOTING.md` 踩坑 · `docs/ERRORS.log` 错误流水
-- `docs/tools/` ALPA、AssetStudio 使用说明
-- **项目技能库 `.agents/skills/`**（8 个，入库）：`live2d-web-runtime-integration`(新建)、`unity-assetbundle-painting-restore`、`headless-chrome-cdp-batch-export`、`safe-pipeline-fix-targeted-rerun`、`windows-hardlink-dedup-verify`、`windows-local-server-launcher`、`cn-blocked-resource-mirror-fetch`、`project-doc-governance`——做同类任务前先查这里，别从零摸索
-- `docs/archive/` 历史归档（含 `PROJECT_STATUS_历史归档.md`、旧目录审计报告、旧 Spine 交接）
+**文档与技能**：导航见 `README.md`、写入规则见 `AGENTS.md`；操作与历史见 `docs/DEV_LOG.md`、`docs/WORKFLOWS.md`、`docs/TROUBLESHOOTING.md`、`docs/ERRORS.log`、`docs/archive/`。项目技能正本在 `.agents/skills/`，做同类工作先查现有技能。
 
 **数据**：`asset_manifest.json`、`Output/dependency_manifest.json`(86,398 条官方依赖表)、`Output/WikiData/ship_data.json`、`Output/gallery_v2/index.json`、`Output/ship_meta.json`（4575；补记 16 + META 组表/联动 118/精锐裁定，§229~231，已换入）。
 
 ---
 
 ## 6. 接下来的任务
-
 ### ★ 2026-09-29 画廊视觉（Q 轮）已定稿并刷进正本（新会话先读这条）
 
 **已定（别再回头问）**：背景 = CPU 波动方程 + WebGL 着色的**水面**（静止一帧都不画，

@@ -13203,4 +13203,8 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 
 **额外护栏**：设备摘要批大小锁定为实测256，其他参数拒绝。清单模型还要求远端和本地独立大小映射必须同时提供，路径集合与每项大小都精确相符，否则不产完整inventory。该护栏有合成正反测试；设备实际核对50,675条路径、50,675条大小记录、29,524,042,840逻辑字节。它仍不是内容哈希证据。
 
+**2026-12-12 续：本分支恢复扫描后**，此前试跑在 ADB 重新连通前失败过一次；连通后又证实旧包装器从分支推导出错误的本地资产目录，并试图复用不同清单印章的旧检查点。修正包装器，要求显式主仓库根，并换用全新检查点 `v8`；精确复核获准的三条路径，进度3/3，独立程序验证记录SHA、清单/选择印章、路径集合均吻合。得到的样本大小与哈希和此前同路径结果一致，未扩成5,587项全量哈希。
+
+以本轮报告证据摘要生成 `.diag/review-hash-plan-sample-v4.json`：正好3项候选，全部待人工判断；报告明确 `complete=false`、`executable=false`、`not_authorized`，下载/覆盖均为 false。设备唯一身份仍未解决，因此这不是完整或可执行的生产更新计划，也不代表用户批准。没有下载、备份或覆盖。通用操作与判据见 `docs/WORKFLOWS.md WF-74`。
+
 **涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/verify_mumu_inventory_sizes.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/diag/test_mumu_strict_inventory.py`、`docs/WORKFLOWS.md WF-73`、`PROJECT_STATUS.md §2.1`。

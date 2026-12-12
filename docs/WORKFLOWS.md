@@ -6031,3 +6031,13 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：对50,675个路径每个单独ADB取stat极慢；一次性 `find -exec stat {} +` 在本设备触发参数过长，`xargs` 若不用NUL会拆空格文件名，计数少6。已改成 NUL + `xargs -0` 分组；摘要程序还曾把每256条的累计计数相加，50,675被错算为5,043,443，修为取最后块累计号。此前独立大小图为可选、摘要分组批数也允许漂移；现强制扫描器提供远端和本地两边的独立大小图，缺失或记录集/值不一致即拒绝报告，并将设备摘要批大小固定为256。上述交叉只验证当前路径与大小统计对账，不是内容哈希，也不能证明目录权限无漏或快照原子；未运行全量内容哈希、未形成更新计划、未下载/覆盖源包。计划仍不可执行、总闸关闭。
 
 **涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/verify_mumu_inventory_sizes.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/diag/test_mumu_strict_inventory.py`、`scripts/update_pipeline.py`、`PROJECT_STATUS.md §2.1`、`docs/TROUBLESHOOTING.md §236`。
+
+---
+
+### WF-74: 显式样本哈希证据续跑与审阅计划（2026-12-12；独立分支）
+
+**判据**：只允许调用方显式列出1–3个双方存在的路径；禁止按排序前N项隐式抽样。扫描器严格要求两侧路径清单和独立大小图完全匹配，检查点每条记录绑定清单摘要、路径选择摘要和记录SHA256。独立复核检查检查点为完整JSONL、记录摘要正确、印章相符、路径集合与授权名单精确相同。离线审阅计划再次要求指定路径集合、清理台账和规范化哈希报告摘要一致；输出使用独占新建，已存在即拒绝。计划固定 `scope=sample`、`complete=false`、`executable=false`、`user_approval_status=not_authorized`，不得据此下载或覆盖。
+
+**踩坑记录**：检查点是本地缓存，不是签名/来源证明/用户批准；摘要只防误接与意外损坏，不提供信任根。设备离线时不得换序列号、扩大授权或把历史缓存冒充新读取。检查点旧格式、截断或目录印章变化时失败关闭；如需重扫，另用新文件名，保留旧缓存供追查。工具返回设备不可达不能当作“样本无差异”。
+
+**涉及文件**：`scripts/mumu_strict_hashscan.py`、`scripts/diag/run_authorized_hash_sample.py`、`scripts/diag/verify_hash_report_against_checkpoint.py`、`scripts/diag/build_review_hash_plan.py`及对应三组测试、`docs/TROUBLESHOOTING.md §237`、`PROJECT_STATUS.md §2.1`。
