@@ -2,3 +2,6 @@
 gallery_src/vendor/** -text -diff
 # azdata 快照同样按原字节校验，禁止行尾转换
 inputs/azdata/*.json -text -diff
+
+# Git hooks must stay LF: Git for Windows invokes them as paths, so CRLF shebang is misparsed.
+scripts/git-hooks/* text eol=lf
