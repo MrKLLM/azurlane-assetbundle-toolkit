@@ -6079,3 +6079,11 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：① **判据必须能被证伪**——把某条要求写成 `require(..., True, ...)` 就是恒真假绿灯，要改成需要外部复核确认的真实可失败项；② **改共享模块调用点＝契约变更**，patch 旧符号的测试会整体失效，这不是 bug 但必须同步改测试，且**新函数不得比旧函数弱**（本次补回了 `plan_id` 完整性校验）；③ 状态标签不是证据：`mumu_strict_inventory` 的 `'complete': True` 只代表两次枚举一致，下游不许当"已完整"用；④ 承诺式凭据的性质是"凭据文件单独存在毫无用处、执行时人必须在场"，别把它当签名——它不防"人替别的意图输了口令"，靠的是意图逐项比对。
 
 **涉及文件**：`scripts/mumu_approval.py`、`scripts/mumu_trust_policy.py`、`scripts/mumu_safe_plan.py`、`scripts/diag/mumu_safe_plan_report.py`、`scripts/diag/test_mumu_approval.py`、`scripts/diag/test_mumu_trust_policy.py`、`docs/TROUBLESHOOTING.md §240`。验证：mumu 全家 15 组 174 项全绿（新增 20 + 10 项）。
+
+### WF-79: 信任锚不能是会变的标识——先问"它变了会怎样"（2026-12-12）
+
+**判据**：设计任何"绑定/校验"字段前，先问一句：**这个标识变了会怎样？** 会变且变了就失效的（序列号、端口、路径、绝对根）只能当**上下文绑定**——作用是让"换了来源就失败关闭"；**不能当信任锚**，因为它证明不了任何稳定事实。信任锚要放在**内容**上：内容摘要 + 精确路径集 + 人工复核。判据落地时要求落在载荷上（报告里真的带着来源标签与摘要），不是调用方一句"已记录"。
+
+**踩坑记录**：MuMu 模拟器没有可绑定硬件身份，且刷系统/换电脑会换模拟器 ⇒ "设备唯一身份"是**方向错误**而非证据不足，再多取证也拿不到（详见 §241）。移除一条要求时必须**用反例证明不是靠删要求凑通过**：加一条"身份不唯一仍可判可信"的回归测试，同时把被移除的要求换成仍可判的弱要求（身份唯一 → 来源已记录）。凡推翻既有结论，PROJECT_STATUS 就地标注「原句 + 已被什么推翻」，不静默改写。
+
+**涉及文件**：`scripts/mumu_trust_policy.py`、`scripts/diag/test_mumu_trust_policy.py`、`docs/TROUBLESHOOTING.md §241`、`PROJECT_STATUS.md §2.1`。验证：mumu 全家 15 组 176 项全绿。

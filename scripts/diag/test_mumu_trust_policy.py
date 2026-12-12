@@ -43,7 +43,7 @@ def evidence(**over):
             'channel_independence_reviewed': False,
             'remote_terminator': True, 'local_terminator': True,
             'unreadable_entries': [], 'atomic_snapshot': False,
-            'device_identity_unique': False, 'full_content_hash_coverage': False}
+            'provenance_recorded': True, 'full_content_hash_coverage': False}
     base.update(over)
     return base
 
@@ -61,7 +61,18 @@ class TrustPolicyTests(unittest.TestCase):
         self.assertFalse(verdict['trusted'])
         unmet = {item['requirement'] for item in verdict['unmet']}
         self.assertEqual(unmet, {'enumeration_channel_independence', 'atomic_snapshot',
-                                 'device_identity_unique', 'full_content_hash_coverage'})
+                                 'full_content_hash_coverage'})
+
+    def test_non_unique_device_identity_does_not_block_trust(self):
+        # The emulator exposes no bindable hardware identity and changes on reflash or a
+        # new PC, so identity uniqueness must never be a requirement. The inventory used
+        # here is built from identity evidence that says identity_is_unique is false.
+        self.assertFalse(build_inventory()['device_identity_sha256'] == '')
+        verdict = self.assess(channel_independence_reviewed=True, atomic_snapshot=True,
+                              full_content_hash_coverage=True)
+        self.assertTrue(verdict['trusted'])
+        self.assertNotIn('device_identity_unique',
+                         ' '.join(verdict['requirements_checked']))
 
     def test_complete_label_alone_never_grants_trust(self):
         self.assertTrue(self.inventory['complete'])
@@ -69,13 +80,13 @@ class TrustPolicyTests(unittest.TestCase):
 
     def test_every_requirement_met_reports_trusted(self):
         verdict = self.assess(channel_independence_reviewed=True, atomic_snapshot=True,
-                              device_identity_unique=True, full_content_hash_coverage=True)
+                              full_content_hash_coverage=True)
         self.assertTrue(verdict['trusted'])
         self.assertEqual(verdict['unmet'], [])
 
     def test_each_requirement_can_fail_on_its_own(self):
         full = {'channel_independence_reviewed': True, 'atomic_snapshot': True,
-                'device_identity_unique': True, 'full_content_hash_coverage': True}
+                'full_content_hash_coverage': True}
         for name, over in (('enumeration_channel_independence',
                             {'channel_independence_reviewed': False}),
                            ('terminator_observed', {'remote_terminator': False}),
@@ -83,7 +94,7 @@ class TrustPolicyTests(unittest.TestCase):
                            ('unreadable_entries_empty',
                             {'unreadable_entries': ['AssetBundles/painting/secret']}),
                            ('atomic_snapshot', {'atomic_snapshot': False}),
-                           ('device_identity_unique', {'device_identity_unique': False}),
+                           ('provenance_recorded', {'provenance_recorded': False}),
                            ('full_content_hash_coverage', {'full_content_hash_coverage': False})):
             with self.subTest(requirement=name):
                 verdict = self.assess(**{**full, **over})
@@ -97,9 +108,22 @@ class TrustPolicyTests(unittest.TestCase):
 
     def test_trusted_verdict_still_states_no_authority(self):
         verdict = self.assess(channel_independence_reviewed=True, atomic_snapshot=True,
-                              device_identity_unique=True, full_content_hash_coverage=True)
+                              full_content_hash_coverage=True)
         self.assertIn('not approval', ' '.join(verdict['notes']))
         self.assertIn('no approval', verdict['notice'])
+
+    def test_provenance_is_judged_on_payload_not_on_the_flag_alone(self):
+        # A caller claiming provenance was recorded is not enough: the inventory must
+        # actually carry the source labels and the identity evidence digest.
+        stripped = json.loads(json.dumps(self.inventory))
+        stripped['serial'] = ''
+        body = {key: value for key, value in stripped.items() if key != 'inventory_id'}
+        stripped['inventory_id'] = policy._digest(body)
+        verdict = policy.assess_trust(inventory=stripped, evidence=evidence(),
+                                      expected_inventory_id=stripped['inventory_id'])
+        self.assertFalse(verdict['trusted'])
+        self.assertIn('provenance_recorded',
+                      {item['requirement'] for item in verdict['unmet']})
 
     def test_inventory_id_must_be_supplied_independently(self):
         with self.assertRaises(policy.TrustError):

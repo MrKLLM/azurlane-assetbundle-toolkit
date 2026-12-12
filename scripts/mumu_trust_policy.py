@@ -25,7 +25,7 @@ _INVENTORY_KEYS = {'version', 'scope', 'complete', 'serial', 'remote_root', 'loc
                    'items', 'executable', 'notice', 'inventory_id'}
 _EVIDENCE_KEYS = {'remote_channels', 'local_channels', 'channel_independence_reviewed',
                   'remote_terminator', 'local_terminator',
-                  'unreadable_entries', 'atomic_snapshot', 'device_identity_unique',
+                  'unreadable_entries', 'atomic_snapshot', 'provenance_recorded',
                   'full_content_hash_coverage'}
 
 
@@ -83,8 +83,15 @@ def assess_trust(*, inventory: Any, evidence: Any, expected_inventory_id: str) -
     if not isinstance(unreadable, list):
         raise TrustError('unreadable_entries must be an explicit list')
     atomic = _flag(evidence['atomic_snapshot'], 'atomic_snapshot')
-    identity_unique = _flag(evidence['device_identity_unique'], 'device_identity_unique')
+    provenance_recorded = _flag(evidence['provenance_recorded'], 'provenance_recorded')
     full_hashes = _flag(evidence['full_content_hash_coverage'], 'full_content_hash_coverage')
+    # Provenance is judged on the inventory payload, not on the caller's word:
+    # the reviewer must be able to see where the bytes came from.
+    provenance_ok = (provenance_recorded
+                     and all(isinstance(inventory[key], str) and inventory[key]
+                             for key in ('serial', 'remote_root', 'local_root'))
+                     and isinstance(inventory['device_identity_sha256'], str)
+                     and len(inventory['device_identity_sha256']) == 64)
 
     unmet: list[dict[str, str]] = []
 
@@ -111,11 +118,16 @@ def assess_trust(*, inventory: Any, evidence: Any, expected_inventory_id: str) -
             'it was being read',
             'take the snapshot inside a window where the device tree cannot change, or '
             're-verify every entry immediately before any write')
-    require('device_identity_unique', identity_unique,
-            'device identity evidence is not unique; serial, fingerprint and Android ID can '
-            'be changed or copied',
-            'bind the range to a hardware-backed identity that a reviewer has independently '
-            'confirmed for this exact device')
+    require('provenance_recorded', provenance_ok,
+            'the report does not record where the bytes came from, so a reviewer cannot tell '
+            'which source the evidence describes',
+            'record the source labels (serial and both roots) and the identity evidence digest '
+            'in the report shown to the reviewer')
+    # Device identity is deliberately NOT a requirement: MuMu exposes no bindable
+    # hardware identity, and reflashing or moving to another PC replaces the
+    # emulator anyway. Trust is anchored on content -- the inventory digest, the
+    # exact path set and a human reviewing them -- so a changed source simply
+    # yields a different inventory id and invalidates any older approval.
     require('full_content_hash_coverage', full_hashes,
             'content hashes cover only part of the range, so same-size changes can be missed',
             'hash every candidate path on both sides under explicit authorization')
@@ -123,9 +135,12 @@ def assess_trust(*, inventory: Any, evidence: Any, expected_inventory_id: str) -
     return {'trusted': not unmet, 'unmet': unmet,
             'requirements_checked': ['enumeration_channel_independence', 'terminator_observed',
                                      'unreadable_entries_empty', 'atomic_snapshot',
-                                     'device_identity_unique', 'full_content_hash_coverage'],
+                                     'provenance_recorded', 'full_content_hash_coverage'],
             'inventory_id': inventory['inventory_id'],
             'notes': ["inventory['complete'] records only that the two supplied enumerations "
                       'agreed; it is not evidence that the tree was fully enumerated',
+                      'device identity is not a trust anchor: the emulator exposes no bindable '
+                      'hardware identity and changes on reflash or a new PC, so trust rests on '
+                      'the content digest, the exact path set and human review instead',
                       'a trusted verdict is still not approval and grants no execution'],
             'notice': 'Trust assessment only; no approval, download, write or sync authority.'}

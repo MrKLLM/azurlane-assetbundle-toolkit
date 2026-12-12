@@ -13268,3 +13268,22 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **踩坑记录**：① 写判据时把 `enumeration_channel_independence` 写成 `require(..., True, ...)` 恒真＝假绿灯，改成需要复核确认的真实可失败项；② 改共享模块的调用点后，patch 旧符号的测试会整体失效（`test_mumu_safe_plan_report` 4 项红）——这是**契约变更**不是 bug，但必须同步改测试，并确认新函数不比旧函数弱（本次补回了 `plan_id` 完整性校验）；③ 恒真判据与"标签当证据"是同一类错误，判据必须能被证伪。
 
 **涉及文件**：`scripts/mumu_approval.py`（新）、`scripts/mumu_trust_policy.py`（新）、`scripts/mumu_safe_plan.py`（`validate_identity` / `rebuild_and_compare`）、`scripts/diag/mumu_safe_plan_report.py`、`scripts/diag/test_mumu_approval.py`（20 项）、`scripts/diag/test_mumu_trust_policy.py`（10 项）、`scripts/diag/test_mumu_safe_plan_report.py`（8 项）。mumu 全家 15 组 174 项全绿。**本轮不授予任何执行权**：凭据校验通过 ≠ 可以执行，总闸保持关闭。
+
+## §241 撤回「设备唯一身份」要求：模拟器没有可绑定身份，且刷机/换电脑会换模拟器（2026-12-12）
+
+**更正公告**：§238 未完成条件第 2 条写的是「**设备唯一身份**和审批：serial/fingerprint/Android ID 可变化或仿冒」，§240 把它实现成可信清单的 6 条要求之一（`device_identity_unique`）。**该要求已被用户判定推翻并撤回**——原文保留在 §238 不改写，以本条为准。
+
+**推翻判据（用户指示，非测量结果）**：MuMu 模拟器**没有可绑定的硬件身份**；且用户以后**刷系统或换电脑**，模拟器本身会变。所以"设备唯一身份"不是"暂时缺证据"，而是**方向错误**：一个会变的标识不能当信任锚，花再多取证时间也拿不到。
+
+**改后的信任锚＝内容**：凭据与可信评估绑定的是**内容摘要（`inventory_id`）+ 精确路径集 + 人工复核**，不是"哪台设备"。后果与原目标一致且更强：
+- 刷机/换电脑 → 重新扫描得到新的 `inventory_id` → 旧凭据自动对不上、失败关闭（不会拿旧批准覆盖新内容）；
+- 若字节碰巧完全相同 → 本就是同一批已批准内容，判同内容无害；
+- 真正要防的事（用没批准的字节覆盖本地源包）由内容绑定直接挡住，不依赖设备身份。
+
+**代码改动**：`mumu_trust_policy` 的证据键 `device_identity_unique` → `provenance_recorded`，要求从"身份唯一"改为"**来源已记录**"——报告必须带序列号、双根与身份证据摘要，让复核人看得见字节从哪来。判据落在**清单载荷**上（序列号/双根非空 + 身份摘要 64 位），不是调用方一句声明。`identity_is_unique=false` 不再阻塞可信判定，并加了一条回归测试**用身份不唯一的清单证明仍可判可信**（防止"删要求凑通过"）。
+
+**保留的边界**：`mumu_strict_adb` 仍如实输出 `identity_is_unique: false`（那是事实字段，不是要求）；`serial`/`remote_root` 仍在凭据里做**上下文绑定**——它们的作用是让"换了来源就失效"，不是证明身份。
+
+**当前真实阻塞**（替换掉原第 2 条）：① 全量内容哈希未授权；② 枚举通道独立性未经复核确认；③ 快照非原子。这三条才是现在挡在"可信清单"前面的东西。
+
+**涉及文件**：`scripts/mumu_trust_policy.py`、`scripts/diag/test_mumu_trust_policy.py`（10→12 项）、`PROJECT_STATUS.md §2.1`（就地标注更正）。mumu 全家 15 组 176 项全绿。
