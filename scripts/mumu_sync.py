@@ -54,7 +54,7 @@ HOST = None
 REMOTE_ROOT = "/sdcard/Android/data/com.bilibili.azurlane/files"
 LOCAL_ROOT = P.FILES
 
-# 只同步这些顶层子目录；留空表示全部
+# 旧只读参考过滤口径；留空表示全部（但正式范围输出和写入口被下方安全闸封住）
 ONLY_TOP = ["AssetBundles", "hashes", "version"]
 
 
@@ -324,7 +324,7 @@ def cmd_diff(args):
     l_files = local_files(LOCAL_ROOT)
     print(f"  本地  : {len(l_files)} 个文件")
 
-    # 三类差异：新增 / 大小不一致（同名但本地旧）/ 本地独有
+    # 旧口径三类：路径缺失 / 大小不同 / 本地未枚举（均不等价于内容版本结论）
     added = sorted(x for x in r_files.keys() - l_files.keys() if wanted(x, ONLY_TOP))
     size_diff = sorted(
         x for x in r_files.keys() & l_files.keys()
@@ -359,20 +359,20 @@ def cmd_diff(args):
         print(f"  {top:<20} {n}")
 
     if size_diff:
-        print(f"\n== 大小不一致（同名同路径但本地旧版本）: {len(size_diff)} 个 ==")
+        print(f"\n== 路径相同但大小不一致（内容是否变化需哈希核对）: {len(size_diff)} 个 ==")
         for top, n in sorted(by_top_diff.items(), key=lambda x: -x[1]):
             print(f"  {top:<20} {n}")
         # 列出大小差异最大的前 10 个（最值得关注）
         size_diff_with_delta = sorted(
             size_diff, key=lambda x: -abs(r_files[x] - l_files[x])
         )[:10]
-        print("\n差异最大的 10 个（建议优先同步）:")
+        print("\n大小差异最大的 10 个（仅供核查，不代表建议覆盖）:")
         for f in size_diff_with_delta:
             print(f"  本地 {l_files[f]:>12,} B  →  模拟器 {r_files[f]:>12,} B  "
                   f"  Δ {r_files[f] - l_files[f]:>+,} B  {f}")
 
     if missing:
-        print(f"\n== 本地独有（模拟器已删除）: {len(missing)} 个 ==")
+        print(f"\n== 本地有但本次设备未枚举: {len(missing)} 个（不代表模拟器已删除）==")
         for f in missing[:10]:
             print(f"  {f}")
         if len(missing) > 10:
@@ -380,9 +380,8 @@ def cmd_diff(args):
     else:
         print("\n== 本地独有: 0 个 ==")
 
-    if added or size_diff:
-        print('\n[警告] 本报告只按路径和大小比较，会漏掉同大小变化；'
-              '旧版 sync --apply 因缺少备份已暂停。')
+    print('\n[警告] 本报告只按路径和大小比较，会漏掉同大小变化；'
+          '不能证明设备与本地内容相同。旧版 sync --apply 因缺少备份已暂停。')
     return 0
 
 
@@ -411,7 +410,7 @@ def cmd_sync(args):
 
 
     if not targets:
-        print("✓ 本地已是最新（路径+大小全部一致）")
+        print('旧口径未发现新增或大小差异；同大小文件未验内容，不代表本地已是最新。')
         return 0
 
     if args.limit > 0:
@@ -425,7 +424,7 @@ def cmd_sync(args):
         largest = sorted(targets, key=lambda x: -r_files[x])[:10]
         for f in largest:
             print(f"  {human(r_files[f]):>10}  {f}")
-        print("[dry-run] 加 --apply 才会真正下载")
+        print('[警告] 旧直接覆盖入口已暂停；本报告不是经过签字的哈希同步计划。')
         return 0
 
     print(f"开始下载 {len(targets)} 个文件 → {LOCAL_ROOT}")

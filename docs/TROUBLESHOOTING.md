@@ -13236,3 +13236,19 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **下一位执行者建议顺序**：先确认本分支工作树与共享 hook LF 状态；再做纯离线规格/测试，定义可信清单来源与一次性人工确认凭据格式，之后才设计扫描器和执行入口接线。在扫描来源、设备身份、审批、备份与恢复同时通过独立反向测试前，保持总闸关闭。若要全库哈希，先列明设备、文件数、预计读取量和影响，另行取得授权；不得扩大三样本许可。
 
 **最近提交**：`ba6ccac 完善显式哈希样本与审阅计划`、`b985e84 钩子路径诊断`、`6e010cc 补充安全更新交接与执行边界`。交接后已清除两份一次性未跟踪探针；检查当前 `git status` 确认，不要把任何未提交状态误作已交付。
+
+## §239 面板侧总闸在独立分支上缺失：文档承诺与代码不符（2026-12-12）
+
+**现象**：把 `asset-safe-hardening` 快进成主线后，`test_mumu_safety_guard.py` 20 项里 2 项红。断言的是 `mumu_sync.py` 文案，但根因有两层，第二层更严重。
+
+**根因一（文案缺口）**：hardening 的 `mumu_sync.py` 缺主树已写好的安全文案，仍在三处与 §232 结论矛盾地表述：`✓ 本地已是最新（路径+大小全部一致）`、`差异最大的 10 个（建议优先同步）`、`本地独有（模拟器已删除）`；且 `[警告] 只按路径和大小比较` 只在 `if added or size_diff` 时打印——**零差异时反而不警告**，恰好是最容易误信"已一致"的情形。修法＝三处文案改为「不代表本地已是最新 / 仅供核查不代表建议覆盖 / 本地有但本次设备未枚举（不代表模拟器已删除）」，警告改无条件并加「不能证明设备与本地内容相同」。
+
+**根因二（安全缺口，文档与代码不符）**：§232/§238 都写着「面板受总闸保护」，但 hardening 的 `pipeline_panel.py` / `panel_page.html` 与 master HEAD **逐字节相同**——面板侧总闸只存在于主树未提交改动里，从未进过任何分支。后果：CLI 侧 `SAFE_UPDATE_SCOPE_READY=False` 拦得住 `update_pipeline.py`，但面板的 POST 写入口（`/api/cleanup/run`、`/api/newround`、`/api/scan`、`/api/bgchars`、`/api/bgrootnames`、`/api/overrides`）与 helper（`_run_py`、`ensure_gallery`、复核清单生成）**全部照常执行**。⇒ 「总闸」当时只覆盖 CLI，是半个闸。修法＝移植主树 78 行：`_writes_allowed()` 读 `up.SAFE_UPDATE_SCOPE_READY`（异常 fail closed）+ `_writes_blocked()`；`start_job` 在启动画廊/日志/子进程**之前**复用 `update_request_allowed`；各 POST 入口返回 409；`panel_page.html` 加 `SAFE_SCOPE_BLOCKED` 前端保守锁。
+
+**判据**：`py -3 -B scripts/diag/test_mumu_safety_guard.py` 20 项全绿（含 `test_fresh_panel_filters_legacy_green_status` 模拟 `/api/state` 滤旧绿）；`test_update_safety_guard.py` 4 项、`test_git_hook_lf.py` 2 项及 mumu 全家 13 组 143 项全绿。
+
+**已排除的假设**：① 「hardening 只是没跑测试」——否，它的工作树干净、测试全绿，缺的是**代码本身**；② 「面板侧改动与 hardening 的 `update_pipeline.py` 冲突」——否，移植后 20 项一次全绿；③ 「整文件覆盖 `mumu_sync.py` 更快」——否，会丢掉 hardening 独有的 `E_UNSAFE_DETECT` 拒绝提示，故逐处编辑并用 `git diff stash@{0} -- scripts/mumu_sync.py` 确认只剩那一处差异。
+
+**踩坑记录**：三条并行工作线（master 未提交 / `asset-safe-update` / `asset-safe-hardening`）里，**最新分支不等于最全分支**——面板侧总闸只在最早那条线上。交接文档写「面板受保护」时必须回查代码里 `_writes_allowed` 是否真的存在，不能只凭 CLI 侧测试全绿就写进 §238。切换主线前要按「文件级 diff vs 各分支」逐项判去留，不能按「哪条线新」判。另：主树未暂存改动曾把 `st_preflight_readonly()` 内联进 `main()` 而函数仍在（测试在用），属重复逻辑，已随切换丢弃。
+
+**涉及文件**：`scripts/pipeline_panel.py`（17 处 `_writes_allowed`）、`scripts/panel_page.html`（`SAFE_SCOPE_BLOCKED`）、`scripts/mumu_sync.py`、`scripts/diag/test_mumu_safety_guard.py`；备份分支 `wip-master-20261212` + `stash@{0}`（含未移植的 `mumu_safe_journal.py` / `mumu_strict_scan.py`，其 journal SHA-256 链与 `_seal_inventory` HMAC 封签在 hardening 侧未完全覆盖，需要时从备份取）。

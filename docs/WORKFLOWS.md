@@ -6061,3 +6061,13 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：两遍相同清单并不证明遍历完整；无密钥 plan_id 不等于签名；serial/fingerprint/Android ID 不构成唯一设备信任根；模拟文件写入与备份测试不证明设备端到端安全。设备不可达或证据过期应停下，不允许用旧缓存冒充新测量，也不允许扩大三样本授权。
 
 **涉及文件**：`docs/TROUBLESHOOTING.md §238`、`PROJECT_STATUS.md §2.1`、`scripts/update_pipeline.py`、`scripts/mumu_safe_store.py`、`scripts/mumu_strict_inventory.py`、`scripts/mumu_strict_adb.py`。
+
+### WF-77: 多条并行工作线切主线——按文件判去留，不按新旧判（2026-12-12）
+
+**判据**：切主线前先做四步只读核对，再动工作树。① 拓扑：`git merge-base --is-ancestor <旧主线> <新主线>` 判能否 ff；② 冲突面：`git diff --name-status <旧>..<新>` 与 `git diff <新> -- <路径>` 逐文件比，**两边都改过的文件才是真冲突**；③ 缺口：把「文档承诺的能力」回查代码是否真有（例：§238 写「面板受总闸保护」，实测 hardening 的 `pipeline_panel.py` 与 master HEAD 逐字节相同 = 该能力只在未提交改动里）；④ 可回滚：`git stash push --include-untracked` + `git branch wip-<日期> <旧HEAD>`，确认 stash 里含待移植文件后再 `merge --ff-only`。
+
+**移植手法**：只挑文件时用 `git checkout "stash@{0}" -- <路径>`（PowerShell 下 `stash@{0}` 必须加引号，否则报 `Too many revisions specified`）。**同文件两边都有改动时不要整文件覆盖**——逐处编辑保留新主线独有逻辑，收尾用 `git diff "stash@{0}" -- <该文件>` 自证「只剩预期的那一处差异」。
+
+**踩坑记录**：**最新分支不等于最全分支**——面板侧总闸只存在于最早的未提交改动里，hardening 虽晚 11 小时却缺它。交接文档写「X 受保护」时必须回查代码里对应符号是否存在（如 `_writes_allowed`），不能凭 CLI 侧测试全绿就写进文档。未暂存改动里可能有**重复逻辑**（`st_preflight_readonly()` 被内联进 `main()` 而函数仍在、测试在用），切换时一并丢弃。体量红线到顶时（本次 460/460 行）文档只能就地改写，禁止新增行。
+
+**涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/mumu_sync.py`、`scripts/diag/test_mumu_safety_guard.py`、`docs/TROUBLESHOOTING.md §239`、备份分支 `wip-master-20261212`。验证：`test_mumu_safety_guard.py` 20 项 + `test_update_safety_guard.py` 4 项 + `test_git_hook_lf.py` 2 项 + mumu 全家共 13 组 143 项全绿。

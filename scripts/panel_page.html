@@ -2141,6 +2141,7 @@ let MY_BUILD='__BUILD__';   // 服务端把 PAGE 的哈希内联进来；改了�
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inkWait=t=>'<span class="inkwait"><i></i><i></i><i></i><em>'+esc(t)+'</em></span>';
 let S=null, step=1, curJob=null, off=0, follow=true, timer=null, force=false;
+const SAFE_SCOPE_BLOCKED = true; // 前端保守锁；解除时必须与服务端总闸一起更新。
 /* 首屏定位只做一次：以前固定从第 1 步打开，全部判绿后仍显示"先确认权威输入还在位"，
    用户得自己找第 5 步（2026-10-23 实测）。拿到第一份有效状态后落到 currentStep()。 */
 let FIRSTVIEW=true;
@@ -3625,6 +3626,7 @@ $$('#signmodal [data-sclose]').forEach(el=>el.onclick=closeSign);
 
 /* 人工裁定台：只列权威表拿不到的字段；每条必须写依据才允许保存。 */
 function openOverrides(){
+  if(SAFE_SCOPE_BLOCKED){ alert('安全更新范围与备份尚未接入，人工裁定写入暂时停用。'); return; }
   const pend=(S.pending||{}).items||[];
   bgHeal();
   $('#ovList').innerHTML=pend.length?pend.map((p,i)=>{
@@ -3790,6 +3792,11 @@ function labelFor(b){
 }
 async function post(b, opt){
   opt=opt||{};
+  const requested=new Set((b.stages||[]).concat(b.approve||[]));
+  if(SAFE_SCOPE_BLOCKED && (b.full || (!b.plan && (!requested.size || [...requested].some(k=>k!=='preflight'))))){
+    showReceipt('安全更新范围与备份尚未接入；本地旧范围仅作历史保留，当前只允许只读计划/预检。','bad');
+    return;
+  }
   const keys=(b.stages&&b.stages.length)?b.stages.slice()
              :((S&&S.stages)||[]).map(s=>s.key);
   PENDING={label:opt.label||labelFor(b), keys:keys, plan:!!b.plan,

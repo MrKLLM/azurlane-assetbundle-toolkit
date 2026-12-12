@@ -128,10 +128,12 @@ def save_runs(runs):
 def new_round():
     """归档本轮阶段缓存与任务记录，回到第 1 步。
 
-    只动 .diag/pipeline/ 下的**状态**，不碰 Output/、inputs/、files/ 与任何阶段产物。
+    安全总闸期间此操作禁用；否则只动 .diag/pipeline/ 状态，不碰资产。
     为什么不能靠删文件当"重置"：pipeline_state.json 是阶段缓存，删了只是让阶段显示
     idle；真正开新一轮仍要重新跑。归档而不是删，是为了还能回看上一轮到底跑了什么。
     """
+    if not _writes_allowed():
+        return _writes_blocked()
     refresh_states()
     running = running_job()
     if running:
@@ -189,6 +191,9 @@ BG_STEPS = (
 
 
 def _run_py(argv, timeout=300):
+    """面板辅助子进程；未通过总闸时不启动任何构建/发布脚本。"""
+    if not _writes_allowed():
+        return 2, _writes_blocked()['error']
     try:
         p = subprocess.run([PY] + argv, cwd=ROOT, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=timeout, env=ENV)
@@ -208,6 +213,8 @@ def bg_review(fresh=False):
     if (not fresh and _BG_REVIEW['data'] is not None
             and time.time() - _BG_REVIEW['at'] < 120):
         return _BG_REVIEW['data']
+    if not _writes_allowed():
+        return {'error': '安全更新总闸期间不生成复核清单。'}
     os.makedirs(PANEL, exist_ok=True)
     rc, out = _run_py(['scripts/build_bg_meta.py', '--review-out', BG_REVIEW_JSON], 300)
     if rc != 0:
@@ -223,6 +230,8 @@ def bg_review(fresh=False):
 
 def bg_roots_save(body):
     """人工补名词根：只接受当前复核清单里的 root 档；写 annotations 正本后重建 bg_meta。"""
+    if not _writes_allowed():
+        return _writes_blocked()
     names = body.get('names')
     if not isinstance(names, dict) or not names:
         return {'error': 'names 必须是非空 {root: 中文名}'}
@@ -311,6 +320,8 @@ def bg_publish_status(job_id=None):
 
 def bg_chars_save(body):
     """保存人工标注；`publish=true` 时启动后台 4 步发布（不阻塞 HTTP 请求）。"""
+    if not _writes_allowed():
+        return _writes_blocked()
     labels = body.get('labels')
     if not isinstance(labels, dict):
         return {'error': 'labels 必须是 {key: 0|1}'}
@@ -425,9 +436,24 @@ def port_listening(port=8777):
         return s.connect_ex(('127.0.0.1', port)) == 0
 
 
+def _writes_allowed():
+    """读取当前总闸配置。异常一律 fail closed。"""
+    try:
+        sys.path.insert(0, HERE)
+        import update_pipeline as up
+        return bool(up.SAFE_UPDATE_SCOPE_READY)
+    except Exception:
+        return False
+
+
+def _writes_blocked():
+    return {'error': '安全更新范围与备份尚未接入；当前面板只允许只读查看和预检，写入/发布入口已停用。'}
+
+
 def ensure_gallery(timeout=10.0):
     """CG 前置：8777 不在就**自己起**运行目录那份服务器，不再把双击 bat 甩给用户。
 
+    - 安全总闸关闭时拒绝启动，只返回现有服务器探测结果；
     - 已可达 → 直接过；
     - 端口被占但页面不对（旧的无根启动器/别的服务）→ 不盲目起第二个：
       新进程会走 port_in_use 复用旧进程，等于继续打开 404；让用户关掉那个窗口；
@@ -439,6 +465,8 @@ def ensure_gallery(timeout=10.0):
     """
     if gallery_ok():
         return True, '8777 已就绪'
+    if not _writes_allowed():
+        return False, '安全更新总闸期间不启动画廊服务；现有 8777 未就绪。'
     if port_listening(8777):
         return False, ('8777 被另一个进程占用，但它没有 gallery_v2/index.html'
                        '（多半是旧的无根启动器）。关掉那个黑窗口后再点重导；'
@@ -470,12 +498,32 @@ def start_job(label, argv, script=None):
     前端传不上来 —— 「能跑什么由白名单决定」这条边界不因泛化而破。
     """
     target = script or PIPE
+    if script and not _writes_allowed():
+        return None, '安全更新范围与备份尚未接入；重扫等辅助写入入口已停用。'
+    if not script and '--plan' not in argv:
+        # 更新总闸必须早于画廊自动启动、日志创建和子进程启动；
+        # 判据与 CLI 共用，导入失败也保守拒绝，不凭旧界面状态放行。
+        only = None
+        for i, arg in enumerate(argv):
+            if arg == '--only' and i + 1 < len(argv):
+                only = {x.strip() for x in argv[i + 1].split(',') if x.strip()}
+            elif arg.startswith('--only='):
+                only = {x.strip() for x in arg.split('=', 1)[1].split(',') if x.strip()}
+        try:
+            sys.path.insert(0, HERE)
+            import update_pipeline as up
+            allowed = up.update_request_allowed(only or set(),
+                                                full=('--full' in argv or any(a.startswith('--full=') for a in argv)))
+        except Exception:
+            allowed = False
+        if not allowed:
+            return None, '安全更新范围与备份尚未接入，旧范围仅作历史保留；请等待安全方案完成。'
     with _lock:
         cur = running_job()
         if cur:
             return None, f'已经有一个任务在跑（{cur["label"]}，pid={cur["pid"]}）。' \
                          f'这台机器 15.4GB，重活只允许一次一个。'
-        if not script and cg_requested(argv):
+        if not script and '--plan' not in argv and cg_requested(argv):
             ok, why = ensure_gallery()
             if not ok:
                 return None, why
@@ -978,9 +1026,14 @@ class H(BaseHTTPRequestHandler):
         if u.path == '/api/cleanup':
             return self._send(200, cleanup_list())
         if u.path == '/api/bg_review':
-            return self._send(200, bg_review(q.get('fresh') == '1'))
+            if not _writes_allowed() and (_BG_REVIEW['data'] is None or q.get('fresh') == '1'):
+                return self._send(409, _writes_blocked())
+            review = bg_review(q.get('fresh') == '1')
+            if review.get('error') and not _writes_allowed():
+                return self._send(409, review)
+            return self._send(200, review)
         if u.path == '/api/gallery':
-            # 顶栏「资产画廊」：8777 没起就自己拉起（最多等 10 秒），再把 URL 交给前端。
+            # 总闸期间只允许打开已在运行的服务器，不启动任何新服务。
             ok, msg = ensure_gallery()
             if ok:
                 return self._send(200, {'ok': True,
@@ -1060,25 +1113,35 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             return self._send(400, {'error': '不是合法 JSON'})
         if u.path == '/api/cleanup/run':
+            if not _writes_allowed():
+                return self._send(409, _writes_blocked())
             rid, err = cleanup_run(str(body.get('target') or ''),
                                    str(body.get('confirm') or ''))
             if err:
                 return self._send(400, {'error': err})
             return self._send(200, rid)
         if u.path == '/api/scan':
+            if not _writes_allowed():
+                return self._send(409, _writes_blocked())
             # 重扫源包清单（重建 asset_manifest.json）。命令**写死在这里**，
             # 前端只发一个空 POST —— 白名单边界不因新增按钮而破。
             rid, err = start_job('重扫源包清单（scan_assets）', [], script='scripts/scan_assets.py')
             if err:
                 return self._send(409, {'error': err})
             return self._send(200, {'id': rid})
+        if u.path in ('/api/bgchars', '/api/bgrootnames', '/api/overrides') and not _writes_allowed():
+            return self._send(409, _writes_blocked())
         if u.path == '/api/bgchars':
             return self._send(200, bg_chars_save(body))
         if u.path == '/api/bgrootnames':
             return self._send(200, bg_roots_save(body))
         if u.path == '/api/newround':
+            if not _writes_allowed():
+                return self._send(409, _writes_blocked())
             return self._send(200, new_round())
         if u.path == '/api/overrides':
+            if not _writes_allowed():
+                return self._send(409, _writes_blocked())
             return self._send(200, overrides_save(body))
         if u.path != '/api/run':
             return self._send(404, {'error': 'not found'})
@@ -1405,6 +1468,8 @@ def cleanup_list(fresh=False):
 
 def cleanup_run(key, confirm):
     """执行一项清理。白名单 + 二次确认（unsafe 项要求 answer 原文 DELETE）。"""
+    if not _writes_allowed():
+        return None, _writes_blocked()['error']
     spec = next((t for t in _CLEAN_TARGETS if t['key'] == key), None)
     if not spec:
         return None, '未知的清理目标（白名单拒绝）'
@@ -1731,6 +1796,8 @@ def pending_overrides():
 
 def overrides_save(body):
     """写人工裁定正本（annotations/manual_overrides.json），逐条校验出处。"""
+    if not _writes_allowed():
+        return {'ok': False, **_writes_blocked()}
     try:
         if HERE not in sys.path:
             sys.path.insert(0, HERE)
