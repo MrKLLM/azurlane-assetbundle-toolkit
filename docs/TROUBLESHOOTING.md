@@ -13208,3 +13208,31 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 以本轮报告证据摘要生成 `.diag/review-hash-plan-sample-v4.json`：正好3项候选，全部待人工判断；报告明确 `complete=false`、`executable=false`、`not_authorized`，下载/覆盖均为 false。设备唯一身份仍未解决，因此这不是完整或可执行的生产更新计划，也不代表用户批准。没有下载、备份或覆盖。通用操作与判据见 `docs/WORKFLOWS.md WF-74`。
 
 **涉及文件**：`scripts/mumu_strict_adb.py`、`scripts/diag/verify_mumu_inventory_sizes.py`、`scripts/diag/test_mumu_strict_adb.py`、`scripts/diag/test_mumu_strict_inventory.py`、`docs/WORKFLOWS.md WF-73`、`PROJECT_STATUS.md §2.1`。
+
+**2026-12-12 Git hook 弹窗排查**：根因是 Windows 用户级 `core.autocrlf=true` 把 `scripts/git-hooks/*` 正本工作副本改成 CRLF，导致 Git for Windows 无法按 shebang 启动 `pre-commit`，转而弹出“选择应用打开”。起初复制活动副本无效，因为复制源本身仍是 CRLF。仓库级 `.gitattributes` 已为 hook 正本锁定 LF；从索引中的 LF blob 重建正本并重装共享副本后，SHA256 一致，`git ls-files --eol` 显示 `i/lf w/lf attr/text eol=lf`。用同一 shell 跑 hook 正反支路后，再实际做了一次中文诊断提交，未弹窗。未使用 `--no-verify`；仅更改 Git hooks/doc，不涉及游戏资产。
+
+通用复现/防护见 `docs/WORKFLOWS.md WF-75`。
+
+## §238 碧蓝航线资产安全更新阶段性交接（2026-12-12）
+
+**结论先行**：当前**不能安全执行游戏资产更新**。这不是继续点某个命令就能完成的状态；真实更新入口被有意锁住，尚未满足完整清单信任、设备唯一身份、计划与审批绑定及面板/恢复集成条件。不要运行旧 `mumu_sync.py sync --apply`、旧 `diff --list-out`、`update_pipeline.py --approve/--full`，不要直接 `adb pull` 到 `files/`。
+
+**已完成且可复用**（独立 worktree / 分支 `asset-safe-hardening`，仓库根 `.agents/worktrees/asset-safe-update/.agents/worktrees/asset-safe-hardening`）：
+- 旧路径+大小更新范围和覆盖入口保持关闭；`update_pipeline.SAFE_UPDATE_SCOPE_READY=False`，`scripts/diag/test_update_safety_guard.py` 等守卫通过。
+- 两遍设备/本地路径与大小核验：设备目录 50,675 文件；两遍路径摘要一致，远端/本地独立大小图对账。其结果不证明遍历无漏、快照原子或内容相同。
+- 三条经用户明确授权的路径 `aierwen_2 / bote / yingrui_4` 已于 12-12 在设备 `127.0.0.1:16384` 复读：当前检查点 `.diag/mumu-hash-authorized-v8.jsonl`；独立验证路径集合、记录摘要、印章通过。两边 SHA 不同；其中1条等大小、2条大小不同。仅字节差异，不证明画面变化或应该覆盖。
+- 当前离线草案 `.diag/review-hash-plan-sample-v4.json` 只含上述3条；`scope=sample, complete=false, executable=false, user_approval_status=not_authorized`，所有 `download_authorized/overwrite_authorized=false`。它是证据展示件，不是更新计划批准。
+- 单文件安全存储原型 `scripts/mumu_safe_store.py` 有合成事务日志、备份验证及恢复测试（目前只到模拟文件系统；没有下载器、设备身份或真实批量调用方）。
+- 证据/样本工具位于 `scripts/mumu_strict_{adb,inventory,hashscan}.py`、`scripts/mumu_safe_plan.py` 和 `scripts/diag/{run_authorized_hash_sample.py,verify_hash_report_against_checkpoint.py,build_review_hash_plan.py}`；hashscan、检查点与计划构建的合成测试通过。
+
+**未完成且阻止生产执行的条件**：
+1. **可信完整扫描**：两遍枚举及摘要仍由调用端/Android `find` 提供，无法证明没有权限缺失、排序/分页截断、特殊路径漏项或非原子快照；完整目录内容哈希（5,587个候选约6.04GB）未授权，没做。
+2. **设备唯一身份和审批**：serial/fingerprint/Android ID 可变化或仿冒，当前明确 `identity_is_unique=false`。plan_id 是无密钥哈希，不是签名。没有独立、一次性、绑定设备+清单+精确路径+操作+过期时间的用户批准凭据。
+3. **生产拉取/换入/恢复**：原型不下载、不接ADB写入，不负责并发占用设备、不具备操作系统原子 CAS；无 staged→验证→单项备份→换入→回读验证的生产闭环。
+4. **更新台接线**：面板/流水线受旧范围总闸保护，但样本计划未接入新执行模型；不能将解除旧闸当作更新功能完成。
+
+**已排除的捷径**：① 用版本字符串/设备序列号单独作身份；② 两遍列表相同即可认定完整；③ SHA 摘要就是用户批准；④ 三文件样本可推代表整库；⑤ 先运行旧 `sync --apply` 再补备份/恢复。均不足以给出安全授权。
+
+**下一位执行者建议顺序**：先在本分支提交本轮未提交的文档与钩子修复，核实 shared hooks LF 和 hook 正反测试；然后做纯离线规格/测试，定义信任边界和人工确认记录格式，再设计可信扫描器接入；在扫描来源、身份、审批、备份与恢复同时通过独立反向测试前，保持总闸关闭。若需要全库哈希，先向用户明确列出目标设备/文件数/预计读取量/影响，再另行获取授权。任何时候都不要扩大已有三样本授权。
+
+**最近提交**：`ba6ccac 完善显式哈希样本与审阅计划`；`b985e84 钩子路径诊断`。当前工作树还留有未提交改动和两个未跟踪临时诊断脚本，先检查 `git status`；不要把它们默认认作已提交成果。

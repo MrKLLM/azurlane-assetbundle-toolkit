@@ -6041,3 +6041,23 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：检查点是本地缓存，不是签名/来源证明/用户批准；摘要只防误接与意外损坏，不提供信任根。设备离线时不得换序列号、扩大授权或把历史缓存冒充新读取。检查点旧格式、截断或目录印章变化时失败关闭；如需重扫，另用新文件名，保留旧缓存供追查。工具返回设备不可达不能当作“样本无差异”。
 
 **涉及文件**：`scripts/mumu_strict_hashscan.py`、`scripts/diag/run_authorized_hash_sample.py`、`scripts/diag/verify_hash_report_against_checkpoint.py`、`scripts/diag/build_review_hash_plan.py`及对应三组测试、`docs/TROUBLESHOOTING.md §237`、`PROJECT_STATUS.md §2.1`。
+
+---
+
+### WF-75: Windows Git Hooks 固定 LF 并验证执行器（2026-12-12）
+
+**判据**：Git for Windows 在有空格的工作区路径下能直接以仓库 shell 启动共享 `pre-commit` 和 `commit-msg`；先对 LF 副本执行反向、正向闸门用例，再做不改内容的真实提交确认不弹“选择应用打开”。源码和活动副本都必须有 `#!/bin/sh` 的 LF 行尾，且 SHA256 相同。仓库 `.gitattributes` 对 `scripts/git-hooks/*` 固定 `text eol=lf`；独立检查 `scripts/diag/test_git_hook_lf.py` 验规则和实际字节。
+
+**踩坑记录**：`core.autocrlf=true` 会把 hook 工作副本转成 CRLF；活动 `.git/hooks/` 副本虽 LF，原先仓库正本自身已是 CRLF，所以手动覆盖副本仍会把坏 shebang 写回。不能只看 hook 文件存在，也不能把 Windows 弹窗理解为普通编辑器推荐；它表示执行器未能按脚本启动。钩子报错时不要用 `--no-verify`，应停止提交并检查 Git shell、文件行尾、钩子哈希与真实正反向行为。
+
+**涉及文件**：`.gitattributes`、`scripts/git-hooks/pre-commit`、`scripts/git-hooks/commit-msg`、`scripts/diag/test_git_hook_lf.py`。
+
+---
+
+### WF-76: 安全资产更新失败闭锁与接手边界（2026-12-12）
+
+**判据**：任何更新方案未同时通过可信完整清单、可验证设备身份、独立确认凭据、精确范围绑定、备份与恢复回归、真实入口总闸前，都必须保持 `SAFE_UPDATE_SCOPE_READY=False`，且无下载/覆盖动作。样本报告或哈希摘要只用于复核证据，不是审批。所有继续工作须从隔离分支开始，严禁把旧 `sync --apply`、旧 `diff --list-out`、CLI `--approve/--full` 或直接 ADB 当安全替代。
+
+**踩坑记录**：两遍相同清单并不证明遍历完整；无密钥 plan_id 不等于签名；serial/fingerprint/Android ID 不构成唯一设备信任根；模拟文件写入与备份测试不证明设备端到端安全。设备不可达或证据过期应停下，不允许用旧缓存冒充新测量，也不允许扩大三样本授权。
+
+**涉及文件**：`docs/TROUBLESHOOTING.md §238`、`PROJECT_STATUS.md §2.1`、`scripts/update_pipeline.py`、`scripts/mumu_safe_store.py`、`scripts/mumu_strict_inventory.py`、`scripts/mumu_strict_adb.py`。

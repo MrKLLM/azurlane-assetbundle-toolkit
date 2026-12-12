@@ -1,6 +1,6 @@
 # 碧蓝航线 AssetBundles 解包项目 — 进度总结
 
-> **生成时间**: 2026-12-12（安全更新进展，§232~237 / WF-67~74；裁定台见 §229~231）
+> **生成时间**: 2026-12-12（安全更新交接，§232~237 / WF-67~75；裁定台见 §229~231）
 现行做法：AGENTS.md「体量红线」改成**四项棘轮预算**（总行数 ≤460 / §6 ≤190 行 / 总字节 ≤96,000 / 最长单物理行 ≤4,800 字节，**字节口径**，非字符），由 `pre-commit` 新增的**闸 3** 在每次提交时量暂存区 blob 强制；绕行 `LINE_CHECK_SKIP=1`。装闸自测又抓到四个假绿灯（合规分支没触发、字符/字节口径混用、temp index 还原方向写反、退出码被管道吃掉），全记在 **§132 补二**；流程见 **WF-39**，红线为何会失效见 **§132**。
 > 结论知识见 `docs/TROUBLESHOOTING.md` / `docs/WORKFLOWS.md`；本文只留当前状态。核验见 **WF-39 / §132**。
 > **最近三轮**：立绘层序修复（§110/WF-27）｜磁盘盘点与备份闸（§111/WF-28）｜立绘画框修复并全量换入（§114/WF-29）｜背景库收官（§118~119/WF-33~34）｜3D宿舍页面与验证闭环（§128~131/WF-38）。细节已外迁A22~A27。
@@ -46,7 +46,7 @@ vgmstream/ffmpeg 钉在 `C:\Users\KLLM\AppData\Local`）⇒ **换盘符或换用
 | 设备核对 | 50,675路径/大小；3项样本于12-12复核 |
 | 安全状态 | 样本计划不可执行、未授权；全量哈希未获准，更新关闭 |
 
-扫描脚本 `scripts/scan_assets.py`；更新安全闸与单文件恢复原型分支独立。当前设备身份不唯一，哈希不同不等于视觉变化或覆盖建议。见 WF-69~74 / §233~237。
+扫描脚本 `scripts/scan_assets.py`；安全更新尚未接入生产。独立分支完成三样本只读哈希与不可执行审阅计划；设备身份不唯一，全量清单信任、审批绑定、批量换入/恢复、控制台接线未完成。更新总闸仍关闭，禁止直接ADB拉取或覆盖；交接见 `docs/TROUBLESHOOTING.md §238` / WF-74~75。
 > ✅ 2026-10-06 重建：上一份停在 06-19 的 86,849 / 26.62 GB（三个月没跑，且那批数里含已按类目删除的 dorm3d/island/char/ui）。新数与 `scripts/diag/check_disk_footprint.py` 独立量出的 71,393 **逐位吻合**（两套工具同一结论才算数）。⚠️ 顺带否掉我上一轮的一句话：这份 manifest **没有**"只扫一层"的缺陷（它的 `path` 用反斜杠，最深 9 层，20,407 条是嵌套包）——那条误判来自我用 `/` 数层级，属判据自身写错，见 §112。
 
 ### 2.2 立绘导出 ✅
@@ -143,7 +143,7 @@ vgmstream/ffmpeg 钉在 `C:\Users\KLLM\AppData\Local`）⇒ **换盘符或换用
 
 **可复用诊断/验证工具 `scripts/diag/`**：目录包含资产审计、浏览器验收、更新安全和控制台回归工具；具体可执行入口以目录脚本及 WF 文档为准。`scan_faces.py`/`make_face_cmp.py`（立绘审计）、`l2d_motion_audit.py`/`l2d_sweep.py`（Live2D动作审计）、`hit_verify.py`/`interact_verify.py`（真实交互回归）、`run_cg_export.py`（Spine导出）、`dedup_plan.py`/`dedup_apply.py`（硬链去重）、`pipeline_panel.py`与`panel_ui_probe.py`（更新控制台）、`check_diag_hygiene.py`（临时诊断卫生）。
 
-**文档与技能**：导航见 `README.md`、写入规则见 `AGENTS.md`；操作与历史见 `docs/DEV_LOG.md`、`docs/WORKFLOWS.md`、`docs/TROUBLESHOOTING.md`、`docs/ERRORS.log`、`docs/archive/`。项目技能正本在 `.agents/skills/`，做同类工作先查现有技能。
+**文档/技能**：入口见 `README.md`、规则见 `AGENTS.md`；操作记录在 `docs/`，项目技能在 `.agents/skills/`。
 
 **数据**：`asset_manifest.json`、`Output/dependency_manifest.json`(86,398 条官方依赖表)、`Output/WikiData/ship_data.json`、`Output/gallery_v2/index.json`、`Output/ship_meta.json`（4575；补记 16 + META 组表/联动 118/精锐裁定，§229~231，已换入）。
 
