@@ -6087,3 +6087,13 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：MuMu 模拟器没有可绑定硬件身份，且刷系统/换电脑会换模拟器 ⇒ "设备唯一身份"是**方向错误**而非证据不足，再多取证也拿不到（详见 §241）。移除一条要求时必须**用反例证明不是靠删要求凑通过**：加一条"身份不唯一仍可判可信"的回归测试，同时把被移除的要求换成仍可判的弱要求（身份唯一 → 来源已记录）。凡推翻既有结论，PROJECT_STATUS 就地标注「原句 + 已被什么推翻」，不静默改写。
 
 **涉及文件**：`scripts/mumu_trust_policy.py`、`scripts/diag/test_mumu_trust_policy.py`、`docs/TROUBLESHOOTING.md §241`、`PROJECT_STATUS.md §2.1`。验证：mumu 全家 15 组 176 项全绿。
+
+### WF-80: 全量内容比对的跑法与读法（2026-12-12）
+
+**判据**：① 先 `--probe` 拿 1–3 个明确路径计时（不枚举、不写检查点），用**稳态**单条耗时外推总量，别用首条；② 跑全量前确认**游戏已关闭**（进程数 0）且模拟器在线——关游戏不影响读文件（文件已落盘，ADB 直接读），作用是避免扫描期文件变动；③ 关游戏后**重跑一次 probe**，与关之前逐项比大小，确认退出时没有清理文件；④ `py -3 -B scripts/diag/run_full_hash_comparison.py --device <精确序列号> --full`，只读、可断点续跑；⑤ 判定看脚本自己打的 `SUMMARY full-hash-comparison PASS/FAIL` + 错误日志是否干净，**不拿退出码当证据**。
+
+**读报告**：`complete=false` 表示"未覆盖全部同路径文件"（只哈希同大小对），**不是没跑完**；要看 `same_size_candidate_count` 与 `full_same_path_count` 的差值才知道还差多少大小不同的对。
+
+**踩坑记录**：① 本执行环境会在命令结束时**清理进程树**，`Start-Process` 分离进程会被杀（零输出、无 traceback，按三分法判作废）；长跑要用**宿主托管的后台任务**；② `Start-Process -ArgumentList` 会拆散带空格的参数（`-c "a; b"` → `SyntaxError`），做存活测试时别用 `-c`，否则测试本身无效；③ `bote`/`yingrui_4` 这类两端大小不同的文件不属于同大小候选，probe 时要**两侧各自取大小**，不能拿本地大小当远端预期值。
+
+**涉及文件**：`scripts/diag/run_full_hash_comparison.py`、`scripts/mumu_strict_hashscan.py`、`docs/TROUBLESHOOTING.md §242`、`PROJECT_STATUS.md §2.1`。本次实测：50,675/75,952 文件，5,587 同大小对全哈希（同 5,314 / 异 273），耗时 1,477s。

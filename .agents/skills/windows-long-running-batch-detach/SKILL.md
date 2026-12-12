@@ -1,7 +1,7 @@
 ---
 name: windows-long-running-batch-detach
 description: 在 Windows 上用完全脱离宿主的分离进程跑长时本地批处理与回归脚本（数据导出、批量渲染、全量校验、CDP 回归），并正确判定它是否真的跑完。当单轮预计超过约 8 分钟，或出现「completed exit code 0 但输出行异常少」「跑一半没了」「后台任务自己结束」「批量任务超时被杀」时使用。覆盖宿主超时上限、shell 复合命令退出码遮蔽、Start-Process 隐藏窗口重定向、进度行轮询、崩溃/截断/完成的三分法判定。触发词：长时批处理、跑一半断了、后台超时、脱离进程、Start-Process、轮询日志、退出码 0 但没跑完。
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Windows 长时批处理：脱离宿主 + 真实完成判定
@@ -37,6 +37,16 @@ py scripts/diag/verify.py > .diag/_run.log; echo EXIT=$?; tail .diag/_run.log
 同理 `a && b`、`a; b`、管道 `a | tee`（取到的是 tee 的码）——末尾命令说了算。要真退出码，只能单独跑那一条并读它自己的退出码，或用规则 3 的 wrapper 读 `ExitCode`。
 
 ## 规则 3：完全脱离宿主启动
+
+⚠️ **先确认执行环境会不会清理进程树**（2026-12-12 实测）：有些宿主在**命令结束时杀掉整棵进程树**，
+此时 `Start-Process` 分离出去的进程会在下一条命令时消失——症状是**日志零输出、无 traceback、
+产物未建**，按规则 5 的三分法判「被外部截断」，这一轮**作废**。判据：先起一个**不依赖参数拼接**的
+短命探针（写进脚本文件，别用 `-c`，见下条），下一条命令里查它是否还活着；死了就改用**宿主托管的
+后台任务机制**，别再纠缠 `Start-Process`。
+
+⚠️ **存活测试别用 `-c`**：`Start-Process -ArgumentList` 会把带空格的代码串拆散
+（`-c "import time; time.sleep(90)"` → `SyntaxError: invalid syntax`），进程秒退——
+这种"失败"与进程树清理无关，**测试本身无效**，不能据此下结论。
 
 用 PowerShell `Start-Process`，stdout 与 stderr 各指独立文件（**不能指向同一个**，PowerShell 会直接报错），`-PassThru` 拿到 PID 落盘：
 
