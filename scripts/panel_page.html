@@ -1695,7 +1695,22 @@ body.boot .now>*:nth-child(8){animation-delay:.32s}
 body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
 @media (max-width:1080px){#bgpick{top:56px;right:16px}}
 
+#assetPreview{margin:auto;width:min(640px,92vw);max-height:85vh;padding:24px;border:1px solid var(--line2);
+  border-radius:12px;background:var(--card);color:var(--txt);line-height:1.6}
+#assetPreview::backdrop{background:#08122499}
+#assetPreview p{font-size:13px;margin:12px 0;color:var(--txt2)}
+#assetPreview summary{cursor:pointer;padding:6px 0;border-top:1px solid var(--line2)}
+#assetPreview summary span{float:right;font-variant-numeric:tabular-nums}
+#assetPreview pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
 </style></head><body>
+<dialog id="assetPreview" aria-labelledby="previewTitle">
+  <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
+  <h3 id="previewTitle">资产差异 · 只读预览</h3>
+  <p>对照缓存的设备清单与当前本地源包，不连接模拟器。文件变化不代表内容更新；不下载、不删除、不生成更新计划。</p>
+  <button id="previewScan" class="ghost">扫描本地源包</button>
+  <p id="previewStatus" role="status">请在本地文件稳定时扫描，可能需要几分钟。</p>
+  <div id="previewGroups"></div>
+</dialog>
 
 <!-- 背景四层（自下而上）：图 → 纸面遮罩（可被指针擦开）→ 工程网格 → 纸纹噪点。
      全部 pointer-events:none，不参与任何点击；具体机制见 CSS 末节「纸面之下」。 -->
@@ -1724,6 +1739,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
   <div class="act">
     <button id="bBg" class="ghost" title="B：背景（航路版画 / 海图 / 墨迹 / 素纸 / 自定义图片）" aria-expanded="false">背景</button>
     <button id="bBgLabel" class="ghost" title="新背景图人工标注：有角色 / 无角色（只列场景背景）">背景标注<b id="bgLabelN" class="bgdot" hidden></b></button>
+    <button id="bPreview" class="ghost" aria-haspopup="dialog">差异预览</button>
     <button id="bNew" class="ghost" title="归档本轮记录并回到第 1 步；不动 Output">新一轮</button>
     <button id="bSelf" class="ghost" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
     <button id="bDetail" class="ghost" title="D：展开证据（全部阶段 / 日志 / 对照表 / 指纹）">细节</button>
@@ -4437,7 +4453,33 @@ $('#bGallery').onclick=async()=>{
 $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
 /* 键位：这类界面要反复切步骤、反复跑同一件事，摸熟键盘比找按钮快。
    输入框里打字时一律不劫持。 */
+$('#bPreview').onclick=()=>$('#assetPreview').showModal();
+$('#previewScan').onclick=async function(){
+  const status=$('#previewStatus'), groups=$('#previewGroups');
+  this.disabled=true;
+  groups.replaceChildren();
+  status.textContent='正在读取本地文件，请稍候…';
+  try{
+    const res=await fetch('/api/asset-preview',{headers:{'X-Asset-Preview':'1'}});
+    const data=await res.json();
+    if(!res.ok || data.executable!==false || data.sample!==false) throw Error(data.error || '预览无效');
+    const frag=document.createDocumentFragment();
+    for(const group of Object.values(data.groups)){
+      const row=document.createElement('details'), head=document.createElement('summary');
+      const totals=document.createElement('span'), paths=document.createElement('pre');
+      totals.textContent=group.count.toLocaleString()+' 个 · '+(group.bytes/1048576).toFixed(2)+' MiB';
+      head.append(totals,group.label);
+      paths.textContent=group.examples.join('\n') || '无样本';
+      row.append(head,paths); frag.append(row);
+    }
+    groups.append(frag);
+    status.textContent='设备缓存最早修改时间：'+data.cache_time+'（非实时）。展开各组查看最多 3 个样本。';
+  }catch(err){status.textContent='无法预览：'+err.message;}
+  finally{this.disabled=false;}
+};
+
 document.addEventListener('keydown',e=>{
+  if($('#assetPreview').open) return;
   // e.target 不一定是元素（在 document 上 dispatch 时就是 document，没有 .matches）——
   // 上一版直接 e.target.matches(...) 抛异常，整条键位连同 Esc 一起失效，
   // 抽屉关不掉 ⇒ 那层全屏遮罩把"背景可见区"挤成 0 像素，五条背景判据跟着全塌。

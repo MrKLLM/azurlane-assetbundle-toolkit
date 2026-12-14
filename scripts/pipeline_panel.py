@@ -924,6 +924,9 @@ def gauge_safe(run, stages, fp=None):
 
 
 # ------------------------------------------------------------------ HTTP
+_preview_lock = threading.Lock()
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -946,6 +949,22 @@ class H(BaseHTTPRequestHandler):
             # 长驻旧标签页，验证它会自己刷到最新版（真实路径，不必手改内存变量）。
             asb = q.get('asbuild')
             return self._send(200, page_html(asb), 'text/html; charset=utf-8')
+        if u.path == '/api/asset-preview':
+            # 独立的只读诊断，不刷新阶段、不写范围，也不接受客户端指定目录。
+            if self.headers.get('X-Asset-Preview') != '1' or u.query:
+                return self._send(400, {'error': '请从面板启动差异预览'})
+            if not _preview_lock.acquire(blocking=False):
+                return self._send(409, {'error': '已有预览正在运行，请稍后再试'})
+            try:
+                if HERE not in sys.path:
+                    sys.path.insert(0, HERE)
+                from diag.manifest_delta import preview
+                report = preview(ROOT)
+            except (OSError, ValueError) as exc:
+                return self._send(422, {'error': '预览中止，请核对本地清单、台账和文件：' + str(exc)})
+            finally:
+                _preview_lock.release()
+            return self._send(200, report)
         if u.path == '/api/state':
             refresh_states()
             err = ''

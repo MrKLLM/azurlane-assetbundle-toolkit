@@ -6107,3 +6107,13 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：① `mumu_sync.split_archived()` 用「设备大小 == 台账归档时大小」判归档，rebuild 让它**集体失效**——实测 14,227 个候选里只认出 58 个已归档，12,167 个台账内的包被当成新版本要重拉（`|Δ| ≤ 1 KB` 占 68.1%）。② 清单路径命名空间要**实测**不要假设：8 个分片各抽 3 条，设备上 `AssetBundles/<清单路径>` 全部存在，才排除「命名空间不一致」这条假设。③ 抽样比内容时**按顺序配对会误报**——同一组纹理打包顺序互换时逐位配对会报「不同」，要按内容哈希集合比。④ 报「新增」时先拆**真新增 / 台账归档 / rebuild 假象**三类，混成一个数会把 5.20 GiB 说成「这次更新带来的」，实际真新增只有 2,002 个 / 1.46 GiB（其中 3D 宿舍 1,616 个 / 1.30 GiB）。
 
 **涉及文件**：`files/hashes*.csv`（设备 8 分片 / 本地 9 分片）、`scripts/mumu_sync.py`（`split_archived` L263-269）、`ledger/pruned.json`、`docs/TROUBLESHOOTING.md §243`、`PROJECT_STATUS.md §2.1`。本次实测：清单驱动 65s（零设备 I/O、不需关游戏）vs 逐文件读设备 1,477s，结果与独立 SHA-256 审计交叉验证**完全一致**（同 5,314 / 异 273）。
+
+### WF-82: 更新台离线差异预览（方案 D，2026-12-14）
+
+**判据**：重启资产更新控制台服务，打开「差异预览」→「扫描本地源包」。仅读取已有设备缓存 8 分片、本地历史 9 分片、schema 1 归档台账及本地实盘；不连接模拟器。仅文件稳定时手动运行，面板显示最早分片修改时间，不代表实时版本。每组最多显示三个路径；体积按设备字节计，仅本地组按本地计。先用 `py -3 -B scripts/diag/manifest_delta.py --sample activitybanner/meta_entrance_970115 --sample char/22 --sample cue/se-skin.b` 核对三类，确认后再扫全盘。离线回归：`py -3 -B scripts/diag/test_manifest_delta.py`。
+
+本地缺失时先按路径查主动归档（大小仅作分组），再查历史清单（旧路径缺失待核实），余下才是新增候选，单列 dorm3d。已有文件即使台账中有旧记录也按实盘处理；等长才读 MD5。字节不同且新旧清单相同则保护，否则待验内容。仅本地存在不等于可删。所有组都不能发布为同步范围。
+
+**踩坑记录**：本地历史清单不能替代目录枚举；读失败、缺分片、台账坏、大小写冲突均中断，不能回退为空台账。清单完整性及新鲜度没有独立认证，预览不能判断所有包是否只是重打包。旧 diff --list-out 继续拒绝，面板只按点击请求独立接口，不走轮询或签字链。
+
+**涉及文件**：scripts/diag/manifest_delta.py（由原 _manifest_delta.py 重构，移除固定盘符、缓存写回及“差异即下载”假设）、scripts/diag/test_manifest_delta.py、scripts/pipeline_panel.py、scripts/panel_page.html、ledger/pruned.json、.diag/manifest-device/、files/hashes*.csv。
