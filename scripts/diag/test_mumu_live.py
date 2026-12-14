@@ -1,0 +1,208 @@
+"""Run the real panel, publisher and rollback on private assets with fake MuMu."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import pipeline_panel as panel
+import mumu_live as live
+import mumu_publish
+
+
+def evidence(b):
+    return len(b), hashlib.md5(b).hexdigest()
+
+
+class FakeDevice:
+    serial = '127.0.0.1:16384'
+
+    def __init__(self):
+        self.files = {'props/new': b'new', 'props/same': b'pack2', 'props/edit': b'edit2',
+                      'props/gone': b'gone', 'props/mod': b'device', 'dorm3d/new': b'new',
+                      'ui/missing': b'x', 'props/pruned': b'changed'}
+        self.version = '1'
+
+    def snapshot(self):
+        return {n: evidence(b) for n, b in self.files.items()}, {'stamp': self.version}
+
+    def check(self, hashes):
+        if hashes['stamp'] != self.version:
+            raise ValueError('version changed')
+
+    def read(self, rel, size):
+        return self.files[rel.removeprefix('AssetBundles/')]
+
+    def verify(self, rows):
+        for name, sha in rows.items():
+            if live._sha(self.read(name, 0)) != sha:
+                raise ValueError('changed bytes')
+
+
+def extract(data):
+    signature = 'same' if data.startswith(b'pack') else live._sha(data)
+    return [(('TextAsset', 'demo', signature), 'txt', data)], []
+
+
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.ab = self.root / 'files/AssetBundles'
+        (self.ab / 'props').mkdir(parents=True)
+        old = {'props/edit': b'edit1', 'props/same': b'pack1', 'props/mod': b'oldold'}
+        for name, data in old.items():
+            (self.ab / name).write_bytes(data)
+        (self.ab / 'props/mod').write_bytes(b'modded')
+        old['props/gone'] = b'gone'
+        for shard in live.delta.SHARDS | {'hashes-cipher.csv'}:
+            (self.ab.parent / shard).write_text(''.join(
+                f'{n},{len(b)},{evidence(b)[1]}\n' for n,b in old.items()))
+        self.book = self.root / 'ledger/pruned.json'
+        self.book.parent.mkdir()
+        self.book.write_text('{"schema":1,"pruned":{"AssetBundles/props/pruned":[500,"",""]}}')
+        self.device = FakeDevice()
+        self.manager = live.LiveUpdate(self.root, lambda _: self.device)
+        self.addCleanup(self.manager.clear)
+        self.enterContext(patch.object(panel, 'ROOT', str(self.root)))
+        self.enterContext(patch.object(panel, '_live_update', self.manager))
+        self.enterContext(patch.object(live.isolated, '_extract', side_effect=extract))
+
+    def post(self, action, origin='http://127.0.0.1:8788', expected=200, **body):
+        handler = object.__new__(panel.H)
+        handler.server = SimpleNamespace(server_port=8788)
+        handler.path = '/api/live-update'
+        raw = json.dumps(dict(action=action, **body)).encode()
+        handler.rfile = io.BytesIO(raw)
+        handler.headers = {'Host': '127.0.0.1:8788', 'Origin': origin, 'X-Live-Update': 'v1',
+                           'Content-Length': str(len(raw))}
+        handler._send = lambda code, data: (code, data)
+        code, result = handler.do_POST()
+        self.assertEqual(code, expected, result)
+        return result
+
+    def stage(self, changed=False):
+        scan = self.post('check', serial='', prefix='props/' if changed else '', changed=changed)
+        return self.post('stage', scan_id=scan['scan_id'], selected=list(range(len(scan['rows']))))
+
+    def install(self, review, expected=200):
+        pid = review['plan_id']
+        return self.post('apply', plan_id=pid, confirm=pid[:8], token=review['token'], expected=expected)
+
+    def test_new_and_next_revision(self):
+        review = self.stage()
+        self.assertEqual(review['paths'], ['AssetBundles/props/new'])
+        self.assertFalse((self.ab/'props/new').exists())
+        self.install(review)
+        self.install(review, 422)
+        self.device.files['props/new'] = b'newer'
+        scan = self.post('check', serial='', prefix='props/new', changed=True)
+        second = self.post('stage', scan_id=scan['scan_id'], selected=[0])
+        self.install(second)
+        self.assertEqual((self.ab/'props/new').read_bytes(), b'newer')
+        for report in (second, review):
+            pid = report['plan_id']
+            self.assertEqual(self.post('status')['committed'], pid)
+            self.post('rollback', plan_id=pid, confirm=pid[:8])
+        self.assertFalse((self.ab/'props/new').exists())
+        self.assertIsNone(mumu_publish.latest(self.root))
+
+    def test_update_protect_and_restore(self):
+        review = self.stage(True)
+        self.assertEqual(review['paths'], ['AssetBundles/props/edit'])
+        self.assertEqual({k for k,_ in review['skipped']}, {'props/mod','props/same'})
+        self.install(review)
+        pid = review['plan_id']
+        self.assertEqual((self.ab/'props/edit').read_bytes(), b'edit2')
+        self.assertEqual((self.ab/'props/mod').read_bytes(), b'modded')
+        self.assertTrue((self.root/'Output/gallery_v2/asset_updates'/pid/'index.html').is_file())
+        self.post('rollback', plan_id=pid, confirm=pid[:8])
+        self.assertEqual((self.ab/'props/edit').read_bytes(), b'edit1')
+
+    def test_audio_tracks_and_rollback(self):
+        self.device.files['cue/song.b'] = b'acb'
+        tracks = [(('Audio', str(i), 'hash'), 'wav', b'RIFF'+bytes([i])) for i in range(2)]
+        with patch.object(live, '_audio', return_value=(tracks, [])):
+            scan = self.post('check', prefix='cue/', serial='', changed=False)
+            review = self.post('stage', scan_id=scan['scan_id'], selected=[0])
+        self.install(review)
+        pid = review['plan_id']
+        gallery = self.root / 'Output/gallery_v2/asset_updates' / pid
+        self.assertEqual(len(list(gallery.glob('assets/*.wav'))), 2)
+        self.assertEqual((gallery/'index.html').read_text(encoding='utf8').count('<audio'), 2)
+        self.post('rollback', plan_id=pid, confirm=pid[:8])
+        self.assertFalse((self.ab/'cue/song.b').exists())
+        with self.assertRaises(ValueError):
+            live._audio(b'corrupt')
+
+    def test_selection_survives_multidevice_ambiguity_only_with_serial(self):
+        with patch.object(live, 'instances', return_value=['127.0.0.1:16384','127.0.0.1:16416']), \
+                patch.object(live, '_run', side_effect=AssertionError('must not connect')):
+            for serial in ('', '127.0.0.1:10000', 'external'):
+                with self.assertRaises(ValueError):
+                    live.Device(serial)
+
+    def test_expired_stage(self):
+        review = self.stage()
+        self.manager.review['expires'] = 0
+        self.install(review, 422)
+        self.assertFalse((self.ab/'props/new').exists())
+
+    def test_request_guards(self):
+        self.post('status', origin='https://example.org', expected=403)
+        self.post('check', prefix='', serial='', changed=True, expected=422)
+        self.post('apply', root='other', expected=400)
+        scan = self.post('check', prefix='', serial='', changed=False)
+        for bad in ([], [True], [-1], [0,0], ['props/edit']):
+            self.post('stage', scan_id=scan['scan_id'], selected=bad, expected=422)
+        review = self.stage()
+        self.install(dict(review, token='x'*64), 422)
+        self.post('apply', plan_id=review['plan_id'], token=review['token'], confirm='wrong', expected=422)
+        self.post('cancel')
+        self.install(review, 422)
+        self.assertFalse((self.ab/'props/new').exists())
+
+    def test_changes_after_review(self):
+        review = self.stage()
+        self.device.version='2'
+        self.install(review,422)
+        review = self.stage()
+        self.device.files['props/new']=b'now'
+        self.install(review,422)
+        review = self.stage()
+        self.book.write_bytes(self.book.read_bytes()+b' ')
+        self.install(review,422)
+        review = self.stage()
+        Path(self.manager.review['items'][0]['stage']).write_bytes(b'bad')
+        self.install(review,422)
+        review = self.stage()
+        self.manager.review['gallery'][0]['new']='0'*64
+        self.install(review,422)
+        self.assertFalse((self.ab/'props/new').exists())
+
+    def test_local_change_during_review(self):
+        review = self.stage(True)
+        (self.ab/'props/edit').write_bytes(b'third party')
+        self.install(review,422)
+        self.assertEqual((self.ab/'props/edit').read_bytes(), b'third party')
+
+    def test_device_file_set(self):
+        dev = object.__new__(live.Device)
+        dev.serial = '127.0.0.1:16384'
+        dev.read = lambda *args: b'props/test,1,' + b'1'*32 + b'\n'
+        dev.check = lambda *_: None
+        for raw in (b'AssetBundles/props/test\0', b'AssetBundles/props/other\0__END__',
+                    b'AssetBundles/props/test\0AssetBundles/props/test\0__END__'):
+            dev.command = lambda *args: raw
+            with self.assertRaises(ValueError):
+                dev.snapshot()
+
+
+if __name__ == '__main__':
+    unittest.main()

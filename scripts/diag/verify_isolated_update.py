@@ -66,6 +66,40 @@ def fixture(root):
 
 
 def check_browser(url, tmp, before, after):
+    def verify(call, wait, downloads):
+        result = call('Runtime.evaluate', awaitPromise=True, returnByValue=True, userGesture=True,
+                      expression="""(async()=>{
+            const get=id=>document.getElementById(id);
+            get('bPreview').click();
+            const btn=get('packageBuild');btn.closest('details').open=true;
+            if(get('packageNew').checked)get('packageNew').click();
+            await new Promise(resolve=>{
+              const obs=new MutationObserver(()=>{if(!btn.disabled){obs.disconnect();resolve();}});
+              obs.observe(btn,{attributes:true,attributeFilter:['disabled']});btn.click();
+            });
+            return get('previewStatus').textContent;
+        })()""")
+        assert '已请求下载' in result['result'].get('value', ''), result
+        event = wait(lambda m: m.get('method') == 'Browser.downloadProgress'
+                     and m['params']['state'] in ('completed', 'canceled'))
+        assert event['params']['state'] == 'completed'
+        archive, = downloads.glob('*.zip')
+        with ZipFile(archive) as z:
+            assert z.testzip() is None
+            report = json.loads(z.read('report.json'))
+            assert report['exported'] == 2 and report['executable'] is False
+            change, same, added = report['items']
+            assert z.read(change['folder'] + '/previous.bundle') == before[change['path']]
+            assert z.read(change['folder'] + '/new.bundle') == after[change['path']]
+            assert 'folder' not in same and '一致' in same['status']
+            assert z.read(added['assets'][0]['file']).startswith(b'\x89PNG')
+            assert z.read(change['assets'][0]['file']) != b'synthetic previous text'
+            assert added['assets'][0]['file'].encode() in z.read('index.html')
+            print('PASS', result['result']['value'], [r['status'] for r in report['items']])
+    run_browser(url, tmp, verify)
+
+
+def run_browser(url, tmp, verify):
     downloads = tmp / 'download'
     downloads.mkdir()
     proc = subprocess.Popen([paths.CHROME, '--headless', '--disable-gpu', '--no-first-run',
@@ -101,35 +135,7 @@ def check_browser(url, tmp, before, after):
         call('Browser.setDownloadBehavior', behavior='allow', downloadPath=str(downloads), eventsEnabled=True)
         call('Page.navigate', url=url)
         wait(lambda m: m.get('method') == 'Page.loadEventFired')
-        result = call('Runtime.evaluate', awaitPromise=True, returnByValue=True, userGesture=True,
-                      expression="""(async()=>{
-            const get=id=>document.getElementById(id);
-            get('bPreview').click();
-            const btn=get('packageBuild');btn.closest('details').open=true;
-            if(get('packageNew').checked)get('packageNew').click();
-            await new Promise(resolve=>{
-              const obs=new MutationObserver(()=>{if(!btn.disabled){obs.disconnect();resolve();}});
-              obs.observe(btn,{attributes:true,attributeFilter:['disabled']});btn.click();
-            });
-            return get('previewStatus').textContent;
-        })()""")
-        assert '已请求下载' in result['result'].get('value', ''), result
-        event = wait(lambda m: m.get('method') == 'Browser.downloadProgress'
-                     and m['params']['state'] in ('completed', 'canceled'))
-        assert event['params']['state'] == 'completed'
-        archive, = downloads.glob('*.zip')
-        with ZipFile(archive) as z:
-            assert z.testzip() is None
-            report = json.loads(z.read('report.json'))
-            assert report['exported'] == 2 and report['executable'] is False
-            change, same, added = report['items']
-            assert z.read(change['folder'] + '/previous.bundle') == before[change['path']]
-            assert z.read(change['folder'] + '/new.bundle') == after[change['path']]
-            assert 'folder' not in same and '一致' in same['status']
-            assert z.read(added['assets'][0]['file']).startswith(b'\x89PNG')
-            assert z.read(change['assets'][0]['file']) != b'synthetic previous text'
-            assert added['assets'][0]['file'].encode() in z.read('index.html')
-            print('PASS', result['result']['value'], [r['status'] for r in report['items']])
+        verify(call, wait, downloads)
         ws.send(json.dumps(dict(id=99, method='Browser.close')))
         ws.close()
         proc.wait(timeout=8)

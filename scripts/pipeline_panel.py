@@ -925,6 +925,7 @@ def gauge_safe(run, stages, fp=None):
 
 # ------------------------------------------------------------------ HTTP
 _preview_lock = threading.Lock()
+_live_update = None
 
 
 class H(BaseHTTPRequestHandler):
@@ -949,6 +950,8 @@ class H(BaseHTTPRequestHandler):
             # 长驻旧标签页，验证它会自己刷到最新版（真实路径，不必手改内存变量）。
             asb = q.get('asbuild')
             return self._send(200, page_html(asb), 'text/html; charset=utf-8')
+        if u.path.startswith('/live-gallery/'):
+            return self._live_gallery(u.path)
         if u.path == '/api/asset-preview':
             return self._asset_preview(u)
         if u.path == '/api/state':
@@ -1141,6 +1144,98 @@ class H(BaseHTTPRequestHandler):
             _preview_lock.release()
         return self._send(200, report)
 
+    def _live_gallery(self, route):
+        from pathlib import Path
+        match = re.fullmatch(r'/live-gallery/([a-f0-9]{64})/(index[.]html|report[.]json|assets/[0-9]+-[0-9]+[.](?:png|txt|wav))', route)
+        if not match:
+            return self._send(404, {'error': '未找到该增量画廊'})
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import mumu_safe_store as store
+        import mumu_publish
+        pid, name = match.groups()
+        try:
+            if mumu_publish.committed(Path(ROOT)) != pid:
+                return self._send(409, {'error': '正在更新或该批次不是当前增量画廊'})
+            target = Path(ROOT) / 'Output/gallery_v2/asset_updates' / pid / name
+            store._check_dirs(target.parent)
+            stream, _ = store._opened_file(target)
+            with stream:
+                raw = stream.read()
+        except (OSError, ValueError, store.StoreError):
+            return self._send(404, {'error': '画廊未发布或已撤销'})
+        self.send_response(200)
+        self.send_header('Content-Type', {'.png': 'image/png', '.txt': 'text/plain', '.wav': 'audio/wav',
+                         '.json': 'application/json', '.html': 'text/html; charset=utf-8'}[target.suffix])
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        self.send_header('Content-Length', str(len(raw)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _live_action(self):
+        global _live_update
+        from pathlib import Path
+        # No cross-site calls or arbitrary paths. Only the panel's loopback origin.
+        host = '127.0.0.1:' + str(self.server.server_port)
+        if (self.headers.get('Host') != host or self.headers.get('Origin') != 'http://' + host
+                or self.headers.get('X-Live-Update') != 'v1' or self.headers.get('Transfer-Encoding')
+                or self.path != '/api/live-update'):
+            return self._send(403, {'error': '请从控制台本机地址操作'})
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        from mumu_strict_inventory import _unique_object
+        from mumu_live import LiveUpdate
+        import mumu_publish
+        try:
+            n = int(self.headers.get('Content-Length', '0'))
+            if not 0 < n <= 32768:
+                raise ValueError
+            body = json.loads(self.rfile.read(n).decode(), object_pairs_hook=_unique_object)
+            action = body.pop('action')
+            allowed = {'check': {'serial', 'prefix', 'changed'}, 'stage': {'scan_id', 'selected'},
+                       'apply': {'plan_id', 'token', 'confirm'}, 'rollback': {'plan_id', 'confirm'},
+                       'status': set(), 'cancel': set()}
+            if set(body) != allowed[action]:
+                raise ValueError
+        except (TypeError, AttributeError, KeyError, ValueError, RecursionError):
+            return self._send(400, {'error': '更新请求无效'})
+        # A status request issued on opening the dialog must not race the first click.
+        if action == 'status':
+            if _preview_lock.locked():
+                return self._send(200, {'busy': True, 'progress': getattr(_live_update, 'progress', '')})
+            try:
+                return self._send(200, {'busy': False, 'latest': mumu_publish.latest(Path(ROOT)),
+                                        'committed': mumu_publish.committed(Path(ROOT))})
+            except ValueError as exc:
+                return self._send(409, {'error': str(exc)})
+        if not _preview_lock.acquire(blocking=False):
+            return self._send(409, {'error': '已有更新或预览正在运行'})
+        try:
+            if _live_update is None:
+                _live_update = LiveUpdate(ROOT)
+            if action == 'cancel':
+                _live_update.clear()
+                result = {'cancelled': True}
+            elif action == 'rollback':
+                pid = body['plan_id']
+                if (not isinstance(pid, str) or not re.fullmatch('[0-9a-f]{64}', pid)
+                        or body['confirm'] != pid[:8] or pid != mumu_publish.latest(Path(ROOT))):
+                    raise ValueError('仅可撤销最后一个批次，确认码必须匹配')
+                _live_update.clear()
+                _live_update.progress = '正在恢复上一次更新…'
+                result = mumu_publish.rollback(Path(ROOT), pid)
+            else:
+                result = getattr(_live_update, action)(**body)
+        except Exception as exc:
+            return self._send(422, {'error': str(exc) or type(exc).__name__})
+        finally:
+            if _live_update is not None:
+                _live_update.progress = ''
+            _preview_lock.release()
+        return self._send(200, result)
+
     def _isolated_package(self):
         # No request-supplied paths, upload or writes to the application data tree.
         import shutil
@@ -1176,6 +1271,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == '/api/live-update':
+            return self._live_action()
         if u.path == '/api/isolated-package':
             return self._isolated_package()
         if u.path == '/api/asset-preview':

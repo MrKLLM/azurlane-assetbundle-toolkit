@@ -6135,3 +6135,16 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：清单只有摘要不能还原包体，必须提供本地镜像。归档和限制路径按安全计划排除；缺失但历史存在不算新增；本地不匹配历史先保护。先用 py -3 -B scripts/diag/test_isolated_update.py，另用 py -3 -B scripts/diag/verify_isolated_update.py 跑真实 Chrome（依赖 UnityPy、websocket-client 和 .diag/sample_diff2/ 三样本）。验收看下载完成事件、ZIP 回读和产物，不仅看按钮提示。
 
 **涉及文件**：scripts/isolated_update.py、scripts/diag/manifest_delta.py、scripts/mumu_safe_store.py、scripts/pipeline_panel.py、scripts/panel_page.html、上述两份验证脚本。
+
+### WF-85: MuMu 实时更新、按批确认和逆序撤销（2026-12-14）
+
+**判据**：游戏更新结束后保持模拟器运行，停止并行写入，重启「启动资产更新控制台.bat」，从 127.0.0.1 的面板顶部点击「实时更新」（不是旧流水线的拉包，也不是「差异预览」）。单实例自动识别，多个实例按提示填 MuMu 的实际回环地址。不需要提供镜像或手选 CSV。检查更新 → 选择路径 → 下载并核验 → 复核路径、跳过原因及增量数量 → 输入显示的 8 位批次码确认正式更新。暂存 30 分钟有效，服务重启、放弃、重新检查均不复用原批次。阶段耗时取决于磁盘和设备；请勿中途关闭窗口。
+
+- 默认普通新增：缺失先按归档意图、历史清单与已发布基线分流，排除 dorm3d 和本地缺失的 char/island/ui。已归档但重新出现在实盘的保守排除。已有包复核须给前缀（如 paintingface/），不按 1 KiB 容差跳过。与历史或最近提交基线不符的本地修改受保护。只替换已证明支持的纹理、文本或音频变化，不能证明内容相同的复杂对象不自动覆盖。单批 ≤500 项 / 512 MiB，单包 ≤128 MiB，暂存产物 ≤2 GiB；范围很大时按前缀拆批。
+- 来源：管理器返回的本机实例，8 份设备清单原字节摘要、独立 find 路径集合和终止符、每包长度与 MD5、所选源包 SHA-256 再读；确认前复验设备、清单、台账、已提交基线与暂存签名。清单本身不是签字。只允许同源请求，服务端绑定本批源包和画廊路径、摘要、实例及一次性令牌。批次码用于人工复核，不是用户身份认证。旧范围及旧 sync --apply 仍拒绝。
+- 目标：项目 files/AssetBundles/ 与 Output/gallery_v2/asset_updates/<批次>/。面板打开本批增量画廊及报告；PNG / 文本 / 多轨 WAV 按数字路径落地，模型布局等无独立预览的新增 Unity 源包只安装原件。**不自动重建旧主画廊的整套立绘、Spine、Live2D、配置及角色索引**。发布后的新基线由已提交事务叠加，不伪造本地历史清单。
+- **承重目录 .diag/live-updates/ 不得清理**：持久保存发布清单、原件备份及正反向日志，跨重启可在同一界面「撤销批次」，按后进先出恢复旧文件并撤销本批新增。备份损坏、文件归属不明、第三方变更或异常断电时保留现场，先处理「恢复中断批次」，勿手删日志或强行启动下一批。要求用户独占工作树，进程锁不是跨程序文件系统事务。
+
+**踩坑记录**：MuMu 单开时 info 返回单对象，不能按多开映射取第一个设备；不能依赖之前已连接的地址。只看按钮提示不足以证明成功，须回读画廊实际内容并验证撤销。切勿把已签字过期的旧增量列表接回生产。
+
+**涉及文件**：scripts/mumu_live.py、scripts/mumu_publish.py、scripts/pipeline_panel.py、scripts/panel_page.html、scripts/isolated_update.py、scripts/mumu_approval.py、scripts/mumu_safe_store.py、scripts/diag/test_mumu_live.py、scripts/diag/test_mumu_publish.py、scripts/diag/verify_mumu_live.py（py -3 -B scripts/diag/verify_mumu_live.py --device 127.0.0.1:16384，临时根、真实浏览器、最多 3 个 activitybanner 样本）。

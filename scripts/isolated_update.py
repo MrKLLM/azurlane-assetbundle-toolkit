@@ -123,7 +123,10 @@ def _local(files, name):
     return _read(path)
 
 
-def _write_index(z, report):
+def _write_index(z, report, *, live=False):
+    heading = '本次更新画廊' if live else '隔离增量画廊'
+    note = ('本批纹理、文本与音频，不代表角色合成或完整动画。' if live
+            else '只比较纹理和文本，不代表整个包相同。未更新正式目录。')
     rows = []
     for item in report['items']:
         links = []
@@ -132,14 +135,16 @@ def _write_index(z, report):
             title = html.escape(asset['name'])
             if url.endswith('.png'):
                 links.append(f'<a href="{url}"><img loading="lazy" src="{url}" alt="{title}"></a>')
+            elif url.endswith('.wav'):
+                links.append(f'<p>{title} <audio controls preload="none" src="{url}"></audio></p>')
             else:
                 links.append(f'<a download href="{url}">{title} · 文本</a>')
         rows.append('<section><b>' + html.escape(item['path']) + '</b> · '
                     + html.escape(item['status']) + '<div>' + ''.join(links) + '</div></section>')
-    z.writestr('index.html', '<!doctype html><meta charset="utf-8"><title>隔离增量画廊</title>'
+    z.writestr('index.html', f'<!doctype html><meta charset="utf-8"><title>{heading}</title>'
                '<style>body{max-width:960px;margin:auto;background:#faf7ed;color:#24221e;font:16px/1.8 sans-serif}'
                'section{padding:14px;border-top:1px solid #ccc;overflow-wrap:anywhere}img{max-width:260px;max-height:300px}</style>'
-               '<h1>隔离增量画廊</h1><p>只比较纹理和文本，不代表整个包相同。未更新正式目录。</p>' + ''.join(rows))
+               f'<h1>{heading}</h1><p>{note}</p>' + ''.join(rows))
     z.writestr('report.json', json.dumps(report, ensure_ascii=False, indent=2))
 
 
