@@ -1705,7 +1705,7 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
 </style></head><body>
 <dialog id="assetPreview" aria-labelledby="previewTitle">
   <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
-  <h3 id="previewTitle">资产差异 · 只读预览</h3>
+  <h3 id="previewTitle">资产差异 · 只读预览与隔离更新</h3>
   <p>默认离线使用旧缓存。可选择同一版本的 8 份设备清单，仅本次使用，不替换缓存。文件变化不等于内容更新。</p>
   <fieldset id="previewInputs" style="border:1px solid var(--line);padding:12px;margin-bottom:12px">
     <legend>清单来源与核对</legend>
@@ -1717,6 +1717,13 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
     <p>只查询清单指纹，不连接新实例、不拉取文件。核对失败即停止，不回退到旧结果。</p>
   </fieldset>
   <button id="previewScan" class="ghost">扫描本地源包</button>
+  <details style="margin-top:12px">
+    <summary>隔离更新 · 生成可下载的增量包</summary>
+    <p>把可信本地副本放入 <code>.diag/update-inbox/</code>：根目录放 8 份设备清单，<code>AssetBundles/</code> 下放源包，保持原相对路径。也可在启动前设置 AL_UPDATE_SOURCE 指向已有镜像。筛选后每批不超过 2 GiB，单包不超过 128 MiB。</p>
+    <p>使用该目录的清单，不使用上方手选文件。可沿用模拟器核对。只处理新增或确有纹理、文本差异的包；其他对象列入报告。解压后打开 index.html，不要覆盖游戏或项目目录。</p>
+    <label><input id="packageNew" oninput="resetPreview()" type="checkbox" checked> 只导出普通新增（完整镜像建议勾选；取消后比较本批已有包）</label>
+    <button type="button" class="ghost" id="packageBuild">生成隔离增量包</button>
+  </details>
   <p id="previewStatus" role="status">请在本地文件稳定时扫描，可能需要几分钟。</p>
   <div id="previewGroups"></div>
 </dialog>
@@ -4494,6 +4501,7 @@ $('#previewScan').onclick=async function(){
   this.disabled=true;
   groups.replaceChildren();
   $('#previewInputs').disabled=true;
+  $('#packageBuild').disabled=true;
   status.textContent='正在核对清单和本地文件，请稍候…';
   try{
     const res=await fetch('/api/asset-preview',await previewRequest());
@@ -4513,7 +4521,29 @@ $('#previewScan').onclick=async function(){
     const check=data.checked_serial?'扫描前后均与 '+data.checked_serial+' 清单一致':'离线，未核对设备';
     status.textContent=source+' · '+data.device_count.toLocaleString()+' 条 · '+check+'。仅供预览，不是更新计划。';
   }catch(err){status.textContent='无法预览：'+err.message;}
-  finally{this.disabled=false; $('#previewInputs').disabled=false;}
+  finally{this.disabled=false; $('#previewInputs').disabled=false; $('#packageBuild').disabled=false;}
+};
+$('#packageBuild').onclick=async function(){
+  const status=$('#previewStatus');
+  $('#previewGroups').replaceChildren();
+  this.disabled=$('#previewScan').disabled=$('#previewInputs').disabled=$('#packageNew').disabled=true;
+  status.textContent='正在校验本批本地副本、比较内容并生成增量包…';
+  try{
+    const headers={'X-Asset-Package':'isolated-v1','X-Asset-Mode':$('#packageNew').checked?'new':'batch'};
+    if($('#previewCheck').checked) headers['X-Asset-Serial']=$('#previewSerial').value.trim();
+    const r=await fetch('/api/isolated-package',{method:'POST',headers});
+    if(!r.ok) throw Error((await r.json()).error || '生成失败');
+    const blob=await r.blob();
+    if(blob.type!=='application/zip' || !blob.size || blob.size!==Number(r.headers.get('Content-Length')))
+      throw Error('收到的增量包不完整');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download='asset-update-'+Date.now()+'.zip';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    status.textContent='已请求下载：本批 '+r.headers.get('X-Asset-Supplied')+' 个，导出 '+r.headers.get('X-Asset-Exported')+' 个。其余见包内报告，正式目录未更改。';
+  }catch(err){status.textContent='未生成可用增量包：'+err.message;}
+  finally{this.disabled=$('#previewScan').disabled=$('#previewInputs').disabled=$('#packageNew').disabled=false;}
 };
 
 document.addEventListener('keydown',e=>{

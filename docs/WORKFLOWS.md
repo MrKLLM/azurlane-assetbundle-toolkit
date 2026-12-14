@@ -6125,3 +6125,13 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：过期、设备断开、分片缺失或多出、重复、摘要变化均停止，不降级为离线成功。更换输入清旧结果。「改用缓存」仅重置所选文件，不取消设备核对。不要选择本地多出的 hashes-cipher.csv。没有新清单时不能靠旧缓存生成新版本数据。
 
 **涉及文件**：scripts/diag/manifest_delta.py、scripts/diag/test_manifest_delta.py、scripts/pipeline_panel.py、scripts/panel_page.html；设备核对复用 scripts/mumu_strict_adb.py 和 scripts/paths.py。
+
+### WF-84: 控制台从本地镜像生成独立增量包（2026-12-14）
+
+**判据**：重启资产更新控制台 → 差异预览 → 隔离更新。仅使用操作者信任的只读本地副本，默认 .diag/update-inbox/ 或在启动面板前设置 AL_UPDATE_SOURCE 指向独立镜像根，不能与项目 files/ 重叠。根下是 WF-83 的 8 份设备清单及 AssetBundles/（全镜像或本批子集，保持相对路径）。不使用预览手选清单，可沿用 WF-83 的可选模拟器指纹双检。无需 ADB 拉取。先放 1–3 个包验证，再由用户确认批量。默认只处理历史未见、非归档、非限制类的普通新增；取消勾选后比较本批已有包。筛选后输入 ≤2 GiB，单包 ≤128 MiB，增量过大则拆批。
+
+**验收**：点击「生成隔离增量包」，浏览器下载 ZIP，解压到独立目录后看 index.html 和 report.json。数字目录由报告映射原路径，new.bundle 是新源包，previous.bundle 是已在临时目录反向安装并校验过的旧副本；实际源包、台账、正式画廊均不变。按名称、类型、像素尺寸和内容摘要的有重复多重集合比较 Texture2D / TextAsset，仅对新增或变化导出 PNG / 文本；其他对象列为未判定。未输出不等于没有真实更新，禁止把解压目录覆盖回项目。设备、历史清单、台账、已导出源包变化或恢复验证失败时丢弃整包；不会产生可执行生产计划。
+
+**踩坑记录**：清单只有摘要不能还原包体，必须提供本地镜像。归档和限制路径按安全计划排除；缺失但历史存在不算新增；本地不匹配历史先保护。先用 py -3 -B scripts/diag/test_isolated_update.py，另用 py -3 -B scripts/diag/verify_isolated_update.py 跑真实 Chrome（依赖 UnityPy、websocket-client 和 .diag/sample_diff2/ 三样本）。验收看下载完成事件、ZIP 回读和产物，不仅看按钮提示。
+
+**涉及文件**：scripts/isolated_update.py、scripts/diag/manifest_delta.py、scripts/mumu_safe_store.py、scripts/pipeline_panel.py、scripts/panel_page.html、上述两份验证脚本。

@@ -146,10 +146,7 @@ def _verify_device(serial, digests):
         raise ValueError('与设备不一致，请重新选择同一版本的完整清单：' + '、'.join(changed))
 
 
-def preview(root, *, samples=None, upload=None, serial=None):
-    root = Path(root)
-    cache = root / '.diag/manifest-device'
-    files = root / 'files'
+def device_snapshot(cache, upload=None, serial=None):
     if upload is None:
         shards = _shards(cache, SHARDS)
         oldest = min((cache / s).stat().st_mtime for s in SHARDS)
@@ -164,6 +161,13 @@ def preview(root, *, samples=None, upload=None, serial=None):
     digests = {k: hashlib.sha256(v).hexdigest() for k, v in shards.items()}
     if serial is not None:
         _verify_device(serial, digests)
+    return device, digests, stamp
+
+
+def preview(root, *, samples=None, upload=None, serial=None):
+    root = Path(root)
+    files = root / 'files'
+    device, digests, stamp = device_snapshot(root / '.diag/manifest-device', upload, serial)
     history = _parse(_shards(files, SHARDS | {'hashes-cipher.csv'}))
     archived = ledger(root / 'ledger/pruned.json')
     if samples is None:

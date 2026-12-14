@@ -1141,8 +1141,43 @@ class H(BaseHTTPRequestHandler):
             _preview_lock.release()
         return self._send(200, report)
 
+    def _isolated_package(self):
+        # No request-supplied paths, upload or writes to the application data tree.
+        import shutil
+        import tempfile
+        mode = self.headers.get('X-Asset-Mode', 'batch')
+        if (mode not in ('new', 'batch') or self.headers.get('X-Asset-Package') != 'isolated-v1'
+                or self.headers.get('Content-Length', '0') != '0'
+                or self.headers.get('Transfer-Encoding') or urlparse(self.path).query):
+            return self._send(400, {'error': '隔离更新只接受面板发起的无参数请求'})
+        if not _preview_lock.acquire(blocking=False):
+            return self._send(409, {'error': '另一次扫描或隔离更新正在运行'})
+        try:
+            if HERE not in sys.path:
+                sys.path.insert(0, HERE)
+            from isolated_update import build
+            with tempfile.TemporaryFile() as stream:
+                try:
+                    result = build(ROOT, stream, serial=self.headers.get('X-Asset-Serial'),
+                                   only_new=mode == 'new')
+                except ValueError as exc:
+                    return self._send(422, {'error': str(exc)})
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/zip')
+                self.send_header('Content-Length', str(os.fstat(stream.fileno()).st_size))
+                self.send_header('Content-Disposition', 'attachment; filename="asset-update.zip"')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Asset-Exported', str(result['exported']))
+                self.send_header('X-Asset-Supplied', str(result['supplied']))
+                self.end_headers()
+                shutil.copyfileobj(stream, self.wfile, length=1 << 20)
+        finally:
+            _preview_lock.release()
+
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == '/api/isolated-package':
+            return self._isolated_package()
         if u.path == '/api/asset-preview':
             return self._asset_preview(u, posted=True)
         n = int(self.headers.get('Content-Length', 0))
