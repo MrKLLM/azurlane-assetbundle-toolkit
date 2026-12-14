@@ -950,21 +950,7 @@ class H(BaseHTTPRequestHandler):
             asb = q.get('asbuild')
             return self._send(200, page_html(asb), 'text/html; charset=utf-8')
         if u.path == '/api/asset-preview':
-            # 独立的只读诊断，不刷新阶段、不写范围，也不接受客户端指定目录。
-            if self.headers.get('X-Asset-Preview') != '1' or u.query:
-                return self._send(400, {'error': '请从面板启动差异预览'})
-            if not _preview_lock.acquire(blocking=False):
-                return self._send(409, {'error': '已有预览正在运行，请稍后再试'})
-            try:
-                if HERE not in sys.path:
-                    sys.path.insert(0, HERE)
-                from diag.manifest_delta import preview
-                report = preview(ROOT)
-            except (OSError, ValueError) as exc:
-                return self._send(422, {'error': '预览中止，请核对本地清单、台账和文件：' + str(exc)})
-            finally:
-                _preview_lock.release()
-            return self._send(200, report)
+            return self._asset_preview(u)
         if u.path == '/api/state':
             refresh_states()
             err = ''
@@ -1124,8 +1110,41 @@ class H(BaseHTTPRequestHandler):
                                   'image/png' if p.endswith('.png') else 'application/octet-stream')
         return self._send(404, {'error': 'not found'})
 
+    def _asset_preview(self, url, *, posted=False):
+        # 与流水线、设备连接管理和写入审批完全隔离。GET 永远离线。
+        if self.headers.get('X-Asset-Preview') != '1' or url.query:
+            return self._send(400, {'error': '请从面板启动差异预览'})
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        from diag.manifest_delta import preview
+        from mumu_strict_inventory import _unique_object
+        options = {}
+        if posted:
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size <= 16 * 1024 * 1024 or self.headers.get('Transfer-Encoding'):
+                    return self._send(413, {'error': '清单请求为空或过大'})
+                raw = self.rfile.read(size)
+                options = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique_object)
+                if (len(raw) != size or not isinstance(options, dict) or not options
+                        or set(options) - {'upload', 'serial'} or None in options.values()):
+                    raise ValueError
+            except (ValueError, RecursionError):
+                return self._send(400, {'error': '清单请求不完整、重复或包含无效选项'})
+        if not _preview_lock.acquire(blocking=False):
+            return self._send(409, {'error': '已有预览正在运行，请稍后再试'})
+        try:
+            report = preview(ROOT, **options)
+        except (OSError, ValueError) as exc:
+            return self._send(422, {'error': '预览中止：' + str(exc)})
+        finally:
+            _preview_lock.release()
+        return self._send(200, report)
+
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == '/api/asset-preview':
+            return self._asset_preview(u, posted=True)
         n = int(self.headers.get('Content-Length', 0))
         try:
             body = json.loads(self.rfile.read(n).decode('utf-8')) if n else {}

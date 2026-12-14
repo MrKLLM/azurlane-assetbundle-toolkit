@@ -1,5 +1,7 @@
 """离线三文件夹具：经面板真实路由验证分流和失败保护。"""
+import base64
 import hashlib
+import io
 import json
 import sys
 import tempfile
@@ -35,14 +37,72 @@ class PreviewTests(unittest.TestCase):
         for name, body in [('protect', b'y'), ('changed', b'xx'), ('same', b'x')]:
             (self.ab / name).write_bytes(body)
 
-    def request(self, query='', header=True):
+    def request(self, query='', header=True, post=None):
         h = object.__new__(panel.H)
         h.path = '/api/asset-preview' + query
         h.headers = {'X-Asset-Preview': '1'} if header else {}
         h._send = lambda code, body: (code, body)
         with patch.object(panel, 'ROOT', str(self.root)), patch.object(
                 panel, 'refresh_states', side_effect=AssertionError('stage refresh')):
-            return h.do_GET()
+            if post is None:
+                return h.do_GET()
+            raw = post if isinstance(post, bytes) else json.dumps(post).encode()
+            h.headers['Content-Length'] = str(len(raw))
+            h.rfile = io.BytesIO(raw)
+            return h.do_POST()
+
+    def upload(self):
+        return {p.name: base64.b64encode(p.read_bytes()).decode() for p in self.cache.iterdir()}
+
+    def fingerprints(self):
+        return ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n'
+                       for p in self.cache.iterdir()).encode()
+
+    def test_selected_device_manifest_is_ephemeral(self):
+        upload = self.upload()
+        upload['hashes.csv'] = base64.b64encode(f'only-new,1,{self.digest}\n'.encode()).decode()
+        with patch('mumu_strict_adb._adb', side_effect=AssertionError('offline')):
+            code, data = self.request(post={'upload': upload})
+            self.assertEqual(code, 200)
+            self.assertEqual(data['source'], 'selected')
+            self.assertIsNone(data['checked_serial'])
+            self.assertEqual(data['groups']['new']['examples'], ['new', 'only-new'])
+            self.assertEqual(self.request()[1]['groups']['new']['count'], 1)
+
+    def test_no_fallback(self):
+        with patch('mumu_strict_adb._adb', side_effect=AssertionError('invalid input')):
+            for body in ({}, {'samples': ['x']}, {'serial': None}, b'{"serial":"","serial":""}'):
+                self.assertEqual(self.request(post=body)[0], 400)
+            for body in ({'upload': {}}, {'upload': dict.fromkeys(delta.SHARDS, '#')},
+                         {'serial': 'remote:5555'}, {'serial': '127.0.0.1:65536'}):
+                self.assertEqual(self.request(post=body)[0], 422)
+
+    @patch('paths.MUMU_ADB', 'fake-adb')
+    def test_only_fixed_hash_command_twice(self):
+        serial = '127.0.0.1:16384'
+        with patch('mumu_strict_adb._adb', return_value=self.fingerprints()) as adb:
+            code, data = self.request(post={'serial': serial, 'upload': self.upload()})
+            self.assertEqual(code, 200)
+            self.assertEqual(data['checked_serial'], serial)
+            self.assertIs(data['executable'], False)
+            self.assertEqual(adb.call_count, 2)
+            for call in adb.call_args_list:
+                self.assertEqual(call.args, ('fake-adb', serial, ['shell',
+                    'cd /sdcard/Android/data/com.bilibili.azurlane/files && sha256sum hashes*.csv']))
+
+    @patch('paths.MUMU_ADB', 'fake-adb')
+    def test_incomplete_or_changed_device(self):
+        from mumu_strict_adb import AdbInventoryError
+        raw = self.fingerprints()
+        args = {'serial': '127.0.0.1:16384'}
+        for bad in (raw + raw, raw[:-10], b'0' * 64 + raw[64:], AdbInventoryError('offline')):
+            with patch('mumu_strict_adb._adb', side_effect=[bad]), patch.object(
+                    delta, 'local_index', side_effect=AssertionError('should stop before scan')):
+                self.assertEqual(self.request(post=args)[0], 422)
+        with patch('mumu_strict_adb._adb', side_effect=[raw, b'0' * 64 + raw[64:]]):
+            code, data = self.request(post=args)
+            self.assertEqual(code, 422)
+            self.assertNotIn('groups', data)
 
     def test_partition(self):
         before = {p: p.read_bytes() for p in self.root.rglob('*') if p.is_file()}

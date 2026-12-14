@@ -1706,7 +1706,16 @@ body.boot .steps{animation:settle .6s var(--ez) .18s backwards}
 <dialog id="assetPreview" aria-labelledby="previewTitle">
   <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
   <h3 id="previewTitle">资产差异 · 只读预览</h3>
-  <p>对照缓存的设备清单与当前本地源包，不连接模拟器。文件变化不代表内容更新；不下载、不删除、不生成更新计划。</p>
+  <p>默认离线使用旧缓存。可选择同一版本的 8 份设备清单，仅本次使用，不替换缓存。文件变化不等于内容更新。</p>
+  <fieldset id="previewInputs" style="border:1px solid var(--line);padding:12px;margin-bottom:12px">
+    <legend>清单来源与核对</legend>
+    <label>设备清单 <input id="previewFiles" type="file" multiple accept=".csv"></label>
+    <button type="button" class="ghost" id="previewReset">改用缓存</button>
+    <p>选择 hashes.csv 和 hashes- 开头的 7 个分片，不含 hashes-cipher.csv。</p>
+    <label><input id="previewCheck" type="checkbox"> 扫描前后核对已连接的模拟器</label>
+    <input id="previewSerial" aria-label="模拟器地址" value="127.0.0.1:16384" disabled size="18">
+    <p>只查询清单指纹，不连接新实例、不拉取文件。核对失败即停止，不回退到旧结果。</p>
+  </fieldset>
   <button id="previewScan" class="ghost">扫描本地源包</button>
   <p id="previewStatus" role="status">请在本地文件稳定时扫描，可能需要几分钟。</p>
   <div id="previewGroups"></div>
@@ -4454,13 +4463,40 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
 /* 键位：这类界面要反复切步骤、反复跑同一件事，摸熟键盘比找按钮快。
    输入框里打字时一律不劫持。 */
 $('#bPreview').onclick=()=>$('#assetPreview').showModal();
+function resetPreview(){
+  $('#previewGroups').replaceChildren();
+  $('#previewSerial').disabled=!$('#previewCheck').checked;
+  $('#previewStatus').textContent=$('#previewFiles').files.length ? '已选择清单，请重新扫描。' : '将使用本地缓存。';
+}
+$('#previewInputs').oninput=resetPreview;
+$('#previewReset').onclick=()=>{ $('#previewFiles').value=''; resetPreview(); };
+async function previewRequest(){
+  const files=[...$('#previewFiles').files], options={};
+  if(files.length){
+    if(files.length!==8 || new Set(files.map(f=>f.name)).size!==8) throw Error('需要 8 个不同的清单分片');
+    if(files.reduce((n,f)=>n+f.size,0)>11*1024*1024) throw Error('所选清单合计超过 11 MiB');
+    options.upload=Object.create(null);
+    for(const file of files){
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      let raw='';
+      for(let i=0;i<bytes.length;i+=16384) raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
+      options.upload[file.name]=btoa(raw);
+    }
+  }
+  if($('#previewCheck').checked) options.serial=$('#previewSerial').value.trim();
+  const headers={'X-Asset-Preview':'1'};
+  if(!Object.keys(options).length) return {headers};
+  headers['Content-Type']='application/json';
+  return {method:'POST',headers,body:JSON.stringify(options)};
+}
 $('#previewScan').onclick=async function(){
   const status=$('#previewStatus'), groups=$('#previewGroups');
   this.disabled=true;
   groups.replaceChildren();
-  status.textContent='正在读取本地文件，请稍候…';
+  $('#previewInputs').disabled=true;
+  status.textContent='正在核对清单和本地文件，请稍候…';
   try{
-    const res=await fetch('/api/asset-preview',{headers:{'X-Asset-Preview':'1'}});
+    const res=await fetch('/api/asset-preview',await previewRequest());
     const data=await res.json();
     if(!res.ok || data.executable!==false || data.sample!==false) throw Error(data.error || '预览无效');
     const frag=document.createDocumentFragment();
@@ -4473,9 +4509,11 @@ $('#previewScan').onclick=async function(){
       row.append(head,paths); frag.append(row);
     }
     groups.append(frag);
-    status.textContent='设备缓存最早修改时间：'+data.cache_time+'（非实时）。展开各组查看最多 3 个样本。';
+    const source=data.source==='selected'?'本次所选清单':'缓存最早修改时间：'+data.cache_time;
+    const check=data.checked_serial?'扫描前后均与 '+data.checked_serial+' 清单一致':'离线，未核对设备';
+    status.textContent=source+' · '+data.device_count.toLocaleString()+' 条 · '+check+'。仅供预览，不是更新计划。';
   }catch(err){status.textContent='无法预览：'+err.message;}
-  finally{this.disabled=false;}
+  finally{this.disabled=false; $('#previewInputs').disabled=false;}
 };
 
 document.addEventListener('keydown',e=>{

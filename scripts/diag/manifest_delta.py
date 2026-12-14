@@ -1,5 +1,7 @@
 """离线差异预览：复用 _manifest_delta 的等长才读 MD5 策略，不生成更新范围。"""
+import base64
 import csv
+import io
 import hashlib
 import json
 import os
@@ -25,32 +27,36 @@ LABELS = {
 }
 
 
-def manifest(folder, expected):
+def _shards(folder, expected):
+    paths = sorted(folder.glob('hashes*.csv'))
+    if {p.name for p in paths} != expected:
+        raise ValueError('清单分片缺失或集合变化，请核对设备缓存与本地历史清单')
+    return {p.name: p.read_bytes() for p in paths}
+
+
+def _parse(shards):
     try:
-        return _read_manifest(folder, expected)
+        return _read_manifest(shards)
     except csv.Error as exc:
         raise ValueError('清单 CSV 损坏') from exc
 
 
-def _read_manifest(folder, expected):
-    paths = sorted(folder.glob('hashes*.csv'))
-    if {p.name for p in paths} != expected:
-        raise ValueError('清单分片缺失或集合变化，请核对设备缓存与本地历史清单')
+def _read_manifest(shards):
     result = {}
-    for path in paths:
-        with path.open(encoding='utf-8-sig', newline='') as f:
-            count = 0
-            for name, size, digest in csv.reader(f, strict=True):
-                if (not re.fullmatch('[0-9]+', size) or not re.fullmatch('[a-fA-F0-9]{32}', digest)
-                        or any(x in ('', '.', '..') for x in name.split('/'))
-                        or any(c in name for c in '\\:\x00\r\n')):
-                    raise ValueError('清单格式错误：' + path.name)
-                row = int(size), digest.lower()
-                if result.setdefault(name, row) != row:
-                    raise ValueError('清单同路径记录冲突：' + path.name)
-                count += 1
-            if not count:
-                raise ValueError('空清单：' + path.name)
+    for filename, content in shards.items():
+        f = io.StringIO(content.decode('utf-8-sig'), newline='')
+        count = 0
+        for name, size, digest in csv.reader(f, strict=True):
+            if (not re.fullmatch('[0-9]+', size) or not re.fullmatch('[a-fA-F0-9]{32}', digest)
+                    or any(x in ('', '.', '..') for x in name.split('/'))
+                    or any(c in name for c in '\\:\x00\r\n')):
+                raise ValueError('清单格式错误：' + filename)
+            row = int(size), digest.lower()
+            if result.setdefault(name, row) != row:
+                raise ValueError('清单同路径记录冲突：' + filename)
+            count += 1
+        if not count:
+            raise ValueError('空清单：' + filename)
     return result
 
 
@@ -113,12 +119,52 @@ def classify(name, device, history, archived, local):
     return 'protect' if history.get(name) == device[name] else 'changed'
 
 
-def preview(root, *, samples=None):
+def _verify_device(serial, digests):
+    """仅对已连接的本地实例查询指纹。命令固定，不传入用户给的文件名。"""
+    from mumu_strict_adb import _adb, AdbInventoryError
+    from paths import MUMU_ADB
+    if not isinstance(serial, str) or not re.fullmatch(r'127\.0\.0\.1:[1-9][0-9]{0,4}', serial) or int(serial.split(':')[1]) > 65535:
+        raise ValueError('请填写已连接的本地模拟器地址，例如 127.0.0.1:16384')
+    if not MUMU_ADB:
+        raise ValueError('找不到 ADB，请检查项目 AL_ADB 配置')
+    # 通配符也会包含未来新增的分片；不能只查已知的八个。
+    cmd = 'cd /sdcard/Android/data/com.bilibili.azurlane/files && sha256sum hashes*.csv'
+    try:
+        raw = _adb(MUMU_ADB, serial, ['shell', cmd], timeout=30)
+    except AdbInventoryError as exc:
+        raise ValueError('无法核对设备，请检查已连接的实例及游戏清单；未回退到旧缓存') from exc
+    seen = {}
+    for line in raw.decode('ascii').splitlines():
+        m = re.fullmatch(r'([a-fA-F0-9]{64})[ \t]+[*]?(hashes[-a-z0-9]*[.]csv)', line)
+        if not m or m[2] in seen:
+            raise ValueError('设备返回的指纹格式异常或分片重复')
+        seen[m[2]] = m[1].lower()
+    if set(seen) != SHARDS:
+        raise ValueError('设备清单分片不完整或集合已变化，不能使用当前清单')
+    changed = sorted(name for name in seen if seen[name] != digests[name])
+    if changed:
+        raise ValueError('与设备不一致，请重新选择同一版本的完整清单：' + '、'.join(changed))
+
+
+def preview(root, *, samples=None, upload=None, serial=None):
     root = Path(root)
     cache = root / '.diag/manifest-device'
     files = root / 'files'
-    device = manifest(cache, SHARDS)
-    history = manifest(files, SHARDS | {'hashes-cipher.csv'})
+    if upload is None:
+        shards = _shards(cache, SHARDS)
+        oldest = min((cache / s).stat().st_mtime for s in SHARDS)
+        stamp = datetime.fromtimestamp(oldest).isoformat(' ', 'minutes')
+    else:
+        if (not isinstance(upload, dict) or set(upload) != SHARDS
+                or not all(isinstance(v, str) for v in upload.values())):
+            raise ValueError('请选择完整的 8 个设备清单分片，不含本地 hashes-cipher.csv')
+        shards = {k: base64.b64decode(v, validate=True) for k, v in upload.items()}
+        stamp = None
+    device = _parse(shards)
+    digests = {k: hashlib.sha256(v).hexdigest() for k, v in shards.items()}
+    if serial is not None:
+        _verify_device(serial, digests)
+    history = _parse(_shards(files, SHARDS | {'hashes-cipher.csv'}))
     archived = ledger(root / 'ledger/pruned.json')
     if samples is None:
         # 大批量扫描仅由用户在面板或命令行明确触发。
@@ -152,9 +198,11 @@ def preview(root, *, samples=None):
         group['bytes'] += local[name][1] if key == 'local' else device[name][0]
         if len(group['examples']) < 3:
             group['examples'].append(name)
-    oldest = min((cache / s).stat().st_mtime for s in SHARDS)
+    if serial is not None:
+        _verify_device(serial, digests)
     return dict(executable=False, sample=samples is not None, groups=groups,
-                cache_time=datetime.fromtimestamp(oldest).isoformat(' ', 'minutes'))
+                cache_time=stamp, source='cache' if upload is None else 'selected',
+                checked_serial=serial, device_count=len(device))
 
 
 if __name__ == '__main__':

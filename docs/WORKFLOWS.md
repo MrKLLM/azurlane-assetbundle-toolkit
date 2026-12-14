@@ -6117,3 +6117,11 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：本地历史清单不能替代目录枚举；读失败、缺分片、台账坏、大小写冲突均中断，不能回退为空台账。清单完整性及新鲜度没有独立认证，预览不能判断所有包是否只是重打包。旧 diff --list-out 继续拒绝，面板只按点击请求独立接口，不走轮询或签字链。
 
 **涉及文件**：scripts/diag/manifest_delta.py（由原 _manifest_delta.py 重构，移除固定盘符、缓存写回及“差异即下载”假设）、scripts/diag/test_manifest_delta.py、scripts/pipeline_panel.py、scripts/panel_page.html、ledger/pruned.json、.diag/manifest-device/、files/hashes*.csv。
+
+### WF-83: 临时选择设备清单，扫描前后核对指纹（2026-12-14）
+
+**判据**：重启控制台，打开「差异预览」。默认仍离线用缓存；也可一次选择同版本 hashes.csv 及 hashes-{cv,dorm,live2d,manga,map,painting,pic}.csv（合计 ≤11 MiB）。只传入本地面板内存，按原始字节校验，不写回。勾选核对时填已连接 MuMu 的 127.0.0.1:端口，点击「扫描本地源包」。前后均查询设备 hashes*.csv 的 SHA-256，分片名集合、数量、摘要全部匹配才显示核对通过。只证明两个时点清单一致，不证明资产本体、快照原子性或更新授权。
+
+**踩坑记录**：过期、设备断开、分片缺失或多出、重复、摘要变化均停止，不降级为离线成功。更换输入清旧结果。「改用缓存」仅重置所选文件，不取消设备核对。不要选择本地多出的 hashes-cipher.csv。没有新清单时不能靠旧缓存生成新版本数据。
+
+**涉及文件**：scripts/diag/manifest_delta.py、scripts/diag/test_manifest_delta.py、scripts/pipeline_panel.py、scripts/panel_page.html；设备核对复用 scripts/mumu_strict_adb.py 和 scripts/paths.py。
