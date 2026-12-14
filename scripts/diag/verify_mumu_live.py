@@ -55,20 +55,26 @@ def main():
               document.getElementById('bLive').click();
               get('Serial').value=serial;
               await get('Check').onclick();
+              get('Query').value='activitybanner/';
+              get('Query').dispatchEvent(new Event('input'));
               const boxes=[...get('List').querySelectorAll('input')];
               if(!boxes.length)throw Error(get('Status').textContent);
               get('None').click();
-              const picks=boxes.filter(x=>x.parentNode.textContent.startsWith('activitybanner/')).slice(0,3);
+              const picks=boxes.filter(x=>x.closest('label').querySelector('code').textContent.startsWith('activitybanner/')).slice(0,3);
               if(!picks.length)throw Error('no sample candidates');
               picks.forEach(x=>x.click());await get('Stage').onclick();
               if(get('Review').hidden)throw Error(get('Status').textContent);
-              return get('Evidence').textContent;
+              const thumb=get('List').querySelector('img');
+              if(!thumb)throw Error('missing thumbnail');
+              await thumb.decode();if(!thumb.naturalWidth)throw Error('empty preview');
+              return get('List').innerText;
             """)
             assert manager.root == root.resolve() and manager.review is not None
             assert 1 <= len(manager.review['items']) <= 3 and mumu_publish.latest(root) is None
             result = js(r"""
               const get=id=>document.getElementById('live'+id);
               get('Code').value=get('Instruction').textContent.match(/[0-9a-f]{8}/)[0];
+              get('Code').dispatchEvent(new Event('input'));
               const waitHistory = new Promise(resolve=>{
                 const obs=new MutationObserver(()=>{if(!get('History').hidden){obs.disconnect();resolve();}});
                 obs.observe(get('History'),{attributes:true});
@@ -82,19 +88,17 @@ def main():
               const r=await fetch(new URL(image,get('Gallery').href));
               const data=new Uint8Array(await r.arrayBuffer());
               if(!r.ok||data[0]!==137||data[1]!==80)throw Error('PNG not displayed');
-              return [get('Status').textContent,report.items.length,data.length];
+              return [get('DoneTitle').textContent,report.items.length,data.length];
             """)
             pid = mumu_publish.committed(root)
             assert pid and len(list((ab / 'activitybanner').iterdir())) == result[1]
             status = js(r"""
               const get=id=>document.getElementById('live'+id);
-              window.prompt=msg=>msg.match(/[0-9a-f]{8}/)[0];
-              get('Undo').click();
-              await new Promise(resolve=>{
-                const obs=new MutationObserver(()=>{if(!get('Options').inert){obs.disconnect();resolve();}});
-                obs.observe(get('Options'),{attributes:true});
-              });
-              return get('Status').textContent;
+              const undo=get('Undo').onclick();
+              get('Challenge').value=get('Reason').textContent.match(/[0-9a-f]{8}/)[0];
+              get('Challenge').dispatchEvent(new Event('input'));
+              get('Yes').click();await undo;
+              return get('DoneTitle').textContent;
             """)
             assert mumu_publish.latest(root) is None, status
             assert [p for p in ab.rglob('*') if p.is_file()] == [ab / 'marker']

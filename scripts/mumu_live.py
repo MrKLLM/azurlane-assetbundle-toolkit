@@ -25,6 +25,7 @@ REMOTE = '/sdcard/Android/data/com.bilibili.azurlane/files'
 MAX_FILES = 500
 MAX_BYTES = 512 << 20
 TTL = 1800
+_VERIFY_BATCH = 24
 
 
 def _sha(data):
@@ -104,14 +105,26 @@ class Device:
         # Recheck selected paths in bounded batches before publication, never trust
         # a version stamp alone. Only canonical paths from the verified manifest.
         names = sorted(expected)
-        for start in range(0, len(names), 24):
-            batch = names[start:start + 24]
+        for start in range(0, len(names), _VERIFY_BATCH):
+            batch = names[start:start + _VERIFY_BATCH]
             quoted = ' '.join(shlex.quote(validate_path(n)) for n in batch)
             cmd = ('cd ' + REMOTE + ' && for f in ' + quoted + '; do '
                    'test -f "$f" && test ! -L "$f" && sha256sum -- "$f" || exit 1; done')
             response = self.command(['shell', cmd]).decode().splitlines()
             if response != [expected[n] + '  ' + n for n in batch]:
                 raise ValueError('设备源包发生变化或哈希响应不完整，请重新检测')
+
+
+def _thumbnail(png):
+    """Optional first-texture preview. Never used to approve or compare content."""
+    import base64
+    import io
+    from PIL import Image
+    with Image.open(io.BytesIO(png)) as image:
+        image.thumbnail((144, 112))
+        stream = io.BytesIO()
+        image.save(stream, 'WEBP', quality=74)
+    return base64.b64encode(stream.getvalue()).decode('ascii')
 
 
 def _audio(data):
@@ -161,7 +174,7 @@ def _baseline(root):
     return archived, delta._parse(source), stamp, history_id, installed
 
 
-def _select(device, archived, history, local, prefix, changed, installed):
+def _select(device, archived, history, local, prefix, changed, installed, progress=None):
     aliases = {}
     for index in (device, archived, history, local, installed):
         for n in index:
@@ -169,7 +182,9 @@ def _select(device, archived, history, local, prefix, changed, installed):
                 raise ValueError('存在大小写冲突：' + n)
     counts = Counter()
     candidates = []
-    for name in sorted(device):
+    for i, name in enumerate(sorted(device)):
+        if progress and i % 256 == 0:
+            progress('扫描候选', i, len(device), name)
         cat = name.split('/')[0].casefold()
         if name in archived:
             counts['archived_present' if name in local else 'archived'] += 1
@@ -197,6 +212,8 @@ def _select(device, archived, history, local, prefix, changed, installed):
                 counts['oversize'] += 1
                 continue
             candidates.append({'path': name, 'size': size})
+    if progress:
+        progress('扫描候选', len(device), len(device))
     return candidates, dict(counts)
 
 
@@ -207,6 +224,25 @@ class LiveUpdate:
         self.device_factory = device_factory
         self.temp = self.review = self.scan = None
         self.progress = ''
+        self.meter = {}
+
+    def _measure(self, phase, done=0, total=0, path='', *, received=0, planned=0):
+        # The status handler reads this concurrently. Never mutate an exposed dict.
+        self.meter = dict(phase=phase, done=done, total=total, unit='包',
+                          bytes=received, total_bytes=planned, path=path)
+
+    def _file_progress(self, snapshot):
+        self.meter = snapshot
+
+    def _verify(self, remote, expected, *, received=0, planned=0):
+        # Match Device.verify's bounded commands, including on fake/offline adapters.
+        names = sorted(expected)
+        for start in range(0, len(names), _VERIFY_BATCH):
+            batch = names[start:start + _VERIFY_BATCH]
+            self._measure('核验设备包', start, len(names), batch[0].removeprefix('AssetBundles/'),
+                          received=received, planned=planned)
+            remote.verify({name: expected[name] for name in batch})
+        self._measure('核验设备包', len(names), len(names), received=received, planned=planned)
 
     def clear(self):
         self.review = self.scan = None
@@ -221,12 +257,17 @@ class LiveUpdate:
                 or (changed and not prefix) or not isinstance(serial, str)):
             raise ValueError('复核已有包时必须指定类别或前缀，例如 paintingface/')
         self.progress = '核对 MuMu 设备清单和实际路径…'
+        self._measure('扫描设备清单')
         remote = self.device_factory(serial)
         device, hashes = remote.snapshot()
         self.progress = '核对归档记录和本地源包…'
+        self._measure('扫描归档记录')
         archived, history, ledger_id, history_id, installed = _baseline(self.root)
+        self._measure('扫描本地源包')
         local = delta.local_index(self.root / 'files/AssetBundles')
-        rows, counts = _select(device, archived, history, local, prefix, changed, installed)
+        rows, counts = _select(device, archived, history, local, prefix, changed, installed,
+                               progress=self._measure)
+        self._measure('复核设备清单')
         remote.check(hashes)
         scan_id = secrets.token_hex(16)
         self.scan = dict(id=scan_id, serial=remote.serial, device=device, hashes=hashes,
@@ -254,20 +295,24 @@ class LiveUpdate:
                 or len(set(selected)) != len(selected)):
             raise ValueError('选择范围无效或超过单批上限')
         rows = [scan['rows'][i] for i in sorted(selected)]
-        if sum(r['size'] for r in rows) > MAX_BYTES:
+        planned = sum(row['size'] for row in rows)
+        if planned > MAX_BYTES:
             raise ValueError('单批最多 512 MiB，请缩小选择范围')
         self.clear()
         self.temp = tempfile.TemporaryDirectory(prefix='mumu-stage-', ignore_cleanup_errors=True)
         try:
-            return self._stage(scan, rows)
+            return self._stage(scan, rows, planned)
         except Exception:
             self.clear()
             raise
 
-    def _stage(self, scan, rows):
+    def _stage(self, scan, rows, planned):
         folder = Path(self.temp.name)
+        received = 0
+        self._measure('核验下载环境', planned=planned)
         remote, history, installed = self._context(scan)
         checked, skipped, items, gallery = {}, [], [], []
+        thumbs = {}
         total = 0
 
         def put(path, content, old=None):
@@ -287,6 +332,7 @@ class LiveUpdate:
             name, size = row['path'], row['size']
             rel = validate_path('AssetBundles/' + name)
             self.progress = f'核验并暂存 {i+1}/{len(rows)}：{name}'
+            self._measure('下载解包', i, len(rows), name, received=received, planned=planned)
             old = isolated._local(self.root / 'files', name)
             if (old is not None) != scan['changed']:
                 raise ValueError('本地路径状态已变化：' + name)
@@ -302,6 +348,8 @@ class LiveUpdate:
             data = remote.read(rel, size)
             if not isolated._matches(data, scan['device'][name]):
                 raise ValueError('设备包与清单不符：' + name)
+            received += len(data)
+            self._measure('下载解包', i, len(rows), name, received=received, planned=planned)
             checked[rel] = _sha(data)
             try:
                 decode = _audio if name.startswith('cue/') and name.endswith('.b') else isolated._extract
@@ -323,17 +371,32 @@ class LiveUpdate:
             put(rel, data, _sha(old) if old is not None else None)
             assets = []
             for j, ((kind, title, digest), ext, payload) in enumerate(fresh):
+                if ext == 'png' and name not in thumbs:
+                    try:
+                        thumbs[name] = _thumbnail(payload)
+                    except Exception:
+                        # Missing encoder / thumbnail failure cannot change eligibility.
+                        thumbs[name] = ''
                 dest = f'assets/{i:04d}-{j:04d}.{ext}'
                 put(dest, payload)
                 assets.append(dict(file=dest, name=title, kind=kind, digest=digest))
             status = '替换' if old is not None else ('新增' if assets else '新增源包 · 无独立纹理/文本')
             row.update(assets=assets, status=status, unchecked=other)
-        remote.verify(checked)
+        self._measure('下载解包', len(rows), len(rows), received=received, planned=planned)
+        self._verify(remote, checked, received=received, planned=planned)
+        self._measure('复核设备清单', received=received, planned=planned)
         remote.check(scan['hashes'])
         if not items:
             self.clear()
-            return dict(approved=False, paths=[], skipped=skipped)
+            return dict(approved=False, paths=[], skipped=skipped, details=[])
+        self._measure('生成审阅清单', received=received, planned=planned)
         exported = [r for r in rows if 'assets' in r]
+        details = []
+        for entry in exported:
+            counts = Counter(asset['kind'] for asset in entry['assets'])
+            details.append(dict(path=entry['path'], textures=counts['Texture2D'],
+                                texts=counts['TextAsset'], audio=counts['Audio'],
+                                other=list(entry['unchecked'])))
         report = dict(items=exported, skipped=skipped, serial=remote.serial, manifest=scan['hashes'])
         class GalleryWriter:
             def writestr(self, name, text):
@@ -352,7 +415,7 @@ class LiveUpdate:
                            expires=time.monotonic() + TTL)
         return dict(plan_id=plan_id, token=token, paths=[x['path'] for x in items],
                     skipped=skipped, changed=scan['changed'], gallery_count=len(gallery)-2,
-                    serial=remote.serial, bytes=total)
+                    serial=remote.serial, bytes=total, details=details, thumbs=thumbs)
 
     @staticmethod
     def _plan_id(nonce, scan, items, gallery, prefix=''):
@@ -379,11 +442,19 @@ class LiveUpdate:
         self.review = None  # consume before touching either device or publication state
         try:
             self.progress = '发布前重新核对设备、路径及暂存内容…'
+            self._measure('核验发布环境')
             remote, _, _ = self._context(scan)
-            remote.verify({i['path']: i['new'] for i in items})
+            self._verify(remote, {i['path']: i['new'] for i in items})
+            self._measure('复核设备清单')
             remote.check(scan['hashes'])
             self.progress = '正在备份、安装并校验画廊，请勿关闭服务…'
-            mumu_publish.publish(self.root, plan_id, items + plan['gallery'])
+            mumu_publish.publish(self.root, plan_id, items + plan['gallery'], progress=self._file_progress)
             return dict(plan_id=plan_id, count=len(items), gallery_count=len(plan['gallery']) - 2)
         finally:
             self.clear()
+
+    def rollback(self, plan_id):
+        import mumu_publish
+        self.clear()
+        self.progress = '正在恢复上一次更新…'
+        return mumu_publish.rollback(self.root, plan_id, progress=self._file_progress)

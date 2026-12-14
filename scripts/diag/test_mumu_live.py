@@ -95,6 +95,73 @@ class LiveTests(unittest.TestCase):
         pid = review['plan_id']
         return self.post('apply', plan_id=pid, confirm=pid[:8], token=review['token'], expected=expected)
 
+    def test_snapshots_and_real_bytes(self):
+        snapshots = []
+        measure = self.manager._measure
+
+        def capture(*args, **kwargs):
+            measure(*args, **kwargs)
+            snapshots.append(self.manager.meter)  # retain references like a concurrent UI reader
+
+        with patch.object(self.manager, '_measure', side_effect=capture):
+            review = self.stage(True)
+        self.assertEqual(len(snapshots), len(set(map(id, snapshots))))
+        for m in snapshots:
+            self.assertEqual(set(m), {'phase', 'done', 'total', 'unit', 'path', 'bytes', 'total_bytes'})
+            self.assertTrue(0 <= m['done'] <= m['total'])
+            self.assertTrue(0 <= m['bytes'] <= m['total_bytes'])
+        self.assertEqual(snapshots[0]['total'], 0)
+        self.assertTrue(any(m['phase'] == '扫描候选' and m['done'] == len(self.device.files)
+                            for m in snapshots))
+        downloads = [m for m in snapshots if m['phase'] == '下载解包']
+        self.assertEqual(downloads[0], dict(phase='下载解包', done=0, total=3, unit='包',
+                                            path='props/edit', bytes=0, total_bytes=16))
+        # Local modification was protected before read; identical decoded output
+        # was skipped after read. Neither the planned nor exported size is bytes read.
+        self.assertEqual([m['bytes'] for m in downloads], [0, 5, 5, 5, 10, 10])
+        self.assertEqual(downloads[-1]['done'], 3)
+        self.assertEqual([(m['done'], m['total']) for m in snapshots
+                          if m['phase'] == '核验设备包'], [(0, 2), (2, 2)])
+        self.assertEqual(review['details'], [dict(path='props/edit', textures=0, texts=1,
+                                                 audio=0, other=[])])
+        self.assertNotEqual(review['bytes'], 10)  # unchanged legacy field: total stage bytes
+
+    def test_verification_stops_at_last_verified_batch(self):
+        expected = {f'AssetBundles/item/{i:02d}': 'hash' for i in range(25)}
+        with patch.object(self.device, 'verify', side_effect=[None, ValueError('drift')]):
+            with self.assertRaisesRegex(ValueError, 'drift'):
+                self.manager._verify(self.device, expected)
+        self.assertEqual(self.manager.meter['done'], 24)
+        self.assertEqual(self.manager.meter['total'], 25)
+        self.assertEqual(self.manager.meter['path'], 'item/24')
+
+    def test_review_details_preserve_multiplicity_and_raw_only(self):
+        self.device.files['props/raw'] = b'raw'
+        assets = [(('Texture2D', 'a', 'h'), 'png', b'png')] * 2 + extract(b'txt')[0]
+        with patch.object(live.isolated, '_extract', side_effect=[(assets, ['Sprite']),
+                                                                ([], ['GameObject'])]):
+            review = self.stage()
+        self.assertEqual(review['details'], [
+            dict(path='props/new', textures=2, texts=1, audio=0, other=['Sprite']),
+            dict(path='props/raw', textures=0, texts=0, audio=0, other=['GameObject'])])
+        self.assertEqual(review['paths'], ['AssetBundles/' + x['path'] for x in review['details']])
+        with patch.object(live.isolated, '_extract', side_effect=ValueError('bad')):
+            self.assertEqual(self.stage()['details'], [])
+
+    def test_meter_publish_and_rollback(self):
+        review = self.stage()
+        pid = review['plan_id']
+        self.manager.apply(pid, review['token'], pid[:8])
+        done = self.manager.meter
+        self.assertEqual((done['phase'], done['done'], done['total'], done['unit']),
+                         ('发布后核验', 4, 4, '文件'))
+        result = self.manager.rollback(pid)
+        self.assertEqual(result['count'], 4)
+        self.assertEqual(self.manager.meter, dict(phase='回滚', done=4, total=4, unit='文件',
+                                                 path='', bytes=0, total_bytes=0))
+        self.assertEqual(done['phase'], '发布后核验')
+        self.assertFalse((self.ab / 'props/new').exists())
+
     def test_new_and_next_revision(self):
         review = self.stage()
         self.assertEqual(review['paths'], ['AssetBundles/props/new'])
@@ -134,6 +201,8 @@ class LiveTests(unittest.TestCase):
         self.install(review)
         pid = review['plan_id']
         gallery = self.root / 'Output/gallery_v2/asset_updates' / pid
+        self.assertEqual(review['details'], [dict(path='cue/song.b', textures=0, texts=0,
+                                                 audio=2, other=[])])
         self.assertEqual(len(list(gallery.glob('assets/*.wav'))), 2)
         self.assertEqual((gallery/'index.html').read_text(encoding='utf8').count('<audio'), 2)
         self.post('rollback', plan_id=pid, confirm=pid[:8])

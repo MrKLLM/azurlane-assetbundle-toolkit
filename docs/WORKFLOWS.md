@@ -6148,3 +6148,11 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：MuMu 单开时 info 返回单对象，不能按多开映射取第一个设备；不能依赖之前已连接的地址。只看按钮提示不足以证明成功，须回读画廊实际内容并验证撤销。切勿把已签字过期的旧增量列表接回生产。
 
 **涉及文件**：scripts/mumu_live.py、scripts/mumu_publish.py、scripts/pipeline_panel.py、scripts/panel_page.html、scripts/isolated_update.py、scripts/mumu_approval.py、scripts/mumu_safe_store.py、scripts/diag/test_mumu_live.py、scripts/diag/test_mumu_publish.py、scripts/diag/verify_mumu_live.py（py -3 -B scripts/diag/verify_mumu_live.py --device 127.0.0.1:16384，临时根、真实浏览器、最多 3 个 activitybanner 样本）。
+
+### WF-86: 实时更新按内容挑选、跨页勾选和实测复核（2026-12-14）
+
+**判据**：首页「打开实时更新」或顶部「实时更新」→ 检查更新。普通新增不预勾，已有包须先指定目录。左侧点类别名切换视图，桌面右侧复选框勾选整类（不受搜索限制）；窄屏横滑分类栏。按 / 聚焦搜索，空格为同时满足，词前 - 排除（例：立绘 -动态）；可用中文舰名、类型、皮肤名、目录或编号组合搜索。可筛大小和选择状态、按类型/名称/体积排序。每页 60 条，Shift 连选，过滤、排序、翻页均保留已选。全选结果＝加入全部命中；只选结果＝用命中集替换全部；反选结果＝只翻转命中项。点底部「已选」看完整选择；超过单批上限时按当前顺序「选一批」。若仍有筛选外已选项，下载前需确认。正式写入仍按 WF-85 复核。
+
+**踩坑记录**：类型和舰名在下载前只是路径规则与本地元数据辅助信息，不作写入依据；新皮肤未收录不套用旧皮肤名。复核时显示实际纹理、文本、音轨数、首图缩略图或跳过原因；仅源包不等于完整可展示角色。阶段进度来自后端计数，无分母时用不定进度；切换阶段按该阶段计数，不把下载完成说成发布完成。
+
+**涉及文件**：scripts/panel_page.html、scripts/pipeline_panel.py、scripts/mumu_catalog.py、scripts/mumu_live.py、scripts/mumu_publish.py。浏览器回归 py -3 -B scripts/diag/verify_live_ui.py --screens（使用既有离线清单缓存），实机临时工程见 WF-85。

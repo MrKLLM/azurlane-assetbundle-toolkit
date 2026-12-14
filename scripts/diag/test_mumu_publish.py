@@ -95,10 +95,33 @@ class PublishTests(unittest.TestCase):
             self.run_publish()
         self.assert_clean()
 
+    def test_file_progress_and_callback_isolation(self):
+        events = []
+
+        def broken(snapshot):
+            events.append(snapshot)
+            raise RuntimeError('UI disconnected')
+
+        self.assertTrue(pub.publish(self.root, self.pid, self.items, progress=broken)['ok'])
+        self.assertTrue(pub.rollback(self.root, self.pid, progress=broken)['ok'])
+        self.assert_clean()
+        self.assertEqual(len(events), len(set(map(id, events))))
+        for phase in ('发布前核验', '发布', '发布后核验', '回滚前核验', '回滚'):
+            rows = [e for e in events if e['phase'] == phase]
+            self.assertEqual([r['done'] for r in rows], [0, 1, 2, 3])
+            self.assertTrue(all(r['unit'] == '文件' and r['total'] == 3 for r in rows))
+            names = [i['path'] for i in self.items]
+            self.assertEqual([r['path'] for r in rows[:-1]],
+                             names[::-1] if phase == '回滚' else names)
+
     def test_abort(self):
+        events = []
         with patch.object(pub.store, '_before_commit', side_effect=[None, None, OSError('stop'), None]):
             with self.assertRaisesRegex(ValueError, '已自动回滚'):
-                self.run_publish()
+                pub.publish(self.root, self.pid, self.items, progress=events.append)
+        self.assertEqual([e['done'] for e in events if e['phase'] == '发布'], [0, 1, 2])
+        self.assertEqual(events[-1]['phase'], '自动回滚')
+        self.assertEqual(events[-1]['done'], events[-1]['total'])
         self.assert_clean()
         self.assertIsNone(pub.latest(self.root))
 

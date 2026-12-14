@@ -1204,7 +1204,8 @@ class H(BaseHTTPRequestHandler):
         # A status request issued on opening the dialog must not race the first click.
         if action == 'status':
             if _preview_lock.locked():
-                return self._send(200, {'busy': True, 'progress': getattr(_live_update, 'progress', '')})
+                return self._send(200, {'busy': True, 'progress': getattr(_live_update, 'progress', ''),
+                                        'meter': getattr(_live_update, 'meter', {})})
             try:
                 return self._send(200, {'busy': False, 'latest': mumu_publish.latest(Path(ROOT)),
                                         'committed': mumu_publish.committed(Path(ROOT))})
@@ -1215,6 +1216,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if _live_update is None:
                 _live_update = LiveUpdate(ROOT)
+            _live_update.meter = {}
             if action == 'cancel':
                 _live_update.clear()
                 result = {'cancelled': True}
@@ -1224,15 +1226,20 @@ class H(BaseHTTPRequestHandler):
                         or body['confirm'] != pid[:8] or pid != mumu_publish.latest(Path(ROOT))):
                     raise ValueError('仅可撤销最后一个批次，确认码必须匹配')
                 _live_update.clear()
-                _live_update.progress = '正在恢复上一次更新…'
-                result = mumu_publish.rollback(Path(ROOT), pid)
+                result = _live_update.rollback(pid)
             else:
                 result = getattr(_live_update, action)(**body)
+                if action == 'check':
+                    from mumu_catalog import describe_rows
+                    # Display metadata must never enter the authoritative selection list.
+                    result['rows'] = [dict(row) for row in result['rows']]
+                    describe_rows(Path(ROOT), result['rows'])
         except Exception as exc:
             return self._send(422, {'error': str(exc) or type(exc).__name__})
         finally:
             if _live_update is not None:
                 _live_update.progress = ''
+                _live_update.meter = {}
             _preview_lock.release()
         return self._send(200, result)
 

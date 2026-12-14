@@ -217,10 +217,23 @@ def latest(root: Path) -> str | None:
         raise ValueError(f'查询可回滚事务失败：{exc}') from exc
 
 
-def _preflight(root, pid, items):
+def _notify(progress, phase, done, total, path=''):
+    """Observers receive a detached snapshot and never participate in the transaction."""
+    if progress is None:
+        return
+    try:
+        progress(dict(phase=phase, done=done, total=total, unit='文件',
+                      bytes=0, total_bytes=0, path=path))
+    except Exception:
+        # A disconnected UI must not abort a write or prevent recovery.
+        pass
+
+
+def _preflight(root, pid, items, progress=None):
     _validate(pid, items, staging=True)
     targets, sources, signatures = set(), set(), []
-    for item in items:
+    for i, item in enumerate(items):
+        _notify(progress, '发布前核验', i, len(items), item['path'])
         rel = _map(pid, item['path'])
         dst = _target(root, rel)
         targets.add(str(dst).casefold())
@@ -250,6 +263,7 @@ def _preflight(root, pid, items):
             _check(digest == item['old'], '原文件摘要不符：' + rel)
         signatures.append((sig, old_sig))
     _check(not targets.intersection(sources), '暂存文件与发布目标重叠')
+    _notify(progress, '发布前核验', len(items), len(items))
     return signatures
 
 
@@ -301,18 +315,24 @@ def _inspect(root, folder, row, retry):
     return dst, identity, backup
 
 
-def _undo(root, folder, state, automatic=False):
+def _undo(root, folder, state, automatic=False, progress=None):
+    phase = '自动回滚' if automatic else '回滚'
+    _notify(progress, phase + '准备', 0, 0)
     items = _verified_plan(folder, state)
     rows = _operations(root, folder, state, items)
     retry = state['phase'] == 'undo'
     if not automatic:
         # 手动回滚先全量验证，避免后面的冲突导致前面的文件白白撤销。
-        for row in rows:
+        for i, row in enumerate(rows):
+            _notify(progress, '回滚前核验', i, len(rows), row['item']['path'])
             _inspect(root, folder, row, retry)
+        _notify(progress, '回滚前核验', len(rows), len(rows))
     state = dict(state, phase='undo')
     _write(folder / 'state.json', state)
     errors = []
-    for row in reversed(rows):
+    for i, row in enumerate(reversed(rows)):
+        # Count verified/restored rows only, not previous failed attempts.
+        _notify(progress, phase, i - len(errors), len(rows), row['item']['path'])
         try:
             check = _inspect(root, folder, row, retry)
             if check is None:
@@ -336,24 +356,28 @@ def _undo(root, folder, state, automatic=False):
             errors.append(f"{row['rel']}: {exc}")
     _check(not errors, '；'.join(errors))
     _write(folder / 'state.json', dict(state, phase='undone'))
+    _notify(progress, phase, len(rows), len(rows))
     return {'ok': True, 'plan_id': folder.name, 'count': sum(r['installed'] for r in rows)}
 
 
-def rollback(root: Path, plan_id: str) -> dict:
+def rollback(root: Path, plan_id: str, progress=None) -> dict:
+    """Restore the latest batch; optional progress(snapshot) is observational only."""
     try:
+        _notify(progress, '读取回滚记录', 0, 0)
         _check(_hex(plan_id), '计划编号无效')
         root = Path(root).absolute()
         with _locked(root) as base:
             active, _ = _stack(base)
             _check(active and active[-1]['id'] == plan_id, '不是最新事务、已撤销或不存在')
-            return _undo(root, base / plan_id, active[-1])
+            return _undo(root, base / plan_id, active[-1], progress=progress)
     except Exception as exc:
         raise ValueError(f'回滚未完成，请保留日志和备份：{exc}') from exc
 
 
-def publish(root: Path, plan_id: str, items: list[dict]) -> dict:
-    """一次性、受调用方独立授权的发布；任何异常都不把部分成功报为完成。"""
+def publish(root: Path, plan_id: str, items: list[dict], progress=None) -> dict:
+    """一次性发布；可选 progress(snapshot) 仅观察进度，不参与事务。"""
     try:
+        _notify(progress, '准备发布', 0, 0)
         _check(_hex(plan_id), '计划编号无效')
         root = Path(root).absolute()
         _check(isinstance(items, list), '发布项必须为列表')
@@ -362,7 +386,7 @@ def publish(root: Path, plan_id: str, items: list[dict]) -> dict:
             active, high = _stack(base)
             _check(not active or active[-1]['phase'] == 'committed', '先回滚上次中断事务')
             _check(not _exact(base, plan_id), '计划已使用，禁止重放')
-            signatures = _preflight(root, plan_id, items)
+            signatures = _preflight(root, plan_id, items, progress)
             folder = base / plan_id
             folder.mkdir()
             store._flush_directory(base)
@@ -374,7 +398,8 @@ def publish(root: Path, plan_id: str, items: list[dict]) -> dict:
             try:
                 for sub in ('backups', 'reverse', 'forward'):
                     _dir(folder, sub, create=True)
-                for item, (stage_sig, old_sig) in zip(items, signatures):
+                for i, (item, (stage_sig, old_sig)) in enumerate(zip(items, signatures)):
+                    _notify(progress, '发布', i, len(items), item['path'])
                     rel = _map(plan_id, item['path'])
                     dst = _target(root, rel, create=True)
                     stage = Path(item['stage'])
@@ -390,15 +415,19 @@ def publish(root: Path, plan_id: str, items: list[dict]) -> dict:
                         _write(folder / 'installed-tail.json', {'txid': result['txid'], 'plan': state['digest']})
                     _check(result['ok'] and result['installed'], f"{rel} 安装失败：{result['code']}")
                     store._check_target(dst, item['new'], None)
+                _notify(progress, '发布', len(items), len(items))
+                _notify(progress, '核验安装日志', 0, 0)
                 rows = _operations(root, folder, dict(state, phase='committed'), plan)
                 _check(len(rows) == len(items), '安装记录缺失')
-                for row in rows:
+                for i, row in enumerate(rows):
+                    _notify(progress, '发布后核验', i, len(rows), row['item']['path'])
                     _inspect(root, folder, row, False)
                 _write(folder / 'state.json', dict(state, phase='committed'))
+                _notify(progress, '发布后核验', len(rows), len(rows))
                 return {'ok': True, 'plan_id': plan_id, 'count': len(items)}
             except Exception as exc:
                 try:
-                    _undo(root, folder, state, automatic=True)
+                    _undo(root, folder, state, automatic=True, progress=progress)
                 except Exception as undo_exc:
                     raise ValueError(f'发布失败：{exc}；自动回滚未完成，请保留现场：{undo_exc}') from exc
                 raise ValueError(f'发布失败：{exc}；已自动回滚') from exc
