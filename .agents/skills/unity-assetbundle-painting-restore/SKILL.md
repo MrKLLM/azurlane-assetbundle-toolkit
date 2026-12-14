@@ -1,7 +1,7 @@
 ---
 name: unity-assetbundle-painting-restore
 description: Unity AssetBundle 立绘数据驱动还原流程（以碧蓝航线项目为蓝本）。当需要从 Unity 游戏的 AssetBundle 中还原静态立绘（多层 UI 合成）、提取 Spine 动态立绘、解析 PPtr 依赖关系定位 Mesh/Sprite，或排查还原结果"颠倒/比例错/层错位/黑洞/脸部白块/头部发黑/贴遮挡条"类系统性坐标、画框与图层问题时使用。触发词：立绘还原、立绘合成、AssetBundle 立绘、Spine 提取、PPtr、externals、CAB、跨包解析、SerializedFile 多个、图层错位、比例不对、颠倒、黑洞、画框、脸部白块、白脸洞、face 槽、paintingface、mRawSpriteSize、m_IsActive、关闭图层、激活位、头部发黑、遮挡条、NOT ABLE TO DISPLAY、覆盖率扫描、重跑、影响面扫描。触发词（3D 侧）：跨包 PPtr、assets_file 带下划线、ObjectReader.assetsfile 为 None、.sharedAssets、resS 不是 SerializedFile、externals 下标 ±1、pptr.deref、CAB 索引现扫、unity default resources 内置外链、激活态过滤、m_TexEnvs、材质外链 PPtr、externals 内层 CAB、submesh、glTF 装配、GLB 回读断言、变异红路径、恒 0 假读数、蒙皮权重、BlendWeight、BlendIndices、m_VertexData、m_DataSize 是 bytes、m_Streams 恒空、m_Skin 字段不存在、compressedMesh 假信号、m_BindPose、反解顶点布局、三重自证、权重和等于1、每顶点骨数、glTF 装配前置。
-version: 1.13.11
+version: 1.13.12
 ---
 
 # Unity AssetBundle 立绘数据驱动还原
@@ -461,6 +461,16 @@ MAD 分不开"该替换/不该替换"，两者数值重叠。这条写进了常�
 - **`UnityPy` 的 `Mesh.export()` 只给 OBJ，不含骨骼** ⇒ 蒙皮动画必须自己装配 glTF（`pygltflib` 常缺）。
 - `load()` 报 `No valid Unity version found` 时设 `UnityPy.config.FALLBACK_UNITY_VERSION`，不是包坏了。
 - 打印中文撞 GBK stdout 会显示成 `?????`，**那是显示不是数据**；脚本内 `sys.stdout.reconfigure(encoding='utf-8')`。
+
+## 跨版本包内容对比（2026-12-14）
+
+判断「本地旧包 vs 设备新包」是 rebuild 噪声还是内容真变时（例：30,861 个 size_diff；旧结论「4 样本全同」被 200 样本修正，§249 / WF-87）：
+
+- **先剔除重建噪声，再比内容**：`AssetBundle` 对象的 CAB 依赖哈希（`m_Dependencies`）/`m_PreloadTable` pathID 随 rebuild 变；`sactx-…-<8hex>` 图集名尾带包哈希；typetree 比较要 `m_PathID=0` 并忽略 `m_FileID/m_Offset`。直接比 typetree 会把 18/68 样本误报为不同。
+- **比解码后的载荷**：Texture2D 像素 RGBA+尺寸、TextAsset 文本 SHA、Sprite 矩形+像素、Mesh `export()`；其余 typetree 规范化 hash。纹理差异另记像素差比例/最大通道差/均值差；只有 `content-identical` 可称 rebuild，像素微差（同尺寸、0.26–4.77% 像素、最大通道差 2–34）单列，不能冒充全同也不能直接叫改图。
+- **抽样别用 4 个外推**：按类别（count≥50 主类必抽、小类随机）+ `|Δ|` 档位分层，报告覆盖数/超限排除数/加权比例与 CI。实测 30,861：72.0% 内容一致、20.0% 仅纹理像素微差、8.0% 结构/内容变化；`|Δ|≤64 B` 95.6% 一致，`|Δ|≤1 KB` 仅 55.1% 一致 ⇒ 1 KB 容差会放过近一半差异。
+- **读设备先验真**：长度==清单 size 且 MD5==清单 MD5，否则记 error，不能当 same/different；「本地独有 39,504」中 1,357 个仍挂 `pruned.json`，台账自相矛盾不可直接删（§250）。
+- 可复跑工具：`scripts/diag/audit_size_diff_content.py`（设备只读）、`scripts/diag/audit_local_only.py`（离线）。
 
 ## 完成收尾
 

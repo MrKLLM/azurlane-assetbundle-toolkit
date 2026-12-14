@@ -6104,6 +6104,8 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 **为什么判据不能是大小**：Unity rebuild 会重排 `path_id` ⇒ 序列化头字节变 ⇒ **文件大小变几个字节但内容零差异**。实测：273 个「同大小异内容」解包后像素 SHA-256 完全相同；30,861 个「大小不同」抽样 4 个，文本 72 vs 72 B、像素 24509 vs 24509 B 全同，`paintingface/yilishabai_2` 甚至只是三个纹理打包顺序互换。⇒ 「大小不同」**不能**直接推「版本变了」。
 
+> ⚠️ **2026-12-14 更正（§249 / WF-87）**：这 4 个样本不足以称 30,861 个全是 rebuild 假象。分层 200 样本实测 72.0% 解码内容一致、20.0% 仅纹理像素微差、8.0% 结构/内容变化；`|Δ|≤64 B` 的 91 个里 87 个一致（95.6%），`|Δ|≤1 KB` 的 69 个里只有 38 个一致（55.1%）。⇒ 「大小不同不能推版本变了」仍成立；但**别用 1 KB 容差替代内容比较**。
+
 **踩坑记录**：① `mumu_sync.split_archived()` 用「设备大小 == 台账归档时大小」判归档，rebuild 让它**集体失效**——实测 14,227 个候选里只认出 58 个已归档，12,167 个台账内的包被当成新版本要重拉（`|Δ| ≤ 1 KB` 占 68.1%）。② 清单路径命名空间要**实测**不要假设：8 个分片各抽 3 条，设备上 `AssetBundles/<清单路径>` 全部存在，才排除「命名空间不一致」这条假设。③ 抽样比内容时**按顺序配对会误报**——同一组纹理打包顺序互换时逐位配对会报「不同」，要按内容哈希集合比。④ 报「新增」时先拆**真新增 / 台账归档 / rebuild 假象**三类，混成一个数会把 5.20 GiB 说成「这次更新带来的」，实际真新增只有 2,002 个 / 1.46 GiB（其中 3D 宿舍 1,616 个 / 1.30 GiB）。
 
 **涉及文件**：`files/hashes*.csv`（设备 8 分片 / 本地 9 分片）、`scripts/mumu_sync.py`（`split_archived` L263-269）、`ledger/pruned.json`、`docs/TROUBLESHOOTING.md §243`、`PROJECT_STATUS.md §2.1`。本次实测：清单驱动 65s（零设备 I/O、不需关游戏）vs 逐文件读设备 1,477s，结果与独立 SHA-256 审计交叉验证**完全一致**（同 5,314 / 异 273）。
@@ -6156,3 +6158,18 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：类型和舰名在下载前只是路径规则与本地元数据辅助信息，不作写入依据；新皮肤未收录不套用旧皮肤名。复核时显示实际纹理、文本、音轨数、首图缩略图或跳过原因；仅源包不等于完整可展示角色。阶段进度来自后端计数，无分母时用不定进度；切换阶段按该阶段计数，不把下载完成说成发布完成。
 
 **涉及文件**：scripts/panel_page.html、scripts/pipeline_panel.py、scripts/mumu_catalog.py、scripts/mumu_live.py、scripts/mumu_publish.py。浏览器回归 py -3 -B scripts/diag/verify_live_ui.py --screens（使用既有离线清单缓存），实机临时工程见 WF-85。
+
+### WF-87: 跨版本 AssetBundle 内容对比与分层抽样审计（2026-12-14）
+
+**适用**：判断「本地旧包 vs 设备新包」是 rebuild 噪声还是内容真变（如 30,861 个 size_diff），或审计本地独有资产的来源/可删性。全程只读，不覆盖、不删除。
+
+**判据**：
+1. 设备字节先验真：ADB 读出的长度须等于清单大小、MD5 须等于清单 MD5；不符记 `error`，既不算 same 也不算 different。
+2. 比较前剔重建噪声：不比较 `AssetBundle` 对象的 CAB 依赖哈希/preload pathID；`sactx-…-<8hex>` 图集名规范化；typetree 中 `m_PathID=0` 并忽略 `m_FileID/m_Offset`；`AssetBundle` 自身不计内容。
+3. 比解码后的实内容：Texture2D 像素 RGBA+尺寸、TextAsset 文本 SHA、Sprite 矩形+像素、Mesh 导出文本、其余 typetree 规范化 hash；纹理差异另记像素差比例/最大通道差/均值差。
+4. 分档：`content-identical` / `texture-pixels-only` / `texture-dims-changed` / `structure-changed` / `other-content-changed`；只有 `content-identical` 可称 rebuild 假象，`same-decoded-partial` 不得冒充全同。
+5. 抽样必须分层并报覆盖：count≥50 的主类必抽、小类随机 1–2、类内按 `|Δ|` 四档轮转、保留旧探针；报告样本数/覆盖类别数/超限排除数/耗时/加权比例与置信区间；禁止用 4 个样本外推。
+
+**踩坑记录**：① AssetBundle 的 CAB 哈希/preload pathID 随 rebuild 变，直接比 typetree 会把 18/68 样本误报为不同；图集名也带 8 位包哈希；② 像素 hash 会把同尺寸微差与结构变化混在一起，必须分档；③ 读设备前先验清单 MD5，别把 ADB 断线/短读当内容差异；④ 30,861 的旧「4 样本全同」结论被 200 样本修正（§249）；⑤ 本地独有 39,504 中 1,357 个仍挂 `pruned.json`，台账自相矛盾，不能当干净可删项（§250）；⑥ 旧 `dependency_manifest.json` 是旧游戏目录，不是「当前产物引用表」。
+
+**涉及文件**：`scripts/diag/audit_size_diff_content.py`、`scripts/diag/test_audit_size_diff_content.py`、`scripts/diag/audit_local_only.py`、`scripts/diag/test_audit_local_only.py`、`docs/TROUBLESHOOTING.md §249–250`、`.diag/audit-size-diff-200.json`、`.diag/local-only-audit.json`。
