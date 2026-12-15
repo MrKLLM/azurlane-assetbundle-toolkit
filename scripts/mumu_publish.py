@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import time
 
 import mumu_safe_store as store
 from mumu_safe_plan import validate_path
@@ -202,6 +203,33 @@ def committed(root: Path) -> str | None:
         return None
     except Exception as exc:
         raise ValueError(f'读取已提交事务失败：{exc}') from exc
+
+
+def batches(root: Path) -> list[dict]:
+    """已提交批次（新→旧），供界面查看与核对；只读，不改变状态。"""
+    try:
+        root = Path(root).absolute()
+        if _dir(root, '.diag', 'live-updates') is None:
+            return []
+        with _locked(root) as base:
+            active, high = _stack(base)
+            out = []
+            for state in reversed(active):
+                if state['phase'] != 'committed':
+                    continue
+                items = _verified_plan(base / state['id'], state)
+                src = [x for x in items if x['path'].startswith('AssetBundles/')]
+                gal = [x for x in items if x['path'].startswith('gallery/')]
+                folder = base / state['id']
+                out.append(dict(id=state['id'], seq=state['seq'],
+                                at=time.strftime('%Y-%m-%d %H:%M', time.localtime(folder.stat().st_mtime)),
+                                count=len(src), new=sum(x['old'] is None for x in src),
+                                replaced=sum(x['old'] is not None for x in src),
+                                gallery=max(0, len(gal) - 2)))
+            _check(_stack(base) == (active, high), '读取期间发布状态变化')
+            return out
+    except Exception as exc:
+        raise ValueError(f'读取批次历史失败：{exc}') from exc
 
 
 def latest(root: Path) -> str | None:

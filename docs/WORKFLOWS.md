@@ -6173,3 +6173,18 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：① AssetBundle 的 CAB 哈希/preload pathID 随 rebuild 变，直接比 typetree 会把 18/68 样本误报为不同；图集名也带 8 位包哈希；② 像素 hash 会把同尺寸微差与结构变化混在一起，必须分档；③ 读设备前先验清单 MD5，别把 ADB 断线/短读当内容差异；④ 30,861 的旧「4 样本全同」结论被 200 样本修正（§249）；⑤ 本地独有 39,504 中 1,357 个仍挂 `pruned.json`，台账自相矛盾，不能当干净可删项（§250）；⑥ 旧 `dependency_manifest.json` 是旧游戏目录，不是「当前产物引用表」。
 
 **涉及文件**：`scripts/diag/audit_size_diff_content.py`、`scripts/diag/test_audit_size_diff_content.py`、`scripts/diag/audit_local_only.py`、`scripts/diag/test_audit_local_only.py`、`docs/TROUBLESHOOTING.md §249–250`、`.diag/audit-size-diff-200.json`、`.diag/local-only-audit.json`。
+
+### WF-88: 已有包按类目复核、语义判定与真实替换（2026-12-15）
+
+**适用**：设备上已有包与本地旧包大小/内容不同，需要按目录分批判断「重建噪声 / 仅像素微差 / 真实变化」并安全替换。只读复核 → 单批暂存 → 批次码确认 → 备份换入 → 可回滚。
+
+**判据**：
+1. 范围先收窄：`prefix` 必填（如 `painting/`、`char/`）；`scope=different` 只留已知不相等（大小差或同大小已知哈希不同），`delta64/delta1k` 只按大小差，`all` 为全部非 held 本地包；避免把 3 万包一次性拖入。
+2. 单批仍受 500 文件 / 512 MiB / 解包后 2 GiB 限制；下载后先验长度+MD5==设备清单；本地基线必须匹配 installed 或 history（否则 `本地差异保护`）；设备读取失败/清单变化即中止。
+3. 语义判定：两侧 UnityFS 用 `mumu_compare.compare_bytes`（复用 §249 审计判据）；`content-identical` 跳过、`partial/error` 保留原件、`texture-pixels-only` 默认由 `skip_pixels` 跳过、`structure/other/texture-dims` 可替换。复杂包证明变化后可替换；Gallery 仍只导出 Texture2D/TextAsset/audio，无独立纹理/文本时允许源包替换。非 UnityFS/音频回退到旧的摘要比较与 `other` 白名单。
+4. 界面展示判定标签/像素差/本地→设备Δ；`Apply` 需输入 plan_id 前 8 位；替换自动备份到事务目录；回滚只准最新；历史已提交批次用 `batches()` + `/live-gallery/` 总览或下拉查看，但不可单独回滚旧批次。
+5. 真实更新后复核验收：新装/替换文件逐包 MD5==设备清单；`mumu_publish.batches()` 计数与备份数、画廊文件数吻合；`check(changed=False)` 的新候选应为 0。
+
+**踩坑记录**：① 新增 DOM 控件前必须全页查 ID 唯一性——`liveRange` 与分页 span 撞名，`renderPage` 把新 label 清成范围文本，下拉框消失；浏览器探针应查实际 `getElementById`/`outerHTML`。② `stage()` 清 scan，重开需重新 `check`。③ 历史画廊访问与回滚权限分开：可看任意 committed，回滚仍仅 latest。④ `batches()` 的 gallery 数要减 2（index/report）。⑤ 真实更新/清理后账要能对：本地 38,180；缺失 13,884 = archived 12,225 + dorm 1,616 + excluded 43；本地独有 1,389 = 1,357 台账矛盾 + 2 异内容 + 30 未知。⑥ 设备 ADB 全挂时先试温和重连；无效再 `MuMuManager control -v 0 restart`（仅重启目标实例），恢复后再操作，别在 offline 设备上执行写入。
+
+**涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_compare.py`、`scripts/mumu_publish.py`、`scripts/mumu_updates_page.py`、`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/verify_changed_review_ui.py`、`scripts/diag/audit_size_diff_content.py`、`docs/TROUBLESHOOTING.md §249/§251`。

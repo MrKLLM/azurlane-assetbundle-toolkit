@@ -822,3 +822,10 @@
   阳性对照必须让旧逻辑在旧值下复现故障；只改 `init` 默认值却保留旧键恢复不算修复。
   本项目 `gallery_fold_probe.py` 覆盖旧键 `'0'`，用 hidden/计算 display/非零几何/aria 联合判定。
 
+
+### 给既有页面加控件：先查全页 DOM ID 唯一性，探针看实际元素（2026-12-15）
+
+- **重复 ID 会让新控件凭空消失，源码 grep 还看得到**：往既有页加 `<label id="liveRange">` 时，分页逻辑里早有 `<span id="liveRange">`；`getElementById` 先命中新 label，`renderPage()` 的 `el("Range").textContent = "1 – 60 / 148"` 直接把新 label 的内容（含刚放进去的 `<select id="liveDelta">`）清成文本。浏览器里 `g("Delta")` 为 null，设值报 `Cannot set properties of null`，但 `panel_page.html` 里明明有 `liveDelta`。
+- **判据**：新增控件前用 `document.querySelectorAll("[id]")` 或正则统计重复；探针报错时不要只 grep 源码，先取 `getElementById(id).outerHTML` 与 `Array.from(document.querySelectorAll("select")).map(s=>s.id)`。`el()` 短 ID 助手尤其容易撞既有元素（`Range`、`All` 都已有主）。
+- **排查顺序**：确认元素在 DOM → 看 `outerHTML` 是否被别的代码覆盖 → 再查请求参数/后端；本次先怀疑时序、最后才发现 ID 冲突，多花一轮。
+- **回归脚本**：把新交互（范围选择、跳过开关、判定标签、批次历史切换、批次码闸门）做成离线 mock 后端 + 无头 Chrome 的真实点击链；断言请求体字段与 DOM 标签同时成立，避免只验“按钮在”。

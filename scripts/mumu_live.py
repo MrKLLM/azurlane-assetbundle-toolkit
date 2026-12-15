@@ -16,6 +16,7 @@ from pathlib import Path
 from diag import manifest_delta as delta
 import isolated_update as isolated
 import mumu_approval as approval
+import mumu_compare
 import mumu_strict_adb as adb
 from mumu_safe_plan import (validate_path, _ALWAYS_EXCLUDED_CATEGORIES,
                             _MISSING_LOCAL_EXCLUDED_CATEGORIES)
@@ -26,6 +27,7 @@ MAX_FILES = 500
 MAX_BYTES = 512 << 20
 TTL = 1800
 _VERIFY_BATCH = 24
+CHANGED_SCOPES = ('all', 'different', 'delta64', 'delta1k')
 
 
 def _sha(data):
@@ -174,7 +176,7 @@ def _baseline(root):
     return archived, delta._parse(source), stamp, history_id, installed
 
 
-def _select(device, archived, history, local, prefix, changed, installed, progress=None):
+def _select(device, archived, history, local, prefix, changed, installed, progress=None, scope='all'):
     aliases = {}
     for index in (device, archived, history, local, installed):
         for n in index:
@@ -211,7 +213,21 @@ def _select(device, archived, history, local, prefix, changed, installed, progre
             if not 0 < size <= isolated.MAX_BUNDLE:
                 counts['oversize'] += 1
                 continue
-            candidates.append({'path': name, 'size': size})
+            if changed:
+                local_size = local[name][1]
+                delta = size - local_size
+                if scope == 'delta64' and abs(delta) <= 64:
+                    continue
+                if scope == 'delta1k' and abs(delta) <= 1024:
+                    continue
+                if scope == 'different' and local_size == size:
+                    known = installed.get(name) or (history[name][1] if name in history else None)
+                    if known == device[name][1]:
+                        continue
+                candidates.append({'path': name, 'size': size, 'local_size': local_size,
+                                   'delta': delta})
+            else:
+                candidates.append({'path': name, 'size': size})
     if progress:
         progress('扫描候选', len(device), len(device))
     return candidates, dict(counts)
@@ -251,10 +267,11 @@ class LiveUpdate:
             self.temp.cleanup()
             self.temp = None
 
-    def check(self, serial='', prefix='', changed=False):
+    def check(self, serial='', prefix='', changed=False, scope='all'):
         self.clear()
         if (type(changed) is not bool or not isinstance(prefix, str) or len(prefix) > 256
-                or (changed and not prefix) or not isinstance(serial, str)):
+                or (changed and not prefix) or not isinstance(serial, str)
+                or scope not in CHANGED_SCOPES):
             raise ValueError('复核已有包时必须指定类别或前缀，例如 paintingface/')
         self.progress = '核对 MuMu 设备清单和实际路径…'
         self._measure('扫描设备清单')
@@ -266,15 +283,16 @@ class LiveUpdate:
         self._measure('扫描本地源包')
         local = delta.local_index(self.root / 'files/AssetBundles')
         rows, counts = _select(device, archived, history, local, prefix, changed, installed,
-                               progress=self._measure)
+                               progress=self._measure, scope=scope if changed else 'all')
         self._measure('复核设备清单')
         remote.check(hashes)
         scan_id = secrets.token_hex(16)
         self.scan = dict(id=scan_id, serial=remote.serial, device=device, hashes=hashes,
                          ledger=ledger_id, history=history_id, rows=rows, changed=changed,
-                         expires=time.monotonic() + TTL)
+                         scope=scope if changed else 'all', expires=time.monotonic() + TTL)
         return dict(scan_id=scan_id, serial=remote.serial, rows=rows, counts=counts,
-                    total=len(device), max_files=MAX_FILES, max_bytes=MAX_BYTES)
+                    total=len(device), max_files=MAX_FILES, max_bytes=MAX_BYTES,
+                    scope=scope if changed else 'all', changed=changed)
 
     def _context(self, scan):
         remote = self.device_factory(scan['serial'])
@@ -286,10 +304,12 @@ class LiveUpdate:
             raise ValueError('本地台账或历史清单已变化，请重新检查')
         return remote, history, installed
 
-    def stage(self, scan_id, selected):
+    def stage(self, scan_id, selected, skip_pixels=False):
         scan = self.scan
         if not scan or scan['id'] != scan_id or time.monotonic() >= scan['expires']:
             raise ValueError('检测已过期，请重新检查')
+        if type(skip_pixels) is not bool:
+            raise ValueError('差异选项无效')
         if (not isinstance(selected, list) or not 1 <= len(selected) <= MAX_FILES
                 or not all(type(i) is int and 0 <= i < len(scan['rows']) for i in selected)
                 or len(set(selected)) != len(selected)):
@@ -301,19 +321,24 @@ class LiveUpdate:
         self.clear()
         self.temp = tempfile.TemporaryDirectory(prefix='mumu-stage-', ignore_cleanup_errors=True)
         try:
-            return self._stage(scan, rows, planned)
+            return self._stage(scan, rows, planned, skip_pixels=skip_pixels)
         except Exception:
             self.clear()
             raise
 
-    def _stage(self, scan, rows, planned):
+    def _stage(self, scan, rows, planned, skip_pixels=False):
         folder = Path(self.temp.name)
         received = 0
         self._measure('核验下载环境', planned=planned)
         remote, history, installed = self._context(scan)
         checked, skipped, items, gallery = {}, [], [], []
         thumbs = {}
+        outcomes = {}
         total = 0
+
+        def note(name, outcome):
+            if scan['changed']:
+                outcomes[name] = outcome
 
         def put(path, content, old=None):
             nonlocal total
@@ -338,6 +363,7 @@ class LiveUpdate:
                 raise ValueError('本地路径状态已变化：' + name)
             if old is not None:
                 if isolated._matches(old, scan['device'][name]):
+                    note(name, 'content-identical')
                     skipped.append([name, '已经一致'])
                     continue
                 baseline_ok = (_sha(old) == installed[name] if name in installed
@@ -351,23 +377,46 @@ class LiveUpdate:
             received += len(data)
             self._measure('下载解包', i, len(rows), name, received=received, planned=planned)
             checked[rel] = _sha(data)
+            rich = None
+            if old is not None and old.startswith(b'UnityFS\0') and data.startswith(b'UnityFS\0'):
+                rich = mumu_compare.compare_bytes(old, data, name)
+                outcome = rich['outcome']
+                note(name, outcome)
+                if outcome == 'content-identical':
+                    skipped.append([name, '内容一致（重建），不覆盖'])
+                    continue
+                if outcome in ('same-decoded-partial', 'error'):
+                    skipped.append([name, mumu_compare.outcome_label(outcome) + '，保留原件'])
+                    continue
+                if skip_pixels and outcome == 'texture-pixels-only':
+                    skipped.append([name, '仅纹理像素微差（按选项跳过）'])
+                    continue
             try:
                 decode = _audio if name.startswith('cue/') and name.endswith('.b') else isolated._extract
                 fresh, other = decode(data)
                 before, previous_other = decode(old) if old is not None else ([], [])
             except Exception as exc:
-                skipped.append([name, '解包失败，保留原件：' + type(exc).__name__])
-                continue
-            if not fresh and (old is not None or not other or 'non-UnityFS' in other):
-                skipped.append([name, '没有可验证的 Unity 资源'])
-                continue
-            if old is not None:
-                if not before or set(other + previous_other) - {'Sprite'}:
-                    skipped.append([name, '含未支持的对象类型，不覆盖'])
+                if rich is not None and mumu_compare.is_changed(rich['outcome']):
+                    fresh, other, before, previous_other = [], ['解包失败：' + type(exc).__name__], [], []
+                else:
+                    note(name, 'error')
+                    skipped.append([name, '解包失败，保留原件：' + type(exc).__name__])
                     continue
-                if [a[0] for a in fresh] == [a[0] for a in before]:
-                    skipped.append([name, '纹理/文本相同，不覆盖'])
+            if rich is None:
+                if not fresh and (old is not None or not other or 'non-UnityFS' in other):
+                    note(name, 'unsupported')
+                    skipped.append([name, '没有可验证的 Unity 资源'])
                     continue
+                if old is not None:
+                    if not before or set(other + previous_other) - {'Sprite'}:
+                        note(name, 'unsupported')
+                        skipped.append([name, '含未支持的对象类型，不覆盖'])
+                        continue
+                    if [a[0] for a in fresh] == [a[0] for a in before]:
+                        note(name, 'content-identical')
+                        skipped.append([name, '纹理/文本相同，不覆盖'])
+                        continue
+                    note(name, 'other-content-changed')
             put(rel, data, _sha(old) if old is not None else None)
             assets = []
             for j, ((kind, title, digest), ext, payload) in enumerate(fresh):
@@ -380,7 +429,7 @@ class LiveUpdate:
                 dest = f'assets/{i:04d}-{j:04d}.{ext}'
                 put(dest, payload)
                 assets.append(dict(file=dest, name=title, kind=kind, digest=digest))
-            status = '替换' if old is not None else ('新增' if assets else '新增源包 · 无独立纹理/文本')
+            status = ('替换' if assets else '替换源包 · 无独立纹理/文本') if old is not None else ('新增' if assets else '新增源包 · 无独立纹理/文本')
             row.update(assets=assets, status=status, unchecked=other)
         self._measure('下载解包', len(rows), len(rows), received=received, planned=planned)
         self._verify(remote, checked, received=received, planned=planned)
@@ -388,7 +437,7 @@ class LiveUpdate:
         remote.check(scan['hashes'])
         if not items:
             self.clear()
-            return dict(approved=False, paths=[], skipped=skipped, details=[])
+            return dict(approved=False, paths=[], skipped=skipped, details=[], outcomes=outcomes)
         self._measure('生成审阅清单', received=received, planned=planned)
         exported = [r for r in rows if 'assets' in r]
         details = []
@@ -397,7 +446,8 @@ class LiveUpdate:
             details.append(dict(path=entry['path'], textures=counts['Texture2D'],
                                 texts=counts['TextAsset'], audio=counts['Audio'],
                                 other=list(entry['unchecked'])))
-        report = dict(items=exported, skipped=skipped, serial=remote.serial, manifest=scan['hashes'])
+        report = dict(items=exported, skipped=skipped, serial=remote.serial, manifest=scan['hashes'],
+                      outcomes=outcomes)
         class GalleryWriter:
             def writestr(self, name, text):
                 put(name, text.encode('utf-8'))
@@ -415,7 +465,8 @@ class LiveUpdate:
                            expires=time.monotonic() + TTL)
         return dict(plan_id=plan_id, token=token, paths=[x['path'] for x in items],
                     skipped=skipped, changed=scan['changed'], gallery_count=len(gallery)-2,
-                    serial=remote.serial, bytes=total, details=details, thumbs=thumbs)
+                    serial=remote.serial, bytes=total, details=details, thumbs=thumbs,
+                    outcomes=outcomes)
 
     @staticmethod
     def _plan_id(nonce, scan, items, gallery, prefix=''):
@@ -449,6 +500,11 @@ class LiveUpdate:
             remote.check(scan['hashes'])
             self.progress = '正在备份、安装并校验画廊，请勿关闭服务…'
             mumu_publish.publish(self.root, plan_id, items + plan['gallery'], progress=self._file_progress)
+            try:
+                import mumu_updates_page
+                mumu_updates_page.refresh(self.root)
+            except Exception:
+                pass  # 派生总览页失败不能把已提交的发布误报为失败
             return dict(plan_id=plan_id, count=len(items), gallery_count=len(plan['gallery']) - 2)
         finally:
             self.clear()
@@ -457,4 +513,10 @@ class LiveUpdate:
         import mumu_publish
         self.clear()
         self.progress = '正在恢复上一次更新…'
-        return mumu_publish.rollback(self.root, plan_id, progress=self._file_progress)
+        result = mumu_publish.rollback(self.root, plan_id, progress=self._file_progress)
+        try:
+            import mumu_updates_page
+            mumu_updates_page.refresh(self.root)
+        except Exception:
+            pass
+        return result

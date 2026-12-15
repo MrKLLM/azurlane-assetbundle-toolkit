@@ -1146,17 +1146,28 @@ class H(BaseHTTPRequestHandler):
 
     def _live_gallery(self, route):
         from pathlib import Path
-        match = re.fullmatch(r'/live-gallery/([a-f0-9]{64})/(index[.]html|report[.]json|assets/[0-9]+-[0-9]+[.](?:png|txt|wav))', route)
-        if not match:
-            return self._send(404, {'error': '未找到该增量画廊'})
         if HERE not in sys.path:
             sys.path.insert(0, HERE)
         import mumu_safe_store as store
         import mumu_publish
+        import mumu_updates_page
+        if route in ('/live-gallery/', '/live-gallery/index.html'):
+            try:
+                raw = mumu_updates_page.render(mumu_publish.batches(Path(ROOT))).encode('utf-8')
+            except ValueError as exc:
+                return self._send(409, {'error': '读取批次历史失败：' + str(exc)})
+            return self._send(200, raw, 'text/html; charset=utf-8')
+        match = re.fullmatch(r'/live-gallery/([a-f0-9]{64})/(index[.]html|report[.]json|assets/[0-9]+-[0-9]+[.](?:png|txt|wav))', route)
+        if not match:
+            return self._send(404, {'error': '未找到该增量画廊'})
         pid, name = match.groups()
         try:
-            if mumu_publish.committed(Path(ROOT)) != pid:
-                return self._send(409, {'error': '正在更新或该批次不是当前增量画廊'})
+            ids = {b['id'] for b in mumu_publish.batches(Path(ROOT))}
+        except ValueError as exc:
+            return self._send(409, {'error': '正在更新，请稍后再看批次画廊：' + str(exc)})
+        if pid not in ids:
+            return self._send(409, {'error': '该批次未提交或已撤销'})
+        try:
             target = Path(ROOT) / 'Output/gallery_v2/asset_updates' / pid / name
             store._check_dirs(target.parent)
             stream, _ = store._opened_file(target)
@@ -1194,11 +1205,15 @@ class H(BaseHTTPRequestHandler):
                 raise ValueError
             body = json.loads(self.rfile.read(n).decode(), object_pairs_hook=_unique_object)
             action = body.pop('action')
-            allowed = {'check': {'serial', 'prefix', 'changed'}, 'stage': {'scan_id', 'selected'},
+            allowed = {'check': {'serial', 'prefix', 'changed', 'scope'}, 'stage': {'scan_id', 'selected', 'skip_pixels'},
                        'apply': {'plan_id', 'token', 'confirm'}, 'rollback': {'plan_id', 'confirm'},
                        'status': set(), 'cancel': set()}
-            if set(body) != allowed[action]:
+            if not set(body) <= allowed[action]:
                 raise ValueError
+            if action == 'check':
+                body.setdefault('scope', 'all')
+            if action == 'stage':
+                body.setdefault('skip_pixels', False)
         except (TypeError, AttributeError, KeyError, ValueError, RecursionError):
             return self._send(400, {'error': '更新请求无效'})
         # A status request issued on opening the dialog must not race the first click.
@@ -1208,7 +1223,8 @@ class H(BaseHTTPRequestHandler):
                                         'meter': getattr(_live_update, 'meter', {})})
             try:
                 return self._send(200, {'busy': False, 'latest': mumu_publish.latest(Path(ROOT)),
-                                        'committed': mumu_publish.committed(Path(ROOT))})
+                                        'committed': mumu_publish.committed(Path(ROOT)),
+                                        'batches': mumu_publish.batches(Path(ROOT))})
             except ValueError as exc:
                 return self._send(409, {'error': str(exc)})
         if not _preview_lock.acquire(blocking=False):

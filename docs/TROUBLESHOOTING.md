@@ -13399,3 +13399,24 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 - 本轮未删除/移动任何文件，只产出 `.diag/local-only-audit.json` 与分类统计。
 
 **涉及文件**：`scripts/diag/audit_local_only.py`、`scripts/diag/test_audit_local_only.py`、`.diag/local-only-audit.json`、`ledger/pruned.json`、`files/hashes*.csv`。
+
+
+**2026-12-15 执行结果（已归档并清理）**：`scripts/diag/archive_local_only.py --plan` 精确重算：可归档 **38,115 个 / 1,884,329,327 B（1.75 GiB）**；排除 `ledger_conflict 1,357` + `old_mismatch 2` + `unknown 30`。`--build` 生成 `Output/_OLD_bak/old_local_only_20261215.zip`（**1,894,687,921 B**，ZIP_STORED；条目 `files/AssetBundles/<原路径>` + `_ARCHIVE_MANIFEST.json`）与同名 `.manifest.json`（4,398,847 B）；`testzip` + 38,115 条逐条 MD5 回读全部通过。随后 `--remove` 按清单删除 38,115 个原件（删除前逐个重算 MD5 与归档条目一致，不碰 1,357/2/30）；清理后本地实际 **38,180** 个、本地独有 **1,389 个 / 950,352,800 B（0.885 GiB）** = 1,357 台账矛盾 + 2 异内容 + 30 未知；`check(changed=False)` 返回 0 个新候选；缺失设备路径 13,884 = archived 12,225 + dorm 1,616 + excluded 43。抽样从 zip 还原 3 个文件 MD5 一致。恢复：把 zip 解压到项目根目录（或按 manifest 写回）。归档仍在 `_OLD_bak`，不要在确认不需要旧版重建前删除。
+
+## §251 真实增量更新落地与已有包按类目复核（2026-12-15）
+
+**背景**：§249/§250 审计后继续推进。12-15 设备出现 ADB 挂起（`adb devices` 正常，但 16384/7555/emulator-5554 的 `shell` 全超时；重启 adb server 后变 offline）；`MuMuManager.exe control -v 0 restart` 等 `start_finished` 后恢复，重新只读检查仍为 343 个新包 / 135,662,812 B。
+
+**真实批次 1（普通新增，`c6d40c2a…`）**：stage 343 包 / 447 画廊资产（98 s），apply 138 s；落盘 343 个源包 + `Output/gallery_v2/asset_updates/<id>/` 449 个文件（index/report + 447 资产）+ `.diag/live-updates/<id>/` 事务；逐包长度+MD5 与设备清单一致（0 不符）；本地实际 75,952 → 76,295；正式目录此前未代签，本次按用户「继续推进直到最终目的」执行。
+
+**真实批次 2（已有包替换，`f7e967ea…`）**：复核 `char/`（`scope=different`，39 个）→ 语义判定 39 个 `other-content-changed`（atlas 纹理 1024×1024 → 2564×308/3160×352、TextAsset 与脚本变化）→ `skip_pixels=true` → 安装 39、备份 39、画廊 117 资产；落盘逐包 MD5 与设备清单一致；未回滚（回滚路径由单测覆盖）。另只读复核 `orbit/`（`delta64`，142 个）全部 `structure-changed`（新增 Spine `Mesh` / `SkeletonRenderer`），未安装。
+
+**新增能力**：
+- 候选范围 `scope = all / different / delta64 / delta1k`；`different` 排除已知相等（同大小且已安装/历史哈希==设备）；行带 `local_size / delta`。
+- 语义比较：`mumu_compare.compare_bytes` 复用 §249 判据（忽略 AssetBundle CAB/preload/pathID 与 sactx 哈希名；归一化 typetree；像素统计）。`content-identical` 跳过；`same-decoded-partial/error` 保留原件；`texture-pixels-only` 可被 `skip_pixels` 跳过（界面默认开）；`structure / other / texture-dims` 允许替换。复杂包（Material/MonoBehaviour/Mesh/Spine 等）在证明变化后允许替换；解包无独立纹理/文本时允许源包替换；非 UnityFS 与音频仍走原摘要比较；本地修改保护不变。
+- 批次历史：`mumu_publish.batches()` 返回已提交批次（id/seq/at/count/new/replaced/gallery）；`/live-gallery/` 总览页与 `/live-gallery/<id>/…` 可访问任意已提交批次（以前只允许 latest）；`Output/gallery_v2/asset_updates/index.html` 落盘；回滚仍只允许最新批次。
+- 复核界面：候选范围下拉、跳过像素微差开关、判定标签（结构变化/内容变化/仅纹理像素微差/内容一致）、本地→设备大小Δ、批次历史下拉；批次码闸门与「放弃暂存」保留。
+
+**踩坑记录**：① **重复 DOM ID**：新增 `<label id="liveRange">` 与分页 `<span id="liveRange">` 撞名，`renderPage()` 的 `el("Range").textContent` 把新标签清成 `1 – 60 / 148`，下拉框从 DOM 消失（探针 `g("Delta")` 为 null），仅看源码“有 liveDelta”会漏；改为 `liveDeltaWrap` 并全页 ID 查重。② `stage()` 会 `self.clear()` 清掉 `scan`，同一轮不能连续 stage，必须重新 check。③ `/live-gallery/<id>/` 原判 `committed == pid` 会拒历史批次；开成 `pid in batches`，回滚仍只准最新。④ `batches()` 的 gallery 数 = plan 中 gallery 项 − 2（index/report）。⑤ 更新后 `check(changed=False)` 返回 0 行；缺的 13,884 = archived 12,225 + dorm 1,616 + excluded 43，账对得上。⑥ 本地真实清理见 §250 补记；`files/` 清理后 38,180，`check` 仍 0 新包。
+
+**涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_compare.py`、`scripts/mumu_publish.py`、`scripts/mumu_updates_page.py`、`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/{test_mumu_changed_review,test_archive_local_only,archive_local_only,verify_changed_review_ui}.py`、`.diag/live-updates/<id>/`、`Output/gallery_v2/asset_updates/`、`Output/_OLD_bak/old_local_only_20261215.zip`。

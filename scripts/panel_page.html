@@ -1752,7 +1752,7 @@ body.night #liveBox{color-scheme:dark;--sub:#b3a894}
 #liveMode button:after{content:'';border-radius:50%;height:13px;width:13px;border:1px solid var(--rule-2)}
 #liveBox #liveMode button[aria-pressed=true]{border-color:var(--accent)!important;background:var(--soft)!important}#liveMode [aria-pressed=true] i{color:var(--accent)}
 #liveMode [aria-pressed=true]:after{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px var(--paper-3)}
-.lv-field{display:grid;gap:5px}#liveAdvanced summary{cursor:pointer;padding:6px 0}#liveAuto{float:right;color:var(--sub)}
+.lv-field{display:grid;gap:5px}#liveBox .lv-field select{max-width:none;width:100%}#liveBox .lv-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer}#liveBox .lv-check input{width:15px;height:15px;margin-top:2px;flex:none}#liveAdvanced summary{cursor:pointer;padding:6px 0}#liveAuto{float:right;color:var(--sub)}
 #liveSummary{padding:10px var(--gap);background:var(--paper);border-bottom:1px solid var(--rule);font-size:12px;color:var(--ink-2);gap:18px;flex:none}
 #liveSource{color:var(--ink);font:12px var(--fm)}#liveSource:before{content:'';display:inline-block;width:7px;height:7px;background:var(--teal);border-radius:50%;margin-right:9px}
 #liveCounts{flex:1}#liveBox #liveAgain{font-size:12px!important;border:0!important;min-height:26px;padding:3px 6px!important;margin-left:auto}
@@ -1843,7 +1843,9 @@ body.calm #liveBox,body.calm #liveBox *,body.calm #liveBox::backdrop{animation:n
           <button data-mode="changed" aria-pressed="false"><i data-icon="compare"></i><span><b>复核已有包</b><span>按目录检查纹理、文本或音频差异，保护本地修改。</span></span></button>
         </div>
         <label class="lv-field" id="liveScope" hidden>要复核的目录或路径前缀<input id="livePrefix" list="liveFolders" placeholder="选择常用目录，或输入更细的路径" autocomplete="off"></label>
-        <datalist id="liveFolders"><option value="painting/">舰船立绘</option><option value="paintingface/">立绘表情</option><option value="spinepainting/">动态立绘</option><option value="live2d/">Live2D</option><option value="cue/">语音与音乐</option><option value="bg/">场景背景</option><option value="gallerypic/">图鉴插画</option><option value="activitybanner/">活动横幅</option><option value="squareicon/">方形头像</option><option value="props/">道具</option></datalist>
+        <label class="lv-field" id="liveDeltaWrap" hidden>候选范围<select id="liveDelta" aria-label="复核候选范围"><option value="different">仅与设备清单不同（推荐）</option><option value="delta64">大小差 &gt; 64 B（优先复核）</option><option value="delta1k">大小差 &gt; 1 KB</option><option value="all">该目录下全部已有包</option></select></label>
+        <label class="lv-field lv-check" id="liveSkipWrap" hidden><input id="liveSkipPixels" type="checkbox" checked> 跳过只有纹理像素微差的包（先处理明确变化）</label>
+        <datalist id="liveFolders"><option value="painting/">舰船立绘</option><option value="paintingface/">立绘表情</option><option value="spinepainting/">动态立绘</option><option value="live2d/">Live2D</option><option value="cue/">语音与音乐</option><option value="bg/">场景背景</option><option value="gallerypic/">图鉴插画</option><option value="activitybanner/">活动横幅</option><option value="squareicon/">方形头像</option><option value="props/">道具</option><option value="char/">角色模型</option><option value="ui/">界面</option><option value="orbit/">轨道与特效</option><option value="sfurniture/">宿舍家具</option><option value="chapter/">章节资源</option><option value="shipmodels/">舰船贴图</option><option value="map/">地图</option><option value="sharecfgdata/">配置表</option></datalist>
         <details id="liveAdvanced"><summary>连接设置 <span id="liveAuto">自动识别单个 MuMu</span></summary>
           <label class="lv-field">模拟器地址<input id="liveSerial" placeholder="多开时填写，例如 127.0.0.1:16384" autocomplete="off"></label>
         </details>
@@ -1886,7 +1888,7 @@ body.calm #liveBox,body.calm #liveBox *,body.calm #liveBox::backdrop{animation:n
     <button id="liveStage" class="lv-main" disabled>下载并核验 <i data-icon="arrow"></i></button>
   </footer>
   <footer id="liveReview" hidden><button id="liveCancel">放弃暂存</button><span id="liveInstruction"></span><input id="liveCode" maxlength="8" aria-label="批次码" autocomplete="off" placeholder="8 位批次码"><button id="liveApply" class="lv-main" disabled>确认正式更新</button></footer>
-  <section id="liveHistory" hidden><i data-icon="history"></i><span id="liveLast"></span><a id="liveGallery" target="_blank" rel="noopener">打开增量画廊 ↗</a><a id="liveReport" target="_blank" rel="noopener">报告</a><div class="lv-spacer"></div><button id="liveUndo" class="lv-link"></button></section>
+  <section id="liveHistory" hidden><i data-icon="history"></i><span id="liveLast"></span><a id="liveGallery" target="_blank" rel="noopener">打开增量画廊 ↗</a><a id="liveReport" target="_blank" rel="noopener">报告</a><a id="liveBatchesLink" target="_blank" rel="noopener" href="/live-gallery/">全部批次 ↗</a><select id="liveBatch" hidden aria-label="查看历史批次"></select><div class="lv-spacer"></div><button id="liveUndo" class="lv-link"></button></section>
   <div id="livePrompt" hidden><section role="alertdialog" aria-modal="true" aria-labelledby="liveAsk"><small>请确认操作</small><h3 id="liveAsk"></h3><p id="liveReason"></p><input id="liveChallenge" aria-label="撤销批次码" maxlength="8" placeholder="8 位批次码" autocomplete="off"><div><button id="liveNo">取消</button><button id="liveYes" class="lv-main">确认</button></div></section></div>
 </dialog>
 <dialog id="assetPreview" aria-labelledby="previewTitle">
@@ -4707,14 +4709,25 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     const r=await fetch('/api/live-update',{method:'POST',headers:{'Content-Type':'application/json','X-Live-Update':'v1'},body:JSON.stringify({action,...fields})});
     const j=await r.json();if(!r.ok)throw Error(j.error||'更新请求失败');return j;
   }
+  function showBatch(id){
+    if(!id)return;
+    el('Gallery').href='/live-gallery/'+id+'/index.html';el('Report').href='/live-gallery/'+id+'/report.json';
+    el('Last').textContent=(id===latest?'最近批次 ':'历史批次 ')+id.slice(0,8);
+  }
+  el('Batch').onchange=()=>showBatch(el('Batch').value);
   async function history(){
     const j=await request('status');if(j.busy)return;
     latest=j.latest;show('History',!!latest&&['start','done'].includes(phase));
     if(!latest)return;
     const ok=j.committed===latest;
     show('Gallery',ok);show('Report',ok);
-    el('Gallery').href='/live-gallery/'+latest+'/index.html';el('Report').href='/live-gallery/'+latest+'/report.json';
-    el('Last').textContent=(ok?'最近批次 ':'中断批次 ')+latest.slice(0,8);
+    const list=(j.batches||[]);
+    if(list.length){
+      el('Batch').replaceChildren(...list.map(b=>new Option((b.id===latest?'最新 · ':'')+b.at.slice(5,16)+' · '+b.count+' 包'+(b.replaced?'（替换 '+b.replaced+'）':''),b.id)));
+      show('Batch',true);el('Batch').value=list.some(b=>b.id===latest)?latest:list[0].id;
+    }else show('Batch',false);
+    show('BatchesLink',!!list.length);
+    showBatch(el('Batch').value||latest);
     el('Undo').textContent=ok?'撤销上次更新':'恢复中断批次';
   }
   $('#bLive').onclick=()=>{theme();if(!box.open)box.showModal();history().catch(()=>show('History',false));};
@@ -4767,7 +4780,7 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     finally{clearInterval(timer);busy=false;history().catch(()=>show('History',false));}
   }
   function mode(value){
-    changed=value==='changed';show('Scope',changed);
+    changed=value==='changed';show('Scope',changed);show('DeltaWrap',changed);show('SkipWrap',changed);
     el('Mode').querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',n.dataset.mode===value));
     if(changed)el('Prefix').focus();
   }
@@ -4829,13 +4842,16 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     const d=r.detail;
     const thumb=r.thumb?'<img src="data:image/webp;base64,'+esc(r.thumb)+'" alt="首张纹理缩略图">':'';
     const measured=d?'解包实测：纹理 '+d.textures+' 张 · 文本 '+d.texts+' 份 · 音频 '+d.audio+' 轨'+(d.other.length?'。其他对象：'+d.other.join('、'):''):'';
-    return '<div class="lv-info" id="lvInfo'+r.i+'"><b>'+esc(r.kind)+'</b>　'+esc(r.hint||'用途待核实')+'<br><code>'+esc(r.path)+'</code> · '+fmt(r.size)+' B'+(inReview()?'<br>'+esc(measured||r.outcome):'')+thumb+'</div>';
+    const verdict=inReview()&&r.outcomeKey?'<br>内容判定：'+esc(r.outcome):'';
+    const delta=changed&&r.delta!=null?'<br>本地 '+fmt(r.local_size)+' B → 设备 '+fmt(r.size)+' B（Δ '+(r.delta>=0?'+':'')+fmt(r.delta)+' B）':'';
+    return '<div class="lv-info" id="lvInfo'+r.i+'"><b>'+esc(r.kind)+'</b>　'+esc(r.hint||'用途待核实')+'<br><code>'+esc(r.path)+'</code> · '+fmt(r.size)+' B'+(inReview()?'<br>'+esc(measured||r.outcome):'')+verdict+delta+thumb+'</div>';
   }
   function rowMarkup(r){
     const active=chosen.has(r.i),open=expanded.has(r.i),tone=groups[r.group][1];
     const d=r.detail;
     const measured=d?[d.textures&&d.textures+' 张图',d.texts&&d.texts+' 份文本',d.audio&&d.audio+' 轨音频'].filter(Boolean).join(' · '):'';
-    const badge=inReview()?(r.skipped?'跳过 · '+r.outcome:measured||'仅源包'):r.kind;
+    const label=(changed&&r.outcomeKey)?r.outcome:(measured||'仅源包');
+    const badge=inReview()?(r.skipped?'跳过 · '+r.outcome:label):r.kind;
     const tile=r.thumb?'<img class="lv-thumb" src="data:image/webp;base64,'+esc(r.thumb)+'" alt="">':'<span class="lv-tile">'+svg(r.group,19)+'</span>';
     const title=inReview()?badge:r.kind;
     const input=inReview()?'<i style="color:var(--'+(r.skipped?'ochre':'teal')+')">'+svg(r.skipped?'close':'check')+'</i>':'<input type="checkbox" value="'+r.i+'" aria-label="选择 '+esc(r.path)+'" '+(active?'checked':'')+'>';
@@ -4935,25 +4951,31 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     const prefix=changed?el('Prefix').value.trim():'';
     if(changed&&!prefix){message('请先填写要复核的路径前缀，例如 paintingface/。');el('Prefix').focus();return;}
     await run('检查更新',0,async()=>{
-      scan=await request('check',{serial:el('Serial').value.trim(),prefix,changed});
+      scan=await request('check',{serial:el('Serial').value.trim(),prefix,changed,scope:changed?el('Delta').value:'all'});
       rows=makeRows(scan.rows);chosen.clear();const c=scan.counts;
-      el('Source').textContent=scan.serial+' · '+(changed?'复核 '+prefix:'普通新增');
-      el('Counts').textContent='核对 '+fmt(scan.total)+'　归档 '+fmt(c.archived||0)+'　宿舍 '+fmt(c.dorm||0)+'　旧路径缺失 '+fmt(c.lost||0)+'　限制 '+fmt(c.excluded||0);
+      el('Source').textContent=scan.serial+' · '+(changed?'复核 '+prefix+' · '+el('Delta').selectedOptions[0].text:'普通新增');
+      if(changed){const sd=rows.filter(r=>r.delta).length;el('Counts').textContent='候选 '+fmt(rows.length)+'（大小差 '+fmt(sd)+'）　设备共 '+fmt(scan.total)+'　旧路径缺失 '+fmt(c.lost||0)+'　本地保护 '+fmt(c.held||0);}
+      else el('Counts').textContent='核对 '+fmt(scan.total)+'　归档 '+fmt(c.archived||0)+'　宿舍 '+fmt(c.dorm||0)+'　旧路径缺失 '+fmt(c.lost||0)+'　限制 '+fmt(c.excluded||0);
       view('pick',1);prepare();
     });
   };
+  const OUTCOMES={'content-identical':'内容一致（重建）','texture-pixels-only':'仅纹理像素微差','texture-dims-changed':'纹理尺寸变化','structure-changed':'结构变化','other-content-changed':'内容变化','same-decoded-partial':'部分对象未判定','error':'比较失败','unsupported':'未支持的对象类型'};
   el('Stage').onclick=async()=>{
     if(!chosen.size||el('Stage').disabled)return;
     const outside=chosen.size-filtered.filter(r=>chosen.has(r.i)).length;
     if(outside&&!await ask('包含筛选外的资产','已选 '+chosen.size+' 个，其中 '+outside+' 个不在当前结果。要一起下载核验吗？','核验全部已选'))return;
     return run('下载并核验',2,async()=>{
       const indexes=[...chosen].sort((a,b)=>a-b);
-      review=await request('stage',{scan_id:scan.scan_id,selected:indexes});
+      review=await request('stage',{scan_id:scan.scan_id,selected:indexes,skip_pixels:changed?el('SkipPixels').checked:false});
       const skipped=new Map(review.skipped),details=new Map((review.details||[]).map(d=>[d.path,d]));
       rows=makeRows(indexes.map(i=>{
-        const r=rows[i];return {...r,skipped:skipped.has(r.path),outcome:skipped.get(r.path)||'可安装',detail:details.get(r.path),thumb:review.thumbs?.[r.path]};
+        const r=rows[i],oc=review.outcomes?.[r.path];
+        return {...r,skipped:skipped.has(r.path),outcome:skipped.get(r.path)||(oc?(OUTCOMES[oc]||oc):'可安装'),outcomeKey:oc,detail:details.get(r.path),thumb:review.thumbs?.[r.path]};
       }));
-      el('Counts').textContent='通过 '+review.paths.length+'　跳过 '+skipped.size+'　画廊文件 '+(review.gallery_count||0)+'　'+(review.changed?'替换前自动备份':'仅新增');
+      if(review.changed){
+        const ocs=Object.values(review.outcomes||{}),cnt=k=>ocs.filter(x=>x===k).length;
+        el('Counts').textContent='通过 '+review.paths.length+'　跳过 '+skipped.size+'　结构/内容 '+(cnt('structure-changed')+cnt('other-content-changed')+cnt('texture-dims-changed'))+' · 仅像素微差 '+cnt('texture-pixels-only')+' · 内容一致 '+cnt('content-identical')+'（替换前自动备份）';
+      }else el('Counts').textContent='通过 '+review.paths.length+'　跳过 '+skipped.size+'　画廊文件 '+(review.gallery_count||0)+'　仅新增';
       el('Code').value='';el('Apply').disabled=true;
       const ok=!!review.paths.length;show('Code',ok);show('Apply',ok);
       el('Cancel').textContent=ok?'放弃暂存':'返回';

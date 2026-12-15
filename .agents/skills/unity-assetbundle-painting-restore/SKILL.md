@@ -1,7 +1,7 @@
 ---
 name: unity-assetbundle-painting-restore
 description: Unity AssetBundle 立绘数据驱动还原流程（以碧蓝航线项目为蓝本）。当需要从 Unity 游戏的 AssetBundle 中还原静态立绘（多层 UI 合成）、提取 Spine 动态立绘、解析 PPtr 依赖关系定位 Mesh/Sprite，或排查还原结果"颠倒/比例错/层错位/黑洞/脸部白块/头部发黑/贴遮挡条"类系统性坐标、画框与图层问题时使用。触发词：立绘还原、立绘合成、AssetBundle 立绘、Spine 提取、PPtr、externals、CAB、跨包解析、SerializedFile 多个、图层错位、比例不对、颠倒、黑洞、画框、脸部白块、白脸洞、face 槽、paintingface、mRawSpriteSize、m_IsActive、关闭图层、激活位、头部发黑、遮挡条、NOT ABLE TO DISPLAY、覆盖率扫描、重跑、影响面扫描。触发词（3D 侧）：跨包 PPtr、assets_file 带下划线、ObjectReader.assetsfile 为 None、.sharedAssets、resS 不是 SerializedFile、externals 下标 ±1、pptr.deref、CAB 索引现扫、unity default resources 内置外链、激活态过滤、m_TexEnvs、材质外链 PPtr、externals 内层 CAB、submesh、glTF 装配、GLB 回读断言、变异红路径、恒 0 假读数、蒙皮权重、BlendWeight、BlendIndices、m_VertexData、m_DataSize 是 bytes、m_Streams 恒空、m_Skin 字段不存在、compressedMesh 假信号、m_BindPose、反解顶点布局、三重自证、权重和等于1、每顶点骨数、glTF 装配前置。
-version: 1.13.12
+version: 1.13.13
 ---
 
 # Unity AssetBundle 立绘数据驱动还原
@@ -471,6 +471,12 @@ MAD 分不开"该替换/不该替换"，两者数值重叠。这条写进了常�
 - **抽样别用 4 个外推**：按类别（count≥50 主类必抽、小类随机）+ `|Δ|` 档位分层，报告覆盖数/超限排除数/加权比例与 CI。实测 30,861：72.0% 内容一致、20.0% 仅纹理像素微差、8.0% 结构/内容变化；`|Δ|≤64 B` 95.6% 一致，`|Δ|≤1 KB` 仅 55.1% 一致 ⇒ 1 KB 容差会放过近一半差异。
 - **读设备先验真**：长度==清单 size 且 MD5==清单 MD5，否则记 error，不能当 same/different；「本地独有 39,504」中 1,357 个仍挂 `pruned.json`，台账自相矛盾不可直接删（§250）。
 - 可复跑工具：`scripts/diag/audit_size_diff_content.py`（设备只读）、`scripts/diag/audit_local_only.py`（离线）。
+
+**真实替换已有的旧包（2026-12-15 已上线，§251 / WF-88）**：只读对比之外，复核已有包还要能安全换入。
+- 范围先按目录 + 差值筛（`different / delta64 / delta1k`），单批 ≤500 包 / 512 MiB；下载后先验长度+MD5，本地基线须等于 installed 或 history，否则拒绝。
+- 语义证明变化后才允许覆盖：`content-identical` 跳过、`partial/error` 保留原件、`texture-pixels-only` 由开关决定（默认跳过，先处理明确变化）；`structure / other / texture-dims` 可替换。复杂包（Material/MonoBehaviour/Mesh/Spine）与「解包无独立纹理/文本」的源包替换都要在语义证明后放行；Gallery 仍只导出纹理/文本/音频。
+- 真实数据参考：`char/` 39/39 为 `other-content-changed`（Spine atlas 1024×1024 → 2564×308/3160×352），`orbit/` 142/142 为 `structure-changed`（新增 Spine `Mesh` / `SkeletonRenderer`）；而 200 样本中 72% 内容一致、20% 仅像素微差，别按大小一刀切。
+- 替换必须留备份与事务（`mumu_publish`），回滚只准最新；多批次要能按批次选择历史画廊，否则早先更新在界面里「消失」。
 
 ## 完成收尾
 
