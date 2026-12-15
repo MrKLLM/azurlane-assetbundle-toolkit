@@ -13409,7 +13409,7 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 
 **真实批次 1（普通新增，`c6d40c2a…`）**：stage 343 包 / 447 画廊资产（98 s），apply 138 s；落盘 343 个源包 + `Output/gallery_v2/asset_updates/<id>/` 449 个文件（index/report + 447 资产）+ `.diag/live-updates/<id>/` 事务；逐包长度+MD5 与设备清单一致（0 不符）；本地实际 75,952 → 76,295；正式目录此前未代签，本次按用户「继续推进直到最终目的」执行。
 
-**真实批次 2（已有包替换，`f7e967ea…`）**：复核 `char/`（`scope=different`，39 个）→ 语义判定 39 个 `other-content-changed`（atlas 纹理 1024×1024 → 2564×308/3160×352、TextAsset 与脚本变化）→ `skip_pixels=true` → 安装 39、备份 39、画廊 117 资产；落盘逐包 MD5 与设备清单一致；未回滚（回滚路径由单测覆盖）。另只读复核 `orbit/`（`delta64`，142 个）全部 `structure-changed`（新增 Spine `Mesh` / `SkeletonRenderer`），未安装。
+**真实批次 2（已有包替换，`8f1bc1ff…`）**：复核 `char/`（`scope=different`，39 个）→ 语义判定 39 个 `other-content-changed`（atlas 纹理 1024×1024 → 2564×308/3160×352、TextAsset 与脚本变化）→ `skip_pixels=true` → 安装 39、备份 39、画廊 117 资产；落盘逐包 MD5 与设备清单一致。**真实回滚再重放已验**：先回滚 `f7e967ea`（158 个文件=39 源包+119 画廊）→ 批次栈回到 343 批次、char 39 包恢复旧字节且与旧清单逐包 MD5 0 不符、旧画廊目录已空/总览页移除；再重新 `check → stage → apply` 生成 `8f1bc1ff…`（39 替换/117 画廊/39 备份，0 不符）。另只读复核 `orbit/`（`delta64`，142 个）全部 `structure-changed`（新增 Spine `Mesh` / `SkeletonRenderer`），未安装。
 
 **新增能力**：
 - 候选范围 `scope = all / different / delta64 / delta1k`；`different` 排除已知相等（同大小且已安装/历史哈希==设备）；行带 `local_size / delta`。
