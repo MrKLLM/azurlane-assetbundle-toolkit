@@ -52,18 +52,16 @@
     },
     {
       "path": "Output/gallery_v2/vendor/spine/spine-all.js",
-      "version": "3.8.75（文件内仅有的版本串；旧文档里写的 3.8.99 与实测不符）",
-      "bytes": 501857,
-      "sha256": "dd2e84eb53696d226135916ff4d2b57c63898c2f099ae4f0efde1d6da43eb636",
-      "localPatch": "2026-11-20 本地补丁（单处）：BinaryInput.readString 的首字节改为 `this.readByte() & 0xFF`。原实现 readByte 走 getInt8，非 ASCII 的 UTF-8 首字节变负（0xEF → -17），令 b >> 4 落到 default 并产出 U+FFEF 一类乱码，导致 banerwei_4 这类含全角区域名（'２' U+FF12）的 skel 在 atlas 里永远匹配失败。上游 4.x 已改为无符号读；这里只掩码、不改 readByte 本身（bendDirection 依赖 -1/1 有符号语义）。正本与部署副本已同哈希。",
-      "license": "文件内无许可头。上游 EsotericSoftware/spine-runtimes 3.8 受 Spine Runtimes License 约束——**不要凭这条推断可自由再分发**。2026-11-20 按用户决策 A 随仓库分发；若权利方提出要求，删除入库副本并退回「必须从旧机器拷」。",
+      "version": "4.3.13（@esotericsoftware/spine-webgl 4.3.13 的 dist/iife/spine-webgl.js 原样；文件内可加载 4.3.23/4.3.26 骨架）",
+      "bytes": 636206,
+      "sha256": "58aea42c0765cb518667681fa4a580b1d809a62a94423cd4d28f90783325a676",
+      "localPatch": "无本地补丁（原样上游 iife）。旧 3.8 版曾补 `BinaryInput.readString` 无符号首字节；4.3 上游已改为无符号读，不再需要。文件名仍沿用 spine-all.js（页面 script src 不变），实际入口是 4.3 的 `spine-webgl`：API 是扁平的 `spine.*`（无 `spine.webgl` 命名空间），Skin/Slot 改走 pose API；页面已按 4.3 迁移。",
+      "license": "Spine Runtimes License Agreement（Last updated April 5, 2025；Copyright 2013-2025 Esoteric Software LLC）。同目录随附 LICENSE 原文；按 2026-11-20 决策 A 随仓库分发，若权利方提出要求删除入库副本并退回旧机器副本。",
       "sources": [
-        { "local": "gallery_src/vendor/spine/spine-all.js", "verified": true, "observed": "入库正本（2026-11-20 决策 A：501KB 补丁版提交进仓库，与部署副本同哈希）" },
-        { "local": "tools/spine-viewer/spine-runtime/3.8_spine-all.js", "verified": true, "observed": "sha256 逐字节相同（本机两副本实测）" },
-        { "url": "https://cdn.jsdelivr.net/gh/EsotericSoftware/spine-runtimes@3.8/spine-ts/build/spine-all.js", "verified": false, "observed": "HTTP200 但 499623B ≠ 501448B，是上游另一份构建，不是本机这份" },
-        { "url": "https://raw.githubusercontent.com/EsotericSoftware/spine-runtimes/3.8/spine-ts/build/spine-all.js", "verified": false, "observed": "本机 HTTP000" }
+        { "local": "gallery_src/vendor/spine/spine-all.js", "verified": true, "observed": "入库正本（2026-12-16 从 unpkg 下载的 4.3.13 iife 原样入库；sha256 与下载件一致）" },
+        { "url": "https://unpkg.com/@esotericsoftware/spine-webgl@4.3.13/dist/iife/spine-webgl.js", "verified": true, "observed": "2026-12-16 下载 636206B，sha256 58aea42c… 与入库正本一致" }
       ],
-      "gap": "**缺口已封（2026-11-20 决策 A）**：补丁版 501KB 已提交到 `gallery_src/vendor/spine/spine-all.js`，新机器 clone 后跑 `fetch_gallery_vendor.py` 会优先从这份入库正本取，不再依赖 `tools/` 或外网。剩余风险只有许可（见 license 字段）：若权利方要求，删除入库副本并退回「从旧机器拷 tools/spine-viewer + Output/gallery_v2/vendor」。上游官方 3.8 构建哈希不同，**不要**用 CDN 版本顶替。"
+      "gap": "**已迁移到 4.3**：9.8.160 的 spinepainting 源包全为 Spine 4.3.23/4.3.26（旧 3.8 运行时连 atlas 格式都读不了，实测 CG 导出 248/248 失败）。新机器 clone 后跑 `fetch_gallery_vendor.py` 优先从入库正本取。`tools/spine-viewer/spine-runtime/3.8_*` 仍是旧 3.8 运行时，仅作历史对照，不再被画廊使用。"
     },
     {
       "path": "Output/gallery_v2/vendor/three/three.module.min.js",

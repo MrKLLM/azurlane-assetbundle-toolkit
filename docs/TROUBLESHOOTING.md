@@ -13420,3 +13420,38 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **踩坑记录**：① **重复 DOM ID**：新增 `<label id="liveRange">` 与分页 `<span id="liveRange">` 撞名，`renderPage()` 的 `el("Range").textContent` 把新标签清成 `1 – 60 / 148`，下拉框从 DOM 消失（探针 `g("Delta")` 为 null），仅看源码“有 liveDelta”会漏；改为 `liveDeltaWrap` 并全页 ID 查重。② `stage()` 会 `self.clear()` 清掉 `scan`，同一轮不能连续 stage，必须重新 check。③ `/live-gallery/<id>/` 原判 `committed == pid` 会拒历史批次；开成 `pid in batches`，回滚仍只准最新。④ `batches()` 的 gallery 数 = plan 中 gallery 项 − 2（index/report）。⑤ 更新后 `check(changed=False)` 返回 0 行；缺的 13,884 = archived 12,225 + dorm 1,616 + excluded 43，账对得上。⑥ 本地真实清理见 §250 补记；`files/` 清理后 38,180，`check` 仍 0 新包。
 
 **涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_compare.py`、`scripts/mumu_publish.py`、`scripts/mumu_updates_page.py`、`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/{test_mumu_changed_review,test_archive_local_only,archive_local_only,verify_changed_review_ui}.py`、`.diag/live-updates/<id>/`、`Output/gallery_v2/asset_updates/`、`Output/_OLD_bak/old_local_only_20261215.zip`。
+
+## §252 9.8.160 重建主画廊时暴露的配置源、混合 raw 包与发布器过期判据（2026-12-15）
+
+**背景**：按「配置源 + 主画廊源包 → 主画廊完整重建」推进 9.8.160 更新时，发现语义跳过 rebuild 噪声后不能直接把旧/新 raw 包混用，也撞上几处写死旧版本形状的发布器/判据。
+
+**问题 → 根因 → 修法**：
+1. **LiveUpdate 换不了配置源**：`sharecfgdata/*`、`scripts32/64`（以及 UnityFS 的 `dependencies`）没有可解码资源，旧逻辑记 `unsupported`；本地 9.7 中间版本的 `scripts32/64` 与旧 hashes 基线也不等高，被 `held` 挡住。修法：`mumu_live.py` 增加配置源白名单（`sharecfgdata/`、`scripts32`、`scripts64`、`dependencies`）走原样字节替换，仍走设备清单长度+MD5、暂存签名、事务备份与回滚；`LiveUpdate(..., allow_config_baseline=True)` 只对白名单放行本地基线保护（默认关闭）。实测换入 22+2+1=25 个源包，逐包 MD5==实时设备快照（⚠️ `.diag/manifest-device` 缓存与实时清单有 4 项不同：`sharecfgdata/task_data_template`、`scripts32`、`scripts64`、`dependencies`；验收必须用 `Device.snapshot()`）。新增 `scripts/diag/live_bulk_replace.py`（按类目批量复核/替换，状态可续跑，单次 check/stage 异常会自动重新 check 重试）与 `scripts/diag/test_mumu_config_source.py`（3 条正反测试）。
+2. **语义跳过 rebuild 噪声后旧/新 raw 包混用**：`content-identical`/`texture-pixels-only` 包保留旧字节后，被新版本 parent 的 PPtr 引用（CAB 名与新 pathID 都变了）解析不到，表现为 `没有可绘制部件` 或只画出 1 层（`bangkeshan_2` 实测）。修法：`scripts/diag/cab_alias_scan.py` 读当前设备清单，只抓「device-current parent 的非本机依赖」29 个包（15.6 MB），生成 `Output/cab_aliases.json` 与 `Output/device_deps/`；`compose_paintings_v2.py` 按 `device_current` 名单在 parent 为当前版本时从 `#device` 设备副本加载依赖，旧 parent 仍用本地旧依赖（`_dep_ref` / `load_bundle('#device')` / `cab_owner` 均支持）。绘图输出未换入的旧库仍可逐字节复现（`bisimai` 等与旧产物 md5 相同）。新增 `scripts/diag/rebuild_gallery_local.py` 统一编排重建并做逐阶段状态检查点。
+3. **归档清理的旧依赖被完整重建需要**：`painting/bisimai_tex` 等 18 个 12-15 归档的本地独有包仍被旧皮肤依赖表引用，完整重绘报 `FileNotFoundError`/`没有可绘制部件`。修法：按 `Output/_OLD_bak/old_local_only_20261215.manifest.json` 校验 size+MD5 后从归档 zip 恢复这 18 个文件（其余不动），恢复后 `bisimai` 等重绘成功。证明「归档后从源包重建旧皮肤需要它」——别把归档当完全无关。
+4. **`name_code` 发布器写死 456 行**：9.8.160 的 `name_code` 表 458 行，`46_publish_name_code.py` 自检红、卡住配置发布（42/45/47/48 已写、46 未写）。修法：改为地板 `len>=456` + `len(set(ids))==len(data)`，仍保留其余四条断言；写出 458 行并更新台账。
+5. **`re_map_template` 名称形状变了**：`51_publish_bg_series.py` 原逻辑要求 `name` 以「常驻复刻」结尾，9.8.160 已改成纯活动名（如 `红染的参访者`），4 个 re_map 词根被静默丢掉。修法：有后缀剥 4 字、无后缀整值收，仍要求 `bg` 以 `temp_` 开头且可回指；`--check` 恢复 56 组 / 591 张。
+6. **背景标注台账漂移 + 新背景未标注**：`inputs/gamecfg/bg_char_flags.json` 11-24 已有 1322 条（比入库 `annotations/bg_char_labels.json` 多 17 条），manifest 记旧值导致 `check_inputs gamecfg` 2 项红；9.8.160 又新增 `bg/bg_deepecho_15`、`bg/bg_logo_jinghuan` 两张场景图。修法：把 17 条已发布结论并回 annotations，逐张目视两张新图标 0（无角色）；先 `build_bg_meta.py --allow-unlabeled` 建含新键索引 → `publish_bg_char_flags.py --from-annotations` 发布 1324 条并同步 `MANIFEST.json` → 再严格 `build_bg_meta.py` 全绿；现在 `check_inputs gamecfg` 全一致。
+7. **新依赖表丢掉已归档包被 deps 闸门判红**：`dependencies` 表 89,330→91,410，丢失 45 条，其中 5 个消费项（`spinepainting/bote_res`、`painting/banerwei_2bg_tex`、`spinepainting/haerbin_3_res`、`spinepainting/aimudeng_5_asmr_res`、`spinepainting/aluomangshi_2_res`）都在 12-15 归档清单且本地/设备不存在。修法：`rebuild_gallery_local.py` 只对「在 `old_local_only_20261215.manifest.json` 且本地不存在」的消费项放行并备份旧表，其余丢失仍红；新表 91,410 条已换入。
+8. **`st_bg_export` 判据取第一个进度行的成功/失败数**：正则 `search` 先命中 `[50/1307] ... (成功:50 失败:0)`，报「成功50 失败0」而实际收尾是 `成功:1403 失败:0`——若前段 0 失败、末尾真失败会被误判绿。修法：取 `findall` 最后一次匹配；背景导出实测 1403 成功 / 0 失败，`Output/Raw` 新增 2 张、1943 张旧图逐字节不变。
+
+**踩坑记录**：① 语义「内容一致」不等于 raw 字节一致：CAB 名与 pathID 都会整包重建，跨包 PPtr 必须让整个依赖图用同一代 raw 字节，否则会静默丢层；② `cab_alias_scan` 生成 `device_current` 时要明确按实时设备清单判 raw（不能拿 `.diag` 旧缓存）；③ 完整重绘会撞上归档目录依赖，先按 manifest 恢复再用；④ 发布器里/判据里写死的行数、后缀、阈值都是版本地雷；⑤ `ThreadPoolExecutor` 包装子进程在本机出现主线程停在 `as_completed` 不再处理后续完成项的现象（工作线程继续跑、state 不更新），改用显式 `Popen` 轮询池并逐批落盘状态解决；⑥ `cab_owner` 里 `for cab, dep in ...` 曾遮蔽同名参数，导致第一次调用返回 None、第二次才命中缓存（必须用不同变量名）。
+
+**涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_compare.py`、`scripts/panel_page.html`、`scripts/compose_paintings_v2.py`、`scripts/extract_spine_v2.py`、`scripts/update_pipeline.py`、`tools/sharecfg_re/46_publish_name_code.py`、`tools/sharecfg_re/51_publish_bg_series.py`、`scripts/diag/{live_bulk_replace,config_chain,rebuild_gallery_local,cab_alias_scan,test_mumu_config_source}.py`、`annotations/bg_char_labels.json`、`inputs/gamecfg/MANIFEST.json`、`.diag/live-bulk/gallery.json`、`.diag/live-bulk/config-v2.json`、`.diag/rebuild-gallery/state.json`。
+
+## §253 9.8.160 的 Spine 资产升到 4.3.23 → 旧 3.8 运行时全量 CG 导出 248/248 失败（2026-12-16）
+
+**问题**：主画廊完整重建后，`run_cg_export.py` 全量 `--redo` 248 个 Spine 全部失败：`Unknown texture filter 0.4/0.2`、`Invalid line: bj_huakuang_1` 等；同时新 `Output/Spine_v2/*.skel` 头部版本串全部变成 `4.3.23`（2 个 `4.3.26`），`*.atlas` 变成 `size:4096,3476`、`filter:Linear,Linear`、`scale:0.4`、无缩进区域的 4.3 格式。
+
+**根因**：9.8.160 的 `spinepainting` 源包整体从 Spine 3.8.99 升级到 4.3.23/4.3.26；旧 vendored `spine-all.js` 3.8.75 既读不了 4.3 atlas 格式也解析不了 4.3 骨架二进制。`extract_spine_v2.py` 没有坏——它原样抽取 4.3 数据，问题在前端运行时版本。
+
+**修法**：
+1. 运行时升级：`gallery_src/vendor/spine/spine-all.js` 原样替换为 `@esotericsoftware/spine-webgl@4.3.13` 的 `dist/iife/spine-webgl.js`（636,206 B，sha256 `58aea42c…`），同目录随附 `LICENSE`（2025-04-05 版）；`gallery_src/vendor/MANIFEST.json` 与 `Output/gallery_v2/vendor` 同步。文件名仍沿用 `spine-all.js`，页面 script src 不变。
+2. API 迁移（`gallery_src/index.html`、`gallery_src/cg_export.html`）：① 4.3 iife 是扁平 `spine.*`，无 `spine.webgl`；② `new spine.TextureAtlas(atlasTxt)` 后对每个 `atlas.pages` 调 `pg.setTexture(texLoader(pg.name))`（4.3 构造器不再收 texLoader）；③ `setSlotsToSetupPose()/setBonesToSetupPose()` → `setupPoseSlots()/setupPoseBones()`；④ `slot.getAttachment()` → `slot.getAppliedPose().getAttachment()`；⑤ setup 色 `slot.data.color` → `slot.data.setupPose.color`；⑥ `RegionAttachment.computeWorldVertices(slot, a.getOffsets(slot.getAppliedPose()), v, 0, 2)`、`MeshAttachment.computeWorldVertices(skeleton, slot, 0, c, v, 0, 2)`；⑦ `skeleton.updateWorldTransform(spine.Physics.update)`；⑧ `SceneRenderer.drawSkeleton(skeleton)`：3.8 的第二参是 premultipliedAlpha，4.3 改成 `slotRangeStart`，原来的 `drawSkeleton(L.skeleton,true)` 必须删掉 `true`，否则只画 slot 1 起的范围。
+3. 验证：Node 直接解析 5 个 4.3.23 模型成功（含 `getOffsets`/`computeWorldVertices` 包围盒）；样本 `tianjinfeng_2`、`tashigan_4`、`adaerbote_4` 用 `animFrame=1` 重导并逐张看图（房间/角色/多页图集均完整）；全量 248/248 完成、0 失败。
+
+**已排除的假设**：① 不是 `extract_spine_v2` 的 atlas 重写坏了——原包就是 4.3 格式，旧 3.8 包才是 3.8 格式；② 不是页面缓存——新 profile + 换运行时后同一批文件立刻成功；③ 不能靠旧 3.8 运行时回退——新 12 个皮肤源包也是 4.3，且 471 个旧皮肤包 raw 已被 4.3 替换，回退只会得到 3.8/4.3 混合不可用。
+
+**遗留**：`scripts/diag/` 里部分旧诊断脚本（`spine_bounds_probe.py`、`skel_header.js`、`spine_skel_lib.js`、`spine_skin_scan.py` 等）仍写死 3.8 API（`spine.webgl`、`setSlotsToSetupPose`、旧 `computeWorldVertices` 签名），升级运行时后需按同一套映射迁移才能再用；`tools/spine-viewer/spine-runtime/3.8_*` 仅作历史对照，画廊不再使用。
+
+**涉及文件**：`gallery_src/index.html`、`gallery_src/cg_export.html`、`gallery_src/vendor/spine/spine-all.js`、`gallery_src/vendor/spine/LICENSE`、`gallery_src/vendor/MANIFEST.json`、`scripts/diag/run_cg_export.py`、`.agents/skills/spine-web-runtime-integration/SKILL.md`。

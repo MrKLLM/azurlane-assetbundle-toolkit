@@ -1,14 +1,14 @@
 ---
 name: spine-web-runtime-integration
-description: 在网页里集成 Spine 3.8 (spine-webgl) 运行时做动态立绘渲染与批量出图，覆盖 .skel/.json 骨架分流、atlas 多页加载、必须 setSkin（否则命名 skin 独有部件整块不显示）、**多层之间的绘制序（层名后缀启发式必翻车，只能取引擎层级；含"某一层整块看不见"如何区分是没渲染还是被盖住）**、setup pose 与动画第 0 帧是两种语义、相机视口与 fit 包围盒陷阱（含"恒不渲染的巨幕遮罩撑爆取景"与"不透明纯色黑底撑爆取景"两类，以及判据必须落在取景那一刻）、readPixels 在实时 viewer 里不可用、0 秒占位动画过滤、TDZ 变量遮蔽、无头 CDP 验收判据，**以及把骨架当网站背景用（§14：七步绘制序列少一步就一帧不画、`camera.zoom` 存倒数、帧计数才是"在不在动"的唯一证据）**。当需要让 .skel/.atlas 模型在浏览器里动起来、反馈"模型缺胳膊少腿/比例怪/层加载失败/导出出来是中间一小块四周全黑/**少了个人/被另一块盖住**"、或要批量渲染 Spine 立绘成 PNG 时使用。触发词：Spine 网页播放、spine-webgl、spine-all.js、SkeletonBinary、SkeletonJson、atlas 图集页、setSkin、皮肤、SceneRenderer、比例怪、缺下半身、部件不显示、setup pose、CG 导出、层失败、动态立绘渲染、骨骼动画截图、取景、包围盒、画面太小、只占中间一小块、四周全黑、fit、层序、绘制序、遮挡、少了个人、谁压谁。不适用于 AssetBundle 侧的 Spine 资源还原与页纹理补齐（那是 unity-assetbundle-painting-restore），也不适用于 Live2D 网页集成（live2d-web-runtime-integration）。
-version: 1.1.12
+description: 在网页里集成 Spine 运行时（3.8 / 4.3 两代 spine-webgl）做动态立绘渲染与批量出图，覆盖 .skel/.json 骨架分流、atlas 多页加载、必须 setSkin（否则命名 skin 独有部件整块不显示）、**多层之间的绘制序（层名后缀启发式必翻车，只能取引擎层级；含"某一层整块看不见"如何区分是没渲染还是被盖住）**、setup pose 与动画第 0 帧是两种语义、相机视口与 fit 包围盒陷阱（含"恒不渲染的巨幕遮罩撑爆取景"与"不透明纯色黑底撑爆取景"两类，以及判据必须落在取景那一刻）、readPixels 在实时 viewer 里不可用、0 秒占位动画过滤、TDZ 变量遮蔽、无头 CDP 验收判据，**以及把骨架当网站背景用（§14：七步绘制序列少一步就一帧不画、`camera.zoom` 存倒数、帧计数才是"在不在动"的唯一证据）**。当需要让 .skel/.atlas 模型在浏览器里动起来、反馈"模型缺胳膊少腿/比例怪/层加载失败/导出出来是中间一小块四周全黑/**少了个人/被另一块盖住**"、或要批量渲染 Spine 立绘成 PNG 时使用。触发词：Spine 网页播放、spine-webgl、spine-all.js、SkeletonBinary、SkeletonJson、atlas 图集页、setSkin、皮肤、SceneRenderer、比例怪、缺下半身、部件不显示、setup pose、CG 导出、层失败、动态立绘渲染、骨骼动画截图、取景、包围盒、画面太小、只占中间一小块、四周全黑、fit、层序、绘制序、遮挡、少了个人、谁压谁。不适用于 AssetBundle 侧的 Spine 资源还原与页纹理补齐（那是 unity-assetbundle-painting-restore），也不适用于 Live2D 网页集成（live2d-web-runtime-integration）。
+version: 1.1.13
 ---
 
 # Spine 网页运行时集成与批量出图
 
 ## Overview
 
-用 spine-webgl（本项目为 vendored `spine-all.js` 3.8）在浏览器里渲染 `.skel` + `.atlas`
+用 spine-webgl（2026-12-16 起本项目 vendored `spine-all.js` 为 **4.3.13**；更早为 3.8.75）在浏览器里渲染 `.skel` + `.atlas`
 动态立绘，并可批量落盘 PNG。核心风险不在"渲染不出来"，而在**渲染出来但整块部件是空的**——
 Spine 的附件解析依赖两个容易漏掉的前提（当前 skin、以及"看动画帧还是看 setup pose"），
 两者都**不报错、不抛异常**，只静默缺一块。
@@ -291,6 +291,52 @@ const anims = (data.animations || []).filter(a => a.duration > 0.01)
 另外 `spine-all.js` 尾部给 three.js 的 mesh 做了 `THREE.Mesh` 继承，
 要先摆一个 `THREE` 桩否则加载就 `ReferenceError`。
 
+
+## 15. Spine 4.3 迁移（2026-12-16，9.8.160 源包升级）
+
+**触发征象**：`Unknown texture filter 0.4/0.2`、`Invalid line: bj_huakuang_1`、
+`CG 导出 248/248 失败`；`.skel` 头部版本串是 `4.3.23/4.3.26`，`.atlas` 是
+`size:4096,3476` / `filter:Linear,Linear` / `scale:0.4` / 区域无缩进的 4.3 格式。
+**先查 skel 头部版本串再怀疑提取器**；9.8.160 的 spinepainting 包是整代升级，不是单个坏包。
+
+### 15.1 运行时替换
+
+- 4.3 用 `@esotericsoftware/spine-webgl@4.3.13` 的 `dist/iife/spine-webgl.js`（636,206 B，sha256 `58aea42c…`）
+  原样替换 `gallery_src/vendor/spine/spine-all.js`，同目录带 `LICENSE`（2025-04-05 版）并同步
+  `gallery_src/vendor/MANIFEST.json`；`fetch_gallery_vendor.py` 负责落 `Output/gallery_v2/vendor/`。
+- 4.3 iife 导出的全局仍是 `spine`，但 **API 扁平**：`spine.SceneRenderer` / `spine.ManagedWebGLRenderingContext` /
+  `spine.GLTexture`，**没有** `spine.webgl` 命名空间；旧脚本与探针的 `spine.webgl.*` 一律要改。
+- 4.3 可读 4.3.23/4.3.26 数据（Node 实测）；4.3.13 npm 是最新可用 4.3.x 构建。
+
+### 15.2 页面 API 映射（index.html / cg_export.html 已落地）
+
+| 3.8 写法 | 4.3 写法 |
+|---|---|
+| `new spine.TextureAtlas(txt, texLoader)` | `new spine.TextureAtlas(txt)`，再 `for(const pg of atlas.pages) pg.setTexture(texLoader(pg.name))` |
+| `spine.webgl.SceneRenderer(...)` / `spine.webgl.GLTexture(...)` | `spine.SceneRenderer(...)` / `spine.GLTexture(...)` |
+| `skeleton.setSlotsToSetupPose(); setBonesToSetupPose()` | `setupPoseSlots(); setupPoseBones()`（整体 `setupPose()`） |
+| `slot.getAttachment()` | `slot.getAppliedPose().getAttachment()`（pose 模型；Slot 本身上没有 getAttachment） |
+| `slot.data.color`（setup 色） | `slot.data.setupPose.color`（当前色是 `slot.getPose().color`） |
+| `RegionAttachment.computeWorldVertices(slot.bone, v, 0, 2)` | `const off=a.getOffsets(slot.getAppliedPose()); a.computeWorldVertices(slot, off, v, 0, 2)` |
+| `MeshAttachment.computeWorldVertices(slot, 0, c, v, 0, 2)` | `a.computeWorldVertices(skeleton, slot, 0, c, v, 0, 2)` |
+| `skeleton.updateWorldTransform()` | `skeleton.updateWorldTransform(spine.Physics.update)`（4.3 参数是物理模式枚举，别传 bool） |
+| `scene.drawSkeleton(skeleton, true)` | `scene.drawSkeleton(skeleton)` ❌ 第二参在 4.3 变成 `slotRangeStart`，传 `true` 会被当 1，只画部分槽位 |
+
+其余（`SceneRenderer`/`camera`/`camera.setViewport`/`camera.zoom`/`camera.position.set`/`scene.begin/end`、
+`AnimationState`、`SkeletonJson/SkeletonBinary`、`AtlasAttachmentLoader`、`data.findSkin`、`data.defaultSkin`、
+`TextureAtlasRegion.degrees`、`page.texture.getImage()`）在 4.3 仍可用，页面无需改语义。
+
+### 15.3 验证与旧工具
+
+- Node 最小解析测试（`.diag` 临时脚本，勿留）：vm 跑 iife → `TextureAtlas` → `pages.forEach(p=>p.setTexture(fake))` →
+  `SkeletonBinary(...).readSkeletonData` → `Skeleton` → `setupPose` + `updateWorldTransform(spine.Physics.update)`；
+  可验 4.3.23 版本、槽位/附件数、`getOffsets`/`computeWorldVertices` 不抛错。
+- 浏览器端先 `--only` 3 个样本（单页/多页/多层各一，如 `adaerbote_4,tashigan_4,tianjinfeng_2`）
+  `--extra 'animFrame=1&tag=test43' --redo` 并逐张看图，再全量 `--redo`；样本图干净后删 `*_test43.png`。
+- ⚠️ `scripts/diag/` 部分旧诊断脚本（`skel_header.js`、`spine_skel_lib.js`、`spine_bounds_probe.py`、
+  `spine_skin_probe.py`、`spine_skin_scan.py`、`spine_framing_scan.py`、`spine_region_ink_scan.py`、
+  `anim_stability_scan.js`、`anim_timeline.js`）仍写死 3.8 API；升级后它们会报 TypeError，需按上表迁移，
+  不要用 `tools/spine-viewer/spine-runtime/3.8_*` 回退（新数据是 4.3，回退不可渲染）。
 
 ## 深入参考（按需加载，不要一次全读）
 

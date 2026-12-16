@@ -2269,8 +2269,8 @@ async function startSpine(s, sk){
     const wrap=document.getElementById('spcwrap'); wrap.style.cssText='position:absolute;inset:0';
     const cv=document.createElement('canvas'); cv.style.cssText='width:100%;height:100%;display:block;cursor:grab'; wrap.appendChild(cv);
     const bar=document.createElement('div'); bar.className='spine-bar'; wrap.appendChild(bar);
-    const glctx=new spine.webgl.ManagedWebGLRenderingContext(cv,{alpha:true,premultipliedAlpha:true});
-    const scene=new spine.webgl.SceneRenderer(cv,glctx,false);
+    const glctx=new spine.ManagedWebGLRenderingContext(cv,{alpha:true,premultipliedAlpha:true});
+    const scene=new spine.SceneRenderer(cv,glctx,false);
     const gl=glctx.gl; gl.clearColor(0,0,0,0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 
     async function loadPart(pn,cfg){
@@ -2280,9 +2280,11 @@ async function startSpine(s, sk){
       const atlasTxt=await atlasR.text();
       const pageNames=[];for(const ln of atlasTxt.split('\n')){const t=(ln||'').replace(/\r$/,'');if(/^[A-Za-z0-9_].*\.(png|jpg)$/i.test(t)&&!ln.startsWith(' ')&&!ln.startsWith('\t')&&!t.includes(':'))pageNames.push(t);}
       const textures={};
-      for(const pgn of pageNames){const img=new Image();img.crossOrigin='anonymous';await new Promise((rs,rj)=>{img.onload=rs;img.onerror=()=>rj(new Error('tex '+pgn));img.src=base+pgn;});textures[pgn]=new spine.webgl.GLTexture(glctx,img,false);}
+      for(const pgn of pageNames){const img=new Image();img.crossOrigin='anonymous';await new Promise((rs,rj)=>{img.onload=rs;img.onerror=()=>rj(new Error('tex '+pgn));img.src=base+pgn;});textures[pgn]=new spine.GLTexture(glctx,img,false);}
       const texLoader=path=>{for(const q in textures){if(q===path||(''+path).endsWith(q)||q.endsWith(''+path))return textures[q];}return textures[pageNames[0]];};
-      const atlas=new spine.TextureAtlas(atlasTxt,texLoader);
+      /* spine-webgl 4.3：TextureAtlas 只解析文本，页纹理在解析后挂到 page 上。 */
+      const atlas=new spine.TextureAtlas(atlasTxt);
+      for(const pg of atlas.pages) pg.setTexture(texLoader(pg.name));
       const ofind=atlas.findRegion.bind(atlas); atlas.findRegion=n=>{let r=ofind(n);if(r)return r;const t=(''+n).trim();return t!==n?ofind(t):r;};
       let data;
       if(bytes[0]===0x7B){ data=new spine.SkeletonJson(new spine.AtlasAttachmentLoader(atlas)).readSkeletonData(new TextDecoder().decode(bytes)); }
@@ -2299,22 +2301,22 @@ async function startSpine(s, sk){
         const asd=new spine.AnimationStateData(data);
         for(const n of (an.length?an:[null])){ const t2=new spine.Skeleton(data); const st=new spine.AnimationState(asd);
           try{ if(sk!==null) t2.setSkin(data.findSkin(sk));
-            t2.setSlotsToSetupPose(); t2.setBonesToSetupPose();
+            t2.setupPoseSlots(); t2.setupPoseBones();
             if(n) st.setAnimation(0,n,true);
             for(const dt of [0.05,0.5,2.0]){ st.update(dt); st.apply(t2);
-              for(const sl of t2.slots) if(sl.getAttachment()) ever.add(sl.data.name); } }catch(e){} }
+              for(const sl of t2.slots) if(sl.getAppliedPose().getAttachment()) ever.add(sl.data.name); } }catch(e){} }
         return ever.size; };
       let bestSkin=null, bestCov=coverOf(null);
       for(const k of skinNames){ const c=coverOf(k); if(c>bestCov){ bestCov=c; bestSkin=k; } }
 
       const skeleton=new spine.Skeleton(data);
       if(bestSkin!==null) skeleton.setSkin(data.findSkin(bestSkin));
-      skeleton.setSlotsToSetupPose(); skeleton.setBonesToSetupPose();
+      skeleton.setupPoseSlots(); skeleton.setupPoseBones();
       /* 各层 localScale 照 prefab 写（§58）。只有**层间不一致**才真的改变画面（全库 5 个目录），
          整目录统一缩放会被 fit() 的取景归一化吃掉。必须在 updateWorldTransform 之前设 ——
          根骨骼那条分支才乘 skeleton.scaleX/Y。 */
       if(cfg&&cfg.localScale){ skeleton.scaleX=cfg.localScale[0]||1; skeleton.scaleY=cfg.localScale[1]||1; }
-      skeleton.updateWorldTransform();
+      skeleton.updateWorldTransform(spine.Physics.update);
       const anim=new spine.AnimationState(new spine.AnimationStateData(data));
       const anims=(data.animations||[]).filter(a=>a.duration>0.01).map(a=>({name:a.name||a,dur:+a.duration.toFixed(1)}));
       return {skeleton,anim,data,anims,skinNames,bestSkin,skin:bestSkin,cov:bestCov,
@@ -2387,12 +2389,12 @@ async function startSpine(s, sk){
       }catch(e){}   // 读不到贴图就按"有内容"算：宁可取景保守，也不要裁掉画面
       inkCache.set(key,hit); return hit; }
     function extents(L){ const arr=[];
-      for(const slot of L.skeleton.slots){ const a=slot.getAttachment(); if(!a||!slot.bone||!slot.bone.active)continue;
-        const col=(slot.data&&slot.data.color)||{r:1,g:1,b:1,a:1};
+      for(const slot of L.skeleton.slots){ const a=slot.getAppliedPose().getAttachment(); if(!a||!slot.bone||!slot.bone.active)continue;
+        const col=(slot.data&&slot.data.setupPose&&slot.data.setupPose.color)||{r:1,g:1,b:1,a:1};
         if(col.a<=0.001)continue;
         let v,c;
-        try{ if(a instanceof spine.RegionAttachment){ v=spine.Utils.newFloatArray(8); c=8; a.computeWorldVertices(slot.bone,v,0,2); }
-          else if(a instanceof spine.MeshAttachment&&a.worldVerticesLength){ c=a.worldVerticesLength; v=spine.Utils.newFloatArray(c); a.computeWorldVertices(slot,0,c,v,0,2); }
+        try{ if(a instanceof spine.RegionAttachment){ v=spine.Utils.newFloatArray(8); c=8; a.computeWorldVertices(slot,a.getOffsets(slot.getAppliedPose()),v,0,2); }
+          else if(a instanceof spine.MeshAttachment&&a.worldVerticesLength){ c=a.worldVerticesLength; v=spine.Utils.newFloatArray(c); a.computeWorldVertices(L.skeleton,slot,0,c,v,0,2); }
           else continue; }catch(e){continue;}
         let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
         for(let j=0;j<c;j+=2){ if(v[j]<x0)x0=v[j]; if(v[j]>x1)x1=v[j]; if(v[j+1]<y0)y0=v[j+1]; if(v[j+1]>y1)y1=v[j+1]; }
@@ -2518,7 +2520,7 @@ async function startSpine(s, sk){
       const dt=1/30; let left=Math.max(0,+sec||0);
       while(left>1e-6){ const d=Math.min(dt,left);
         layers.forEach(L=>{ try{ if(L.anim){ L.anim.update(d); L.anim.apply(L.skeleton);
-          L.skeleton.updateWorldTransform(); } }catch(e){} });
+          L.skeleton.updateWorldTransform(spine.Physics.update); } }catch(e){} });
         left-=d; }
       return +(1).toFixed(0); };
     window.__layerBoxes=()=>layers.map(L=>{ try{ const l=extents(L), b=union(l);
@@ -2556,7 +2558,7 @@ async function startSpine(s, sk){
       layers.forEach(L=>{ if(L.__frameDrop&&L.hidden!==true){ L.hidden=true; hid.push(L); } });
       if(hid.length){ try{
         gl.clear(gl.COLOR_BUFFER_BIT); scene.begin();
-        layers.forEach(L=>{ if(L.hidden!==true) scene.drawSkeleton(L.skeleton,true); });
+        layers.forEach(L=>{ if(L.hidden!==true) scene.drawSkeleton(L.skeleton); });
         scene.end(); }catch(e){} }
       hid.forEach(L=>{ L.hidden=false; });
       const px=new Uint8Array(W*H*4);
@@ -2662,7 +2664,7 @@ async function startSpine(s, sk){
        extents 计数 0、动画态 85，取景框宽度差近一倍）。
        初始化那段末尾也是同一个道理（那里有一段同样的 apply）。 */
     function reframe(){ layers.forEach(L=>{ try{ if(L.anim){ L.anim.update(0); L.anim.apply(L.skeleton); }
-                            L.skeleton.updateWorldTransform(); }catch(e){} });
+                            L.skeleton.updateWorldTransform(spine.Physics.update); }catch(e){} });
       computeFrameBox(); fit(); }
     const skinUnion=[]; layers.forEach(L=>(L.skinNames||[]).forEach(k=>{if(skinUnion.indexOf(k)<0)skinUnion.push(k);}));
     const ssk=document.getElementById('spSkin'), sskLbl=document.getElementById('spSkinLbl');
@@ -2672,7 +2674,7 @@ async function startSpine(s, sk){
            `data.findSkin(名字)` 里找到，而"自动"分支恰恰需要它（见下）。 */
         const sk=(name&&typeof name==='object')?name:(name?L.data.findSkin(name):null);
         L.skeleton.setSkin(sk);
-        L.skeleton.setSlotsToSetupPose(); L.skeleton.setBonesToSetupPose(); L.skin=(sk&&sk.name)||null; }catch(e){} };
+        L.skeleton.setupPoseSlots(); L.skeleton.setupPoseBones(); L.skin=(sk&&sk.name)||null; }catch(e){} };
     /* 「自动」= 回到打开这张皮肤时的状态。⚠️ 兜底用 `data.defaultSkin` **对象**、
        绝不能用 null —— `setSkin(null)` 会把命名 skin 的附件全清成 null（实测主层 85→0，
        用户实机看到的"缺件"就是这个），而 `data.defaultSkin` 就是 `new Skeleton(data)` 时
@@ -2704,7 +2706,7 @@ async function startSpine(s, sk){
       else if((L.skinNames||[]).indexOf(v)>=0) setLayerSkin(L,v); });
       reframe(); };
     window.__skinInfo=()=>layers.map(L=>({name:L.name, skin:L.skin, cov:L.cov,
-      nAttach:(()=>{let n=0;for(const sl of L.skeleton.slots)if(sl.getAttachment())n++;return n;})()}));
+      nAttach:(()=>{let n=0;for(const sl of L.skeleton.slots)if(sl.getAppliedPose().getAttachment())n++;return n;})()}));
     document.getElementById('spPlay').onclick=e=>{playing=!playing;e.target.textContent=playing?'暂停':'播放';};    document.getElementById('spFit').onclick=()=>{fit();zoom=1;vm.touch();};
     /* 「完整场景 / 对准角色」：只改**默认镜头**（背景巨幕算不算进取景框），
        两种模式都照常渲染所有层、都不剪动画。切换后必须 `zoom=1`，
@@ -2731,11 +2733,11 @@ async function startSpine(s, sk){
       /* 动画**从头到尾完整播**，循环由 spine 自己的 loop 处理，不做任何区间裁剪
          （为什么这里曾经有过一段"跳过消散段"的回绕、以及为什么必须删掉，见上面 setAnim 处的说明）。 */
       if(playing)layers.forEach(L=>{
-        L.anim.update(dt);L.anim.apply(L.skeleton);L.skeleton.updateWorldTransform();});
+        L.anim.update(dt);L.anim.apply(L.skeleton);L.skeleton.updateWorldTransform(spine.Physics.update);});
       gl.clear(gl.COLOR_BUFFER_BIT); scene.camera.position.set(camX,camY,0); scene.camera.zoom=1/(base1*zoom); scene.camera.update(); scene.begin();
       /* `L.hidden` 是**诊断钩子**：`scripts/diag/spine_layer_isolate.py` 用它逐层隔离截图，
          回答「画面里这块东西是谁画的」。正常路径永远是 undefined ⇒ 行为不变。 */
-      layers.forEach(L=>{ if(L.hidden!==true) scene.drawSkeleton(L.skeleton,true); }); scene.end();
+      layers.forEach(L=>{ if(L.hidden!==true) scene.drawSkeleton(L.skeleton); }); scene.end();
       /* 像素级二次构图（§98）：必须**同帧同步**读 —— 下一帧 gl 的 backbuffer 已被
          换掉，`readPixels` 只会读到空白。窗口尺寸稳定后再做。
          ⚠️ 2026-10-05 修：此处原是 `setTimeout(pixelFit,80)`，**恰好推到下一帧**，
@@ -2756,7 +2758,7 @@ async function startSpine(s, sk){
        45° 菱形背景外）。页面工具栏那句「1×缩放 · 部件 0 帧」也是同一个根因的旁证。
        ⇒ 判据：**凡「setup 落笔 0、动画落笔很多」的层，取景框必须在 apply 之后算**。 */
     layers.forEach(L=>{ try{ if(L.anim){ L.anim.update(0); L.anim.apply(L.skeleton); }
-                            L.skeleton.updateWorldTransform(); }catch(e){} });
+                            L.skeleton.updateWorldTransform(spine.Physics.update); }catch(e){} });
     computeFrameBox(); fit(); syncFrameUI();
     (function(){ const m=vmemGet(vkey);   // 回到上次看这个皮肤时的机位（世界坐标，换窗口尺寸不错位）
       if(m && m.fv===SPINE_FRAME_V && isFinite(m.camX) && isFinite(m.camY))
