@@ -6188,3 +6188,28 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：① 新增 DOM 控件前必须全页查 ID 唯一性——`liveRange` 与分页 span 撞名，`renderPage` 把新 label 清成范围文本，下拉框消失；浏览器探针应查实际 `getElementById`/`outerHTML`。② `stage()` 清 scan，重开需重新 `check`。③ 历史画廊访问与回滚权限分开：可看任意 committed，回滚仍仅 latest。④ `batches()` 的 gallery 数要减 2（index/report）。⑤ 真实更新/清理后账要能对：本地 38,180；缺失 13,884 = archived 12,225 + dorm 1,616 + excluded 43；本地独有 1,389 = 1,357 台账矛盾 + 2 异内容 + 30 未知。⑥ 设备 ADB 全挂时先试温和重连；无效再 `MuMuManager control -v 0 restart`（仅重启目标实例），恢复后再操作，别在 offline 设备上执行写入。
 
 **涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_compare.py`、`scripts/mumu_publish.py`、`scripts/mumu_updates_page.py`、`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/verify_changed_review_ui.py`、`scripts/diag/audit_size_diff_content.py`、`docs/TROUBLESHOOTING.md §249/§251`。
+
+### WF-89: 主画廊全量更新：配置源/源包批量复核 → 完整重建 → 其余旧包复核（2026-12-15/16）
+
+**适用**：游戏大版本（如 9.8.160）同时带来配置源、主画廊相关源包与大量非画廊旧包变化，需要按「A 配置源与主画廊源包 → B 完整重建主画廊 → C 其余不影响主画廊的旧包」标准顺序做完并留回滚。必须按顺序：A 没到位，B 的元数据/音频/标签会半新半旧；B 没换入，C 改到依赖包会让正在用的画廊源图与运行产物错配。
+
+**判据**：
+1. **A 配置链**：配置源白名单（`sharecfgdata/`、`scripts32`、`scripts64`、`dependencies`）原样替换且逐包长度+MD5==实时设备清单；`cfg.decrypt/lua/disk` 全过；`sharecfg_re/41..48` 发布后 `check_inputs.py gamecfg` 全一致。⚠️ 验收设备清单必须 `Device.snapshot()` 实时读，`.diag/manifest-device` 可能比实时少/多 4 项。
+2. **A 主画廊源包**：每类目用 `live_bulk_replace.py` 走真实 LiveUpdate 复核（`content-identical`/`texture-pixels-only` 默认跳过，`structure/other/texture-dims` 替换）；先备份（`Output/_OLD_bak/pre_rebuild_20261215/`）再动源。不要只按文件大小判「rebuild 噪声」。
+3. **B 导出**：`prep` 备份 → `deps`（新表 91,410；丢失项仅当在旧归档清单且本地不存在才放行）→ `bg`（收尾汇总 `失败:0` 且取最后一次匹配）→ `paintings`（4531/4531、末尾 `paintings_failed` 必须空）→ `spine`（248、每目录 `parts.json`）→ `live2d`（273、texorder/tex_completeness 0 错、motion audit 通过）→ `meta`（`ship_meta_authority_diff` 绿）。
+4. **B 发布**：review 产物逐项核对（本次 10 新增 + 184 变更 = 194 swap，备份 `pipeline_20261216_2227`）→ promote 逐 stem 备份（Spine added=3/replaced=245；Live2D replaced=273）→ audio（新降级必须人工核语义后 `check_degradation.py --write`，本次新增 `npckelaimengsuo_alter` 为 voice_actor=-1 无可播台词，故记入存量）→ bgm（新曲 FLAC 与台账）→ 49/50 → labels/bg 元数据与缩略图 → index_pre_cg → CG 全量 248/248 → derive（thumbs/skin_words/index diff/deploy --check）→ WF-16 回归。
+5. **B 后硬闸**：`deploy_gallery.py --check` 必须 15/15 同 inode；`fetch_gallery_vendor.py --check` 19/19；`check_diag_hygiene.py` 绿；`test_pipeline_gating.py`/`test_update_safety_guard.py`/mumu 四套测试全绿；CG 样本与弹窗逐张看图，不能只看「完成数」。
+
+**步骤（本次实际用到）**：
+1. 备份：`py -3 -B scripts/diag/rebuild_gallery_local.py --phase export` 的 `prep`（备份到 `Output/_OLD_bak/pre_rebuild_20261215/`，旧 staging 外迁 `.diag/pipeline/archive/`）。
+2. A1 配置源：`live_bulk_replace.py --allow-config-baseline --prefix sharecfgdata/ --prefix scripts --prefix dependencies --state .diag/live-bulk/config-v2.json` → 25 个源包；`config_chain.py --publish` 跑配置解密/table 导出/41–48 发布；修 46/51 与 bg 标注（见 §252）。
+3. A2 画廊源包：`live_bulk_replace.py --prefix cue/ --prefix loadingbg/ ... --prefix spinepainting/ --state .diag/live-bulk/gallery.json`；应用 `cue/`2、`painting/`9、`live2d/`272、`spinepainting/`471。
+4. 依赖/导出前修正：新 deps 丢失 5 个旧消费项按归档放行；从 `old_local_only_20261215.zip` 恢复 18 个被旧皮肤仍引用的归档依赖；`cab_alias_scan.py --categories painting,spinepainting` 生成 `Output/cab_aliases.json` + `Output/device_deps/`（29 个非 current 依赖，parent 为 device-current 时 `compose_paintings_v2` 用 `#device` 加载，旧 parent 仍走本地旧依赖）。
+5. B 导出：`$env:AL_REBUILD_PAINT_WORKERS='3'; py -3 -B scripts/diag/rebuild_gallery_local.py --phase export`。
+6. B 发布：确认 8777 在线 → `py -3 -B scripts/diag/rebuild_gallery_local.py --phase publish`；Spine 4.3 运行时升级见 §253，`cg` 需在升级后再跑。
+7. C 其余旧包：仍用 `live_bulk_replace.py --serial <adb_serial> --prefix ... --state .diag/live-bulk/rest.json`（新增 `Device(serial, allow_unlisted=True)` 支持 MuMuManager 不列但 `adb devices` 可见的实例，如 `127.0.0.1:7555`；不要用放开的默认空 serial 路径）。
+8. 收尾：按 DoD 更新 `PROJECT_STATUS.md` 快照、TROUBLESHOOTING §252/§253、WF-89、技能；提交并复核 hardlink。
+
+**踩坑记录**：① 「内容一致」≠「raw 字节一致」：CAB 名/pathID 随 rebuild 变，混用旧依赖会静默丢层；parent 为 device-current 时依赖整代用 `Output/device_deps`，旧 parent 保持旧依赖（见 §252）。② 把被旧皮肤依赖的归档包删掉会让完整重绘报 `没有可绘制部件`；恢复要按旧归档 manifest 校验 MD5。③ `extract_spine_v2` 没坏——9.8.160 把 Spine 整代升到 4.3.23，必须把前端运行时换 4.3（§253），且 `drawSkeleton` 第二参语义已变。④ 长阶段（立绘/Spine/Live2D/CG/批量替换）一律 `Popen` 轮询 + 逐批落盘检查点；`ThreadPoolExecutor` 主线程曾卡住不处理完成项。⑤ `check_degradation` 新增项要先核语义再 `--write`，不要直接把红放行。⑥ `50_publish_bg_roots.py` 原本不更新 `MANIFEST.json`，会在下一轮 `check_inputs` 报 `bg_root_labels` DRIFT；已在发布器内补齐台账合并（二进制写，防 Windows CRLF 改字节）。⑦ `--relink` 跳过正本有未提交改动的文件：必须按「deploy → commit → relink → check」顺序，否则 `derive` 里的 deploy check 会红。
+
+**涉及文件**：`scripts/diag/rebuild_gallery_local.py`、`scripts/diag/live_bulk_replace.py`、`scripts/diag/config_chain.py`、`scripts/diag/cab_alias_scan.py`、`scripts/diag/raw_refresh_paths.py`、`scripts/compose_paintings_v2.py`、`scripts/mumu_live.py`、`scripts/extract_spine_v2.py`、`scripts/update_pipeline.py`、`tools/sharecfg_re/{46,49,50,51}_*.py`、`gallery_src/{index,cg_export}.html`、`gallery_src/vendor/spine/*`、`docs/TROUBLESHOOTING.md §252/§253`、`.diag/rebuild-gallery/state.json`、`.diag/live-bulk/{config-v2,gallery,rest}.json`、`Output/_OLD_bak/pre_rebuild_20261215/`。

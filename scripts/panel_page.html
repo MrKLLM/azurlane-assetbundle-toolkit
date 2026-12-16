@@ -4959,7 +4959,7 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
       view('pick',1);prepare();
     });
   };
-  const OUTCOMES={'content-identical':'内容一致（重建）','texture-pixels-only':'仅纹理像素微差','texture-dims-changed':'纹理尺寸变化','structure-changed':'结构变化','other-content-changed':'内容变化','same-decoded-partial':'部分对象未判定','error':'比较失败','unsupported':'未支持的对象类型'};
+  const OUTCOMES={'content-identical':'内容一致（重建）','texture-pixels-only':'仅纹理像素微差','texture-dims-changed':'纹理尺寸变化','structure-changed':'结构变化','other-content-changed':'内容变化','raw-content-changed':'配置源包（原样替换）','same-decoded-partial':'部分对象未判定','error':'比较失败','unsupported':'未支持的对象类型'};
   el('Stage').onclick=async()=>{
     if(!chosen.size||el('Stage').disabled)return;
     const outside=chosen.size-filtered.filter(r=>chosen.has(r.i)).length;

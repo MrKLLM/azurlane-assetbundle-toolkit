@@ -20,6 +20,8 @@
 退出码：断言红即 1（红时不写文件）。
 """
 import argparse
+import datetime
+import hashlib
 import json
 import os
 import re
@@ -34,6 +36,7 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 LUA = os.path.join(ROOT, '.diag', 'sharecfg_re', 'lua_json')
 META = os.path.join(ROOT, 'Output', 'gallery_v2', 'bg_meta.json')
 OUT = os.path.join(ROOT, 'inputs', 'gamecfg', 'bg_root_labels.json')
+MANIFEST = os.path.join(ROOT, 'inputs', 'gamecfg', 'MANIFEST.json')
 
 CJK_ONLY = re.compile(r'^[一-鿿]{2,12}$')
 TAIL_NUM = re.compile(r'(v|ver)?\d+$')
@@ -73,6 +76,40 @@ def scene_roots():
         if i['group'] == 'scene' and i['root']:
             c[i['root']] += 1
     return c
+
+
+def merge_manifest(blob, labels, roots, covered):
+    """把 bg_root_labels.json 的权威台账并进 inputs/gamecfg/MANIFEST.json。"""
+    if os.path.exists(MANIFEST):
+        with open(MANIFEST, encoding='utf-8') as f:
+            led = json.load(f)
+    else:
+        led = {'schema_version': 1, 'purpose': '从游戏本体 sharecfg 容器直接解出的权威映射',
+               'provenance': {'regenerate_via': []}, 'files': []}
+    prov = led.setdefault('provenance', {})
+    prov.setdefault('game_version_local_assets', '9.7.385')
+    prov.setdefault('container_grammar', 'docs/TROUBLESHOOTING.md §33/§34')
+    prov['landed_at'] = datetime.date.today().isoformat()
+    rg = prov.setdefault('regenerate_via', [])
+    for s in ('tools/sharecfg_re/41_export_lua_tables.py', 'tools/sharecfg_re/50_publish_bg_roots.py'):
+        if s not in rg:
+            rg.append(s)
+    entry = {
+        'path': 'bg_root_labels.json', 'bytes': len(blob),
+        'sha256': hashlib.sha256(blob).hexdigest(), 'rows': len(labels),
+        'role': '场景背景**词根** → 中文名（lazy_pinyin 整值匹配 773 张 lua 表的中文短名，只发布唯一命中；多义如 yujin=余烬/浴巾 一律不发）',
+        'consumers': ['scripts/build_bg_meta.py'],
+        'source': '.diag/sharecfg_re/lua_json/*.json（tools/sharecfg_re/41_export_lua_tables.py 产出）',
+        'produced_by': 'tools/sharecfg_re/50_publish_bg_roots.py',
+        'coverage': '%d/%d 词根、%d/%d 张 —— 英文与缩写词根（star_level/project_tb/bsmre/worldcruise）无自动路；已否证「词根作字段整值反查同行中文名」这条路（命中多为错配）'
+                    % (len(labels), len(roots), covered, sum(roots.values())),
+    }
+    files = [f for f in led.get('files', []) if f.get('path') != 'bg_root_labels.json']
+    files.append(entry)
+    files.sort(key=lambda f: f['path'])
+    led['files'] = files
+    with open(MANIFEST, 'w', encoding='utf-8') as f:
+        json.dump(led, f, ensure_ascii=False, indent=1)
 
 
 def main():
@@ -133,11 +170,15 @@ def main():
            'ceiling': '英文/缩写词根（star_level/project_tb/bsmre/worldcruise 等）无自动路，'
                       '只能人工词典或接外部维基',
            'labels': labels, 'ambiguous': ambiguous}
+    # 二进制写：Windows 文本模式会把 \n 变 \r\n，台账 bytes/sha256 立刻对不上（同 49 §103）。
+    blob = json.dumps(doc, ensure_ascii=False, indent=1).encode('utf-8')
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, 'w', encoding='utf-8') as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
+    with open(OUT, 'wb') as f:
+        f.write(blob)
+    merge_manifest(blob, labels, roots, sum(v['n'] for v in labels.values()))
     print('\n[WRITE] %s（%d 组 / %.1f KB）'
-          % (os.path.relpath(OUT, ROOT).replace('\\', '/'), len(labels), os.path.getsize(OUT) / 1024))
+          % (os.path.relpath(OUT, ROOT).replace('\\', '/'), len(labels), len(blob) / 1024))
+    print('[WRITE] inputs/gamecfg/MANIFEST.json（bg_root_labels.json 台账已同步）')
     return 0
 
 

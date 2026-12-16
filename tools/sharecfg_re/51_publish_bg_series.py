@@ -127,17 +127,17 @@ def route_memory(roots):
 
 
 def route_re_map(roots):
-    """re_map_template：bg='temp_<root>' 且 name='<活动名>常驻复刻'。"""
+    """re_map_template：bg='temp_<root>'，name 为活动名（新版本去掉了「常驻复刻」后缀）。"""
     out = {}
     for r in load_rows('re_map_template'):
         bg = str(r.get('bg') or '')
         name = str(r.get('name') or '').strip()
-        if not bg.startswith('temp_') or not name.endswith('常驻复刻'):
+        if not bg.startswith('temp_'):
             continue
         root = root_of('bg_' + bg[5:])          # temp_hongran → bg_hongran → hongran
         if not root or root not in roots:
             continue
-        cn = name[:-4].strip()                   # 剥「常驻复刻」四字
+        cn = name[:-4].strip() if name.endswith('常驻复刻') else name
         if not cn_ok(cn):
             continue
         out[root] = {'cn': cn, 'route': 're_map',

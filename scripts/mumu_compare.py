@@ -25,6 +25,7 @@ OUTCOME_LABELS = {
     'other-content-changed': '内容变化',
     'same-decoded-partial': '部分对象未判定',
     'error': '比较失败',
+    'raw-content-changed': '配置源包（原样替换）',
 }
 CHANGED_OUTCOMES = {'texture-pixels-only', 'texture-dims-changed', 'structure-changed', 'other-content-changed'}
 

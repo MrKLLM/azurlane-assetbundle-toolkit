@@ -28,8 +28,8 @@ OUT_FN = 'name_code.json'
 SRC_TABLE = 'name_code'
 META = re.compile(r'^#\d+$')
 
-ROLE = ('台词正文里 `{namecode:NN}` 占位符的权威展开表：id → 中文实体名 + 单字代号（456 行，'
-        '游戏本体 9.7.385 的 name_code 表）')
+ROLE = ('台词正文里 `{namecode:NN}` 占位符的权威展开表：id → 中文实体名 + 单字代号（游戏本体 name_code 表；'
+        '行数随版本增长，2026-12-15 9.8.160 为 458 行）')
 CONSUMERS = ['scripts/build_skin_words.py']
 
 
@@ -61,8 +61,8 @@ def selfcheck(data):
     used = {m.group(1) for row in words.values() if isinstance(row, dict)
             for txt in row.values() for m in re.finditer(r'\{namecode:(\d+)\}', str(txt))}
     return [
-        ('456 行、id 唯一（id 段不连续是表本身的形状：max=%d）' % max(ids),
-         len(data) == 456 and len(set(ids)) == 456),
+        ('至少 456 行、id 唯一（id 段不连续是表本身的形状：max=%d）' % max(ids),
+         len(data) >= 456 and len(set(ids)) == len(data)),
         ('台词里用到的 %d 个码 100%% 能展开（下游不会漏出占位符）' % len(used),
          bool(used) and used <= set(data)),
         ('没有一行名字还带着 {namecode} 占位符', not any('{namecode' in n for n in names)),

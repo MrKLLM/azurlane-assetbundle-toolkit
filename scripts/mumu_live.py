@@ -28,6 +28,13 @@ MAX_BYTES = 512 << 20
 TTL = 1800
 _VERIFY_BATCH = 24
 CHANGED_SCOPES = ('all', 'different', 'delta64', 'delta1k')
+CONFIG_SOURCE_PREFIXES = ('sharecfgdata/',)
+CONFIG_SOURCE_NAMES = frozenset({'scripts32', 'scripts64', 'dependencies'})
+
+
+def _is_config_source(name):
+    """Opaque game config sources that cannot be semantically compared as UnityFS."""
+    return name.startswith(CONFIG_SOURCE_PREFIXES) or name in CONFIG_SOURCE_NAMES
 
 
 def _sha(data):
@@ -62,7 +69,17 @@ def instances():
 
 
 class Device:
-    def __init__(self, serial):
+    def __init__(self, serial, allow_unlisted=False):
+        # Explicit serial + allow_unlisted: tolerate adb-visible instances that MuMuManager
+        # does not list (e.g. headless/older MuMu 9 at 127.0.0.1:7555 while the nx_main
+        # manager reports no running instance). The caller must pass the serial, so the
+        # ambiguity guard for the default empty-serial path is unchanged.
+        if allow_unlisted and serial:
+            self.serial = serial
+            _run([paths.MUMU_ADB, 'connect', serial])
+            if self.command(['get-state']).strip() != b'device':
+                raise ValueError('模拟器尚未就绪或未授权')
+            return
         available = instances()
         if not available:
             raise ValueError('未检测到运行中的 MuMu，请等待 Android 启动完成')
@@ -176,7 +193,8 @@ def _baseline(root):
     return archived, delta._parse(source), stamp, history_id, installed
 
 
-def _select(device, archived, history, local, prefix, changed, installed, progress=None, scope='all'):
+def _select(device, archived, history, local, prefix, changed, installed, progress=None,
+            scope='all', allow_config_baseline=False):
     aliases = {}
     for index in (device, archived, history, local, installed):
         for n in index:
@@ -200,7 +218,8 @@ def _select(device, archived, history, local, prefix, changed, installed, progre
             continue
         else:
             validate_path('AssetBundles/' + name)
-            if changed and name not in installed:
+            if (changed and name not in installed
+                    and not (allow_config_baseline and _is_config_source(name))):
                 # Same historic and device hash cannot justify an overwrite. Only
                 # a byte-for-byte historical local baseline may be replaced.
                 if name not in history or history[name] == device[name]:
@@ -235,9 +254,10 @@ def _select(device, archived, history, local, prefix, changed, installed, progre
 
 class LiveUpdate:
     """One panel process, serialized by the panel lock; nothing resumes on restart."""
-    def __init__(self, root, device_factory=Device):
+    def __init__(self, root, device_factory=Device, *, allow_config_baseline=False):
         self.root = Path(root).resolve()
         self.device_factory = device_factory
+        self.allow_config_baseline = bool(allow_config_baseline)
         self.temp = self.review = self.scan = None
         self.progress = ''
         self.meter = {}
@@ -283,7 +303,8 @@ class LiveUpdate:
         self._measure('扫描本地源包')
         local = delta.local_index(self.root / 'files/AssetBundles')
         rows, counts = _select(device, archived, history, local, prefix, changed, installed,
-                               progress=self._measure, scope=scope if changed else 'all')
+                               progress=self._measure, scope=scope if changed else 'all',
+                               allow_config_baseline=self.allow_config_baseline)
         self._measure('复核设备清单')
         remote.check(hashes)
         scan_id = secrets.token_hex(16)
@@ -368,7 +389,7 @@ class LiveUpdate:
                     continue
                 baseline_ok = (_sha(old) == installed[name] if name in installed
                                else isolated._matches(old, history.get(name)))
-                if not baseline_ok:
+                if not baseline_ok and not (self.allow_config_baseline and _is_config_source(name)):
                     skipped.append([name, '本地差异保护'])
                     continue
             data = remote.read(rel, size)
@@ -377,6 +398,17 @@ class LiveUpdate:
             received += len(data)
             self._measure('下载解包', i, len(rows), name, received=received, planned=planned)
             checked[rel] = _sha(data)
+            if _is_config_source(name):
+                # Encrypted/compiled config sources are deliberately not decoded here;
+                # replacement still uses device manifest verification, transaction backup
+                # and rollback, and downstream config scripts own their format gates.
+                note(name, 'raw-content-changed')
+                put(rel, data, _sha(old) if old is not None else None)
+                row.update(assets=[],
+                           status=('替换源包 · 配置源（原样替换）' if old is not None
+                                   else '新增源包 · 配置源'),
+                           unchecked=['配置源包（原样替换）'])
+                continue
             rich = None
             if old is not None and old.startswith(b'UnityFS\0') and data.startswith(b'UnityFS\0'):
                 rich = mumu_compare.compare_bytes(old, data, name)

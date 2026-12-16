@@ -6260,6 +6260,127 @@
    "dst_dur": 56.712,
    "dst_md5": "a1196fe2b79fc0ba7e7455d49ba7adb7",
    "at": "2026-10-18 12:51:25"
+  },
+  "bgm-story-fogsea-light.wav": {
+   "src_md5": "009ad0998fd20011b457ced31bbfebaa",
+   "src_size": 11384516,
+   "src_dur": 59.294125,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-fogsea-light.flac",
+   "dst_size": 6910634,
+   "dst_dur": 59.294,
+   "dst_md5": "c203a7565a31d5ce5b6e371f165c06a4",
+   "at": "2026-12-16 22:34:07"
+  },
+  "bgm-story-magicschool-pv.wav": {
+   "src_md5": "e19bb399c38240d29f6032045f7d5a3b",
+   "src_size": 17349684,
+   "src_dur": 90.362708,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-magicschool-pv.flac",
+   "dst_size": 10750541,
+   "dst_dur": 90.363,
+   "dst_md5": "d0df3c40b2c03b497f8420377f220954",
+   "at": "2026-12-16 22:34:07"
+  },
+  "bgm-story-richang-afterschool.wav": {
+   "src_md5": "061204a01492824347145b5cc3f8f36d",
+   "src_size": 22464044,
+   "src_dur": 117.0,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-richang-afterschool.flac",
+   "dst_size": 8729820,
+   "dst_dur": 117.0,
+   "dst_md5": "01610af190b4685f18bd701636f24005",
+   "at": "2026-12-16 22:34:08"
+  },
+  "bgm-story-richang-lightsweet.wav": {
+   "src_md5": "6fa82656129067a4d8221e082b8fd063",
+   "src_size": 19908044,
+   "src_dur": 103.6875,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-richang-lightsweet.flac",
+   "dst_size": 7941514,
+   "dst_dur": 103.688,
+   "dst_md5": "171a6adf3a902b79f6a197a6fecfa940",
+   "at": "2026-12-16 22:34:08"
+  },
+  "bgm-story-tempest-daily-light.wav": {
+   "src_md5": "132988a81a0e1e1a545ddbefb7a38ea2",
+   "src_size": 16320900,
+   "src_dur": 85.004458,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-tempest-daily-light.flac",
+   "dst_size": 9269057,
+   "dst_dur": 85.004,
+   "dst_md5": "a3d6d1246c6b269ac19f3ad85cb87c69",
+   "at": "2026-12-16 22:34:09"
+  },
+  "bgm-story-tempest-oldpast.wav": {
+   "src_md5": "faeb04e18cd3b39759f100af49ff7b4b",
+   "src_size": 34638592,
+   "src_dur": 196.363651,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-tempest-oldpast.flac",
+   "dst_size": 19218065,
+   "dst_dur": 196.364,
+   "dst_md5": "b6effcae7334614df205e66f0e47646d",
+   "at": "2026-12-16 22:34:10"
+  },
+  "bgm-theme-25ds-az.wav": {
+   "src_md5": "d1b5ccce038c79ea28cdb816ce8e97fa",
+   "src_size": 17820044,
+   "src_dur": 92.8125,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-25ds-az.flac",
+   "dst_size": 11932849,
+   "dst_dur": 92.812,
+   "dst_md5": "62ae1f660065f1bfcb8ca832bca7993a",
+   "at": "2026-12-16 22:34:10"
+  },
+  "bgm-theme-amahara-core.wav": {
+   "src_md5": "55842d276410bbfbed8ff3436561b41b",
+   "src_size": 18885288,
+   "src_dur": 98.360646,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-amahara-core.flac",
+   "dst_size": 9580857,
+   "dst_dur": 98.361,
+   "dst_md5": "962d0a29f6b9a46ebb9d599da35db2c5",
+   "at": "2026-12-16 22:34:11"
+  },
+  "bgm-theme-crownpolis.wav": {
+   "src_md5": "809cdfeb77f41418dae6858c6de8bd94",
+   "src_size": 17723120,
+   "src_dur": 92.307688,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-crownpolis.flac",
+   "dst_size": 10234809,
+   "dst_dur": 92.308,
+   "dst_md5": "00a9d6221fbd08568bb80789d3655684",
+   "at": "2026-12-16 22:34:12"
+  },
+  "bgm-theme-fogsea.wav": {
+   "src_md5": "226910ca2213cb3ffbb89fc76e33f2bb",
+   "src_size": 16896044,
+   "src_dur": 88.0,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-fogsea.flac",
+   "dst_size": 8583935,
+   "dst_dur": 88.0,
+   "dst_md5": "d598b4f0492fadc4740773c72f4efcb7",
+   "at": "2026-12-16 22:34:12"
+  },
+  "bgm-theme-maxiimmelmann-ironbloodmeta.wav": {
+   "src_md5": "cbd515731cc9a1100b4e52eeca8cf8ad",
+   "src_size": 20506548,
+   "src_dur": 116.250023,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-maxiimmelmann-ironbloodmeta.flac",
+   "dst_size": 13365856,
+   "dst_dur": 116.25,
+   "dst_md5": "172297dcc9f4f22908bbca4b7eeb34d5",
+   "at": "2026-12-16 22:34:13"
   }
  }
 }

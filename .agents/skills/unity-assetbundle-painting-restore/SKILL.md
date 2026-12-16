@@ -1,7 +1,7 @@
 ---
 name: unity-assetbundle-painting-restore
 description: Unity AssetBundle 立绘数据驱动还原流程（以碧蓝航线项目为蓝本）。当需要从 Unity 游戏的 AssetBundle 中还原静态立绘（多层 UI 合成）、提取 Spine 动态立绘、解析 PPtr 依赖关系定位 Mesh/Sprite，或排查还原结果"颠倒/比例错/层错位/黑洞/脸部白块/头部发黑/贴遮挡条"类系统性坐标、画框与图层问题时使用。触发词：立绘还原、立绘合成、AssetBundle 立绘、Spine 提取、PPtr、externals、CAB、跨包解析、SerializedFile 多个、图层错位、比例不对、颠倒、黑洞、画框、脸部白块、白脸洞、face 槽、paintingface、mRawSpriteSize、m_IsActive、关闭图层、激活位、头部发黑、遮挡条、NOT ABLE TO DISPLAY、覆盖率扫描、重跑、影响面扫描。触发词（3D 侧）：跨包 PPtr、assets_file 带下划线、ObjectReader.assetsfile 为 None、.sharedAssets、resS 不是 SerializedFile、externals 下标 ±1、pptr.deref、CAB 索引现扫、unity default resources 内置外链、激活态过滤、m_TexEnvs、材质外链 PPtr、externals 内层 CAB、submesh、glTF 装配、GLB 回读断言、变异红路径、恒 0 假读数、蒙皮权重、BlendWeight、BlendIndices、m_VertexData、m_DataSize 是 bytes、m_Streams 恒空、m_Skin 字段不存在、compressedMesh 假信号、m_BindPose、反解顶点布局、三重自证、权重和等于1、每顶点骨数、glTF 装配前置。
-version: 1.13.13
+version: 1.13.14
 ---
 
 # Unity AssetBundle 立绘数据驱动还原
@@ -477,6 +477,17 @@ MAD 分不开"该替换/不该替换"，两者数值重叠。这条写进了常�
 - 语义证明变化后才允许覆盖：`content-identical` 跳过、`partial/error` 保留原件、`texture-pixels-only` 由开关决定（默认跳过，先处理明确变化）；`structure / other / texture-dims` 可替换。复杂包（Material/MonoBehaviour/Mesh/Spine）与「解包无独立纹理/文本」的源包替换都要在语义证明后放行；Gallery 仍只导出纹理/文本/音频。
 - 真实数据参考：`char/` 39/39 为 `other-content-changed`（Spine atlas 1024×1024 → 2564×308/3160×352），`orbit/` 142/142 为 `structure-changed`（新增 Spine `Mesh` / `SkeletonRenderer`）；而 200 样本中 72% 内容一致、20% 仅像素微差，别按大小一刀切。
 - 替换必须留备份与事务（`mumu_publish`），回滚只准最新；多批次要能按批次选择历史画廊，否则早先更新在界面里「消失」。
+
+## 混用旧/新 raw 包与全量重建（2026-12-16，9.8.160）
+
+**触发**：语义复核后保留旧 raw 的 `content-identical/pixel-only` 依赖，被新 parent 引用时静默丢层/`没有可绘制部件`；或全量重绘撞上「归档清理」删掉的旧依赖。
+
+- **一个 parent 的整个依赖图必须同一代 raw 字节**：rebuild 会改 CAB 名与对象 pathID；只换 parent 不换依赖（或反过来只换依赖不换旧 parent）都会 PPtr 解析失败。做法：`cab_alias_scan.py` 读实时设备清单，找「device-current parent 的非 current 依赖」，落 `Output/cab_aliases.json` + `Output/device_deps/<bundle>`；`compose_paintings_v2` 在 parent 属 device-current 时用 `_dep_ref` 返回 `name#device` 从设备副本加载，旧 parent 仍走本地旧依赖；`cab_owner`/`paintingface_face` 同步这套版本选择（`cab_owner` 里循环变量别与参数 `cab` 同名，曾因此首次调用返回 None）。
+- **不是所有「内容一致」都能跳过**：跨包依赖变了 raw，旧 parent 会解析旧 pathID 到已换新的依赖上；发现某个旧 parent 失败（本次 `painting/quejie` 其依赖 `quejie_tex` 已换）时，用 `scripts/diag/raw_refresh_paths.py --serial <adb>` 把该 parent 也刷新到设备 raw 并留备份；之后重跑该 stem 即可。反向如果只更新 parent，则依赖走 `device_deps`。
+- **归档清理会误伤旧皮肤重绘**：12-15 归档的 18 个本地独有包仍被旧皮肤依赖表引用（`painting/bisimai_tex`、`paintings/jinluhao_hx`、`paintings/kansasi_2_n`、`artresource/effect/...` 等）。全量重绘前先扫缺失依赖（7 stem / 18 唯一包），按 `old_local_only_20261215.manifest.json` 校验 size+MD5 从 zip 恢复后再跑；不要把它们当「已归档无关」。
+- **全量重建编排**：`scripts/diag/rebuild_gallery_local.py --phase export|publish`：逐阶段状态落 `.diag/rebuild-gallery/state.json`；立绘 Popen 池每批成功后落盘 `paintings_done`，失败要同时终止其他 worker、删除旧 PNG、结尾检查 `paintings_failed` 非空即抛（否则残留旧 PNG 会掩盖失败）；Live2D 的 `extract_motions` 对空 clip（如 `effect`）exit 1 但 `[SUMMARY] 模型 1/1` 完整，按旧生产判据放行并在日志保留提示。
+- **运行时可升级也会卡重建**：9.8.160 的 spinepainting 是 Spine 4.3.23/4.3.26；旧 3.8 `spine-all.js` 解析不了，CG 会 248/248 失败。见 `spine-web-runtime-integration` §15 的 4.3 API 映射（`getAppliedPose().getAttachment()`、`setupPoseSlots/Bones`、`TextureAtlas` 后挂页纹理、`computeWorldVertices` 新签名、`SceneRenderer.drawSkeleton(skeleton)` 第二参已变 `slotRangeStart`）。
+- **验收**：样本图必须逐张看（单页/多页/多层各一）；主要 gate 是发布后的 `check_inputs.py gamecfg`、`deploy_gallery.py --check`、`fetch_gallery_vendor.py --check`、`check_diag_hygiene.py` 与 `test_pipeline_gating.py`；完整实跑与判据见 `docs/TROUBLESHOOTING.md §252/§253`、`docs/WORKFLOWS.md WF-89`。
 
 ## 完成收尾
 

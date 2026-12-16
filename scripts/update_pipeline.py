@@ -1175,12 +1175,14 @@ def st_bg_export(approved, full):
     rc, so, se = run([PY, 'scripts/export_assets.py', '--target', 'bg'],
                      timeout=10800, echo=['导出完成', '成功:', '失败:', '耗时:'])
     txt = so + se
-    m_bad = re.search(r'失败:\s*(\d+)', txt)
-    if not m_bad:
+    bad_all = re.findall(r'失败:\s*(\d+)', txt)
+    if not bad_all:
         return verdict('bg', False,
                        '没读到「失败: N」汇总行 ⇒ 不能判完成（该脚本失败也 exit 0）')
-    m_ok = re.search(r'成功:\s*(\d+)', txt)
-    good, bad = (int(m_ok.group(1)) if m_ok else 0), int(m_bad.group(1))
+    ok_all = re.findall(r'成功:\s*(\d+)', txt)
+    # 进度行也带 (成功:N 失败:0)；判据必须取最后一次（收尾汇总行），
+    # 取第一次会把「首行 0 失败、末尾真失败」误判成成功。
+    good, bad = (int(ok_all[-1]) if ok_all else 0), int(bad_all[-1])
     return verdict('bg', rc == 0 and bad == 0 and good > 0,
                    f'背景导出 成功{good} 失败{bad}')
 
