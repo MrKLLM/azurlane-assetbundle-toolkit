@@ -34,7 +34,8 @@ def _adb(adb: str, serial: str, args: list[str], *, timeout: int = 180) -> bytes
         raise AdbInventoryError('an exact, safe device serial is mandatory')
     try:
         proc = subprocess.run([adb, '-s', serial, *args], capture_output=True,
-                              timeout=timeout, check=False)
+                              timeout=timeout, check=False,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise AdbInventoryError(f'ADB command failed: {exc}') from exc
     if proc.returncode != 0:
@@ -107,7 +108,8 @@ def _read_adb_stream(adb: str, serial: str, args: list[str], *, timeout: int, ma
     if not _ALLOWED_SERIAL.fullmatch(serial):
         raise AdbInventoryError('an exact, safe device serial is mandatory')
     try:
-        proc = subprocess.Popen([adb, '-s', serial, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = subprocess.Popen([adb, '-s', serial, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         stdout, stderr = proc.communicate(timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         try:

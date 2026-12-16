@@ -13455,3 +13455,23 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **遗留**：`scripts/diag/` 里部分旧诊断脚本（`spine_bounds_probe.py`、`skel_header.js`、`spine_skel_lib.js`、`spine_skin_scan.py` 等）仍写死 3.8 API（`spine.webgl`、`setSlotsToSetupPose`、旧 `computeWorldVertices` 签名），升级运行时后需按同一套映射迁移才能再用；`tools/spine-viewer/spine-runtime/3.8_*` 仅作历史对照，画廊不再使用。
 
 **涉及文件**：`gallery_src/index.html`、`gallery_src/cg_export.html`、`gallery_src/vendor/spine/spine-all.js`、`gallery_src/vendor/spine/LICENSE`、`gallery_src/vendor/MANIFEST.json`、`scripts/diag/run_cg_export.py`、`.agents/skills/spine-web-runtime-integration/SKILL.md`。
+
+## §254 `50_publish_bg_roots.py` 发布后不合并 `MANIFEST.json`，下一轮 `check_inputs` 报 `bg_root_labels` DRIFT（2026-12-16）
+
+**问题**：主画廊 `bg_labels_inputs` 阶段跑过 49/50 后 `check_inputs.py gamecfg` 报 `[DRIFT] bg_root_labels.json 4756B sha256=abd564e08e01`；manifest 里记录的还是旧的 18 组 / 4512B / `7e1af351…`，而新表是 19 组 / 156 张（9.8.160 新背景带新词根）。
+
+**根因**：`49_publish_bg_scene.py` 写文件后会 `merge_ledger` 更新 `inputs/gamecfg/MANIFEST.json`，但 `50_publish_bg_roots.py` 只写 `bg_root_labels.json`，从不改台账；且它用文本模式写 JSON（Windows 会把 `\n` 翻成 `\r\n`），即使有人手工补台账也容易哈希对不上。
+
+**修法**：在 50 里增加 `merge_manifest(blob, labels, roots, covered)`：合并 `provenance.regenerate_via`（补 50 自身）、重建 `bg_root_labels.json` 条目（bytes/sha256/rows/role/consumers/source/produced_by/coverage）并按 path 排序写回；文件改用二进制写 `json.dumps(...).encode('utf-8')`（同 49 §103 的 Windows 行尾教训）。重跑后 19 组由 18→19 组、`check_inputs.py gamecfg` 回归 `全部一致`。
+
+**涉及文件**：`tools/sharecfg_re/50_publish_bg_roots.py`、`inputs/gamecfg/MANIFEST.json`、`inputs/gamecfg/bg_root_labels.json`、`scripts/diag/check_inputs.py`、`docs/WORKFLOWS.md WF-89`。
+
+## §255 脱离进程批量 ADB 时疯狂弹终端窗、窗口被关又把 ADB 杀掉（rc=3221225786）（2026-12-16）
+
+**问题**：主画廊重建后继续跑剩余旧包复核，用 `DETACHED_PROCESS` 启动的 `live_bulk_replace.py` 每执行一次 `adb.exe` 就弹出一个黑色终端窗口；用户把窗口关掉后，正在跑的批次连续 4 次报 `AdbInventoryError: ADB command rc=3221225786: b''`，`chapter/` 批次直接退出。
+
+**根因**：Windows 下用 `DETACHED_PROCESS`/无控制台方式启动父进程时，其调用的控制台子程序（`adb.exe`、`MuMuManager.exe`、`vgmstream`）如果没有 `CREATE_NO_WINDOW` 标志，系统会为每个子进程分配一个可见控制台；用户关窗等价于给该子进程发控制事件，返回码 `0xC000013A`（3221225786）。这不是 emulator/adb 自己不稳定，也不是程序卡住（批次在下载/解包 500 个包时本来就不打印进度）。
+
+**修法**：① `scripts/mumu_live.py` 的 `_run` 与 `_decode_audio`、`scripts/mumu_strict_adb.py` 的 `_adb`/`_read_adb_stream`、`scripts/mumu_adb.py` 的 `run` 全部加 `creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)`；② 复核重跑前确认旧进程已退出，用 `rest.json` 断点续跑；③ `live_bulk_replace.py` 在一批已覆盖该 prefix 全部 pending（`len(batch)==len(pending)`）时直接落 `done` 并跳出，不再多跑一次全量 `check`。重启后 `chapter/` 批次正常跑完，日志无 ADB 报错、无弹窗；`test_mumu_live` 13 条、`test_mumu_strict_adb` 13 条、`test_mumu_config_source`/`changed_review`/`publish` 全绿。
+
+**涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_strict_adb.py`、`scripts/mumu_adb.py`、`scripts/diag/live_bulk_replace.py`、`.diag/live-bulk/rest.json`、`docs/WORKFLOWS.md WF-89`。

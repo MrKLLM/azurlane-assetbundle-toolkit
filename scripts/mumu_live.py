@@ -46,7 +46,10 @@ def _digest(obj):
 
 
 def _run(argv):
-    proc = subprocess.run(argv, capture_output=True, timeout=25, check=True)
+    # CREATE_NO_WINDOW: detached callers (`DETACHED_PROCESS`) have no console; without
+    # this every adb/MuMuManager child pops up a visible terminal window on Windows.
+    proc = subprocess.run(argv, capture_output=True, timeout=25, check=True,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     return proc.stdout.decode('utf-8', 'replace')
 
 
@@ -165,7 +168,8 @@ def _audio(data):
         for i in range(1, total + 1):
             output = Path(temp) / f'{i}.wav'
             subprocess.run([paths.VGMSTREAM, '-i', '-s', str(i), '-o', str(output), str(source)],
-                           capture_output=True, check=True, timeout=60)
+                           capture_output=True, check=True, timeout=60,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             size += output.stat().st_size
             if size > MAX_BYTES:
                 raise ValueError('音频解包超过单包预算')

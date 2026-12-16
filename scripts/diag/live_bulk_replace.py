@@ -158,6 +158,12 @@ def main():
                       f'applied={applied["count"] if applied else 0} '
                       f'gallery={applied["gallery_count"] if applied else 0} '
                       f'outcomes={dict(Counter(outcomes.values()))}', flush=True)
+                # All pending rows of this prefix were in this batch: no need to
+                # re-check the whole device manifest just to discover pending=0.
+                if len(batch) == len(pending):
+                    rec['done'] = True
+                    _save(state_path, state)
+                    break
     finally:
         live.clear()
 
