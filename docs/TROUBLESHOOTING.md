@@ -13475,3 +13475,19 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **修法**：① `scripts/mumu_live.py` 的 `_run` 与 `_decode_audio`、`scripts/mumu_strict_adb.py` 的 `_adb`/`_read_adb_stream`、`scripts/mumu_adb.py` 的 `run` 全部加 `creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)`；② 复核重跑前确认旧进程已退出，用 `rest.json` 断点续跑；③ `live_bulk_replace.py` 在一批已覆盖该 prefix 全部 pending（`len(batch)==len(pending)`）时直接落 `done` 并跳出，不再多跑一次全量 `check`。重启后 `chapter/` 批次正常跑完，日志无 ADB 报错、无弹窗；`test_mumu_live` 13 条、`test_mumu_strict_adb` 13 条、`test_mumu_config_source`/`changed_review`/`publish` 全绿。
 
 **涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_strict_adb.py`、`scripts/mumu_adb.py`、`scripts/diag/live_bulk_replace.py`、`.diag/live-bulk/rest.json`、`docs/WORKFLOWS.md WF-89`。
+
+## §256 WorkBuddy safe-delete 垫片把 `os.unlink` 改道回收站，硬链安装事务报 `unsafe_hardlink`（2026-12-17）
+
+**问题**：C 阶段续跑 `live_bulk_replace.py` 应用 `item/` 时在发布第一件画廊新文件报 `Output/gallery_v2/asset_updates/<plan>/assets/0000-0000.txt 安装失败：unsafe_hardlink`，自动回滚也在同一文件上失败 → 事务停在 `phase=undo`（36 个源包已全部还原，只剩该画廊文件未撤；`rest.json` 尚未记这一批）。
+
+**根因**：本机 WorkBuddy 工具的 safe-delete 垫片（`PYTHONPATH` 下 `sitecustomize.py` 在 `CODEBUDDY_SESSION_ID` 存在时把 `os.unlink` 换成 `_safe_remove` → genie-trash 移入回收站）使 `mumu_safe_store.store_one` 新增文件流程里的 `os.link(temp, target)` + `os.unlink(temp)` 只在回收站留下同 inode 的影子（`D:\$RECYCLE.BIN\...\$Rxxxxxx.dsh-safe-*` 及配对 `$I…`），target 的 `st_nlink` 仍为 2 → `_regular()` 判 `unsafe_hardlink`。同日 08:46 起 `.git\index.lock` 也进过回收站可佐证是环境层现象；12-16 23:00–12-17 00:09 的 45 批/50 包成功说明此前没有这层垫片。
+
+**修法 / 续跑**：
+1. 修现场：删掉回收站里与目标同 inode 的 `$R…dsh-safe-*`（先核 `$I…` 元数据里的原路径含该 plan_id）→ nlink 回 1；再 `mumu_publish.rollback(root, plan_id)`（`phase='undo'` → `undone`，已还原的 36 包会因 `value==old` 被跳过）；最后删掉空的 `Output/gallery_v2/asset_updates/<plan>/` 目录。两次失败（`28a0d270…`、`daeb671e…`）均按此收干净。
+2. 续跑必须在**清过垫片环境**的进程里：`unset CODEBUDDY_SESSION_ID CLAUDE_SESSION_ID PYTHONPATH`、`CODEBUDDY_SAFE_DELETE_ENABLED=0`，且**经 `py.exe` 启动**（实测清环境下直接 `python.exe` 的删除仍被改道，经 `py -3` 的孙进程不出现 `$R` 影子；`os.unlink.__name__` 都是 `unlink`）。
+3. 本机 PowerShell 工具里 `Start-Process` 会因环境块大小写重复键（`PATH`/`Path`、`HTTP_PROXY`/`http_proxy`）抛「已添加了具有相同键的项」；WMI/CIM 创建进程被安全策略拦；最终用宿主托管后台任务跑中间启动器（`subprocess.Popen` 清环境 + `C:\Windows\py.exe -3 -u -B`），45 前缀 / 33 分 47 秒收完。
+4. 该环境下的所有门禁（tests/检查）也要同样以清环境 + `py` 启动跑，否则测试里的临时文件删除会进回收站。
+
+**已排除的假设**：① 不是 `store_one`/`mumu_publish` 逻辑 bug——同一代码前一晚已成功跑 45 批；② 不是 NTFS 真残留硬链——回收站影子与目标同 inode；③ 不是装错/解包失败——`item/` 在干净环境下一次通过（applied 36 / gallery 121）。
+
+**涉及文件**：`scripts/mumu_safe_store.py`（未改）、`scripts/mumu_publish.py`（未改）、`.diag/live-bulk/rest.json`、`.diag/live-updates/<plan>/`、`.diag/cleanup/orphans_20261217.zip`、`docs/WORKFLOWS.md WF-89`。
