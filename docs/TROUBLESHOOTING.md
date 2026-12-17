@@ -13493,3 +13493,27 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **已排除的假设**：① 不是 `store_one`/`mumu_publish` 逻辑 bug——同一代码前一晚已成功跑 45 批；② 不是 NTFS 真残留硬链——回收站影子与目标同 inode；③ 不是装错/解包失败——`item/` 在干净环境下一次通过（applied 36 / gallery 121）。
 
 **涉及文件**：`scripts/mumu_safe_store.py`（`_install_new` 已加固）、`scripts/diag/test_mumu_safe_store.py`、`scripts/mumu_publish.py`（未改）、`.diag/live-bulk/rest.json`、`.diag/live-updates/<plan>/`、`.diag/cleanup/orphans_20261217.zip`、`docs/WORKFLOWS.md WF-89`。
+
+---
+
+## §257 全套 UI 统一「海图纸本」时 bgm 探针两处判红：chip 对比度 2.46:1 与 header backdrop-filter（2026-12-17）
+
+**现象**：把四页 UI 统一成更新台那套暖纸/墨/海青/朱砂（WF-91）后，`bgm_page_probe.py` 两条判红：
+①「昼主题选中 chip 字/底对比度 2.46:1 `rgb(166,67,46) / rgba(0,0,0,0)`」——文字颜色正常，底却量成全透明；
+②「夜主题：全页零 backdrop-filter」——`header: blur(12px)`。
+其余 `bg_page_probe` 60+ 条、`panel_live_probe` 19 条、`gallery_fold_probe`（index）、`favorites_probe` 均绿。
+
+**根因**：① 探针量的是 `.chip.on` 的 color 对 **`.row` 的计算 backgroundColor**；新版把纸色铺在 `.ledger` 容器上、`.row` 改成 `background:transparent`（靠父层透出），computed 背景即透明 → 对比度公式失效（不是字色不达标）。
+② 海图纸本页原规矩是**零玻璃**（bgm_chart.css 自 10-23 起全页不挂 backdrop-filter，探针反向断言 header/搜索/播放器/队列/正在播放行全 none）；新版页头覆盖层顺手加了 blur，撞上该断言。
+
+**修法**：`.row` 背景改回 `color-mix(in srgb,var(--ch-paper) 94%,transparent)`（真实计算色）；`body.chart header` 改 `backdrop-filter:none!important` + 96% 纸底（不透明纸带不需要模糊）。两处改完探针全绿。
+
+**顺带确认的边界**：
+- `bgm_page_probe` 还断言 `.chartlayer` 的 background 含 `gradient`（哪怕只是纸雾 linear-gradient 也满足）、`.chartbg` 含 `bgm_chart_bg.webp` 且请求 200；把海图背景图降成 9% 水印仍满足，别整个删掉。
+- `gallery_fold_probe` 的 index 段写死「高级筛选默认展开（高频控件真可见）」与 390px 可见；本轮保留默认展开（折叠只留手动收起），未改探针语义。
+- `gallery_page_shots.py` 拍 backgrounds 只等 6s，冷启动的 night 那张可能拍到图片未 decode 的空白卡片——是截图工具等待问题；`bg_page_probe` 判 naturalWidth>0（passed）且 `.diag/bg_shot_dark.png` 正常，别据此判 CSS 坏图。
+- 旧样式里 index/backgrounds 有大量「玻璃叠层」注释与 `--spec2/--glass-*`；新皮肤只改 token 值 + 追加覆盖块，保留旧变量名，避免三页几百处引用逐条改漏。`favorites.js` 注入的 `html.has-sitebg` 玻璃兜底规则优先级高于页面覆盖块，靠探针（bgm 零玻璃/congrats）实测确认；实测通过，未改 favorites.js。
+
+**已排除的假设**：不是 `--ch-red` 新值太浅（对比实测 5.5+，只是底色量空）；不是探针缓存旧页面（served bytes == 正本、`payload` 每次重取）；不是 `theme.css` token 未生效（`--brand`/`--ease-ios` 探针同段均 PASS）。
+
+**涉及文件**：`gallery_src/bgm_chart.css`、`gallery_src/theme.css`、`scripts/diag/bgm_page_probe.py`（只读判据未改）、`docs/WORKFLOWS.md WF-91`。

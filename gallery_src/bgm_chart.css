@@ -616,3 +616,124 @@ html[data-theme=dark] body.chart #fEvent{color-scheme:dark}
 body.chart #fEvent option{color:var(--ch-ink);background:var(--ch-paper)}
 body.chart #fEvent option:checked{color:var(--ch-red);background:var(--ch-paper-2)}
 
+/* ══════════════════════════════════════════════════════════════════════
+   2026-12-17 · 统一海图纸本（与资产浏览器 / 背景库 / 更新台同一套语言）
+   把 10-23 那版棕褐旧海图换成整套共用的暖纸 / 墨 / 海青 / 朱砂：
+   背景图退成淡水印、去掉旧框线与仪式装饰、版心放宽到 1580。
+   ══════════════════════════════════════════════════════════════════════ */
+html[data-theme=light] body.chart{
+  --ch-deep:#F1ECE2;
+  --ch-paper:#F8F3E8; --ch-paper-2:#F1EADB; --ch-paper-3:#E9E0CE;
+  --ch-ink:#1D1A16; --ch-ink-2:#4C4640; --ch-ink-3:#7E766A;
+  --ch-rule:rgba(29,26,22,.11); --ch-rule-2:rgba(29,26,22,.22);
+  --ch-sea:#35675F; --ch-sea-l:#DEE9E5;
+  --ch-brass:#98702F; --ch-brass-2:#B58A4D;
+  --ch-red:#A6432E; --ch-red-l:#F2E2DB;
+  --ch-wash:rgba(248,243,232,.93);
+  --ch-bar:rgb(251,247,239);
+  --ch-shadow:0 16px 36px -24px rgba(29,26,22,.35);
+  --ch-hi:rgba(255,255,255,.6);
+  --w-foam:#5f8b84; --w-glint:#9ebdb6; --w-deep:#3E6B63;
+  --w-alpha:1; --w-gain:12; --w-foamth:.006;
+}
+html[data-theme=dark] body.chart{
+  --ch-deep:#12100D;
+  --ch-paper:#1C1915; --ch-paper-2:#241F1A; --ch-paper-3:#2C261F;
+  --ch-ink:#E9E1D2; --ch-ink-2:#BDB3A2; --ch-ink-3:#8D8476;
+  --ch-rule:rgba(233,225,210,.12); --ch-rule-2:rgba(233,225,210,.25);
+  --ch-sea:#86B0AA; --ch-sea-l:#1D2B28;
+  --ch-brass:#C9A263; --ch-brass-2:#8F6C3C;
+  --ch-red:#D0704F; --ch-red-l:#33211B;
+  --ch-wash:rgba(18,16,13,.72);
+  --ch-bar:rgb(28,25,21);
+  --ch-shadow:0 18px 44px -26px rgba(0,0,0,.85);
+  --ch-hi:rgba(233,225,210,.16);
+  --w-foam:#9ed3d8; --w-glint:#d7f2ef; --w-deep:#2a6470;
+  --w-alpha:1; --w-gain:13; --w-foamth:.006;
+}
+body.chart{background:linear-gradient(180deg,var(--ch-deep) 0%,color-mix(in srgb,var(--ch-deep) 90%,#000) 100%) fixed}
+/* 背景图退成淡水印（探针要求仍加载这张图），纸色薄雾由 chartlayer 承担 */
+html[data-theme=light] .chartbg{opacity:.09;filter:sepia(.4) saturate(.5) blur(1px) brightness(1.25) contrast(.85)}
+html[data-theme=dark] .chartbg{opacity:.16;filter:grayscale(.4) brightness(.5) blur(1px)}
+html[data-theme=light] .chartlayer{background:
+  radial-gradient(110% 82% at 50% -10%,color-mix(in srgb,var(--ch-paper) 80%,transparent),transparent 70%),
+  linear-gradient(180deg,color-mix(in srgb,var(--ch-wash) 96%,transparent),var(--ch-wash))}
+body.chart .chartlayer .grid{opacity:.16}
+body.chart .chartlayer .frame{display:none}
+body.chart .chart-rose{opacity:.10;width:170px;height:170px;right:max(22px,calc(50vw - 760px))}
+body.chart .chart-route{opacity:.10}
+body.chart .chart-coast{opacity:.08}
+body.chart .soundings span{opacity:.14}
+
+/* 顶栏：与其它页同款暖纸条，去掉角标与横纹 */
+body.chart header{padding:13px 28px;gap:14px;border-bottom:1px solid var(--ch-rule-2);
+  background:color-mix(in srgb,var(--ch-paper) 96%,transparent);
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.chart .mast::before,body.chart .mast::after{display:none}
+body.chart header h1{font-size:24px;letter-spacing:.12em;font-weight:600;
+  display:flex;align-items:baseline;gap:10px}
+body.chart header h1::after{content:'SOUNDTRACK';font:600 8px/1 var(--font-mono);
+  letter-spacing:.24em;color:var(--ch-ink-3)}
+body.chart header .sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:var(--ch-ink-3)}
+body.chart a.back{font-size:12.5px;letter-spacing:.02em;color:var(--ch-ink-2);
+  border-bottom:1px solid var(--ch-rule-2);padding-bottom:2px}
+body.chart a.back:hover{color:var(--ch-red);border-bottom-color:var(--ch-red)}
+body.chart .chartmark{opacity:.45}
+body.chart .opt{border:1px solid var(--ch-rule-2);border-radius:9px;padding:2px;gap:2px;
+  background:var(--ch-paper)}
+body.chart .opt button{font:600 12px/1.2 var(--font-ui);letter-spacing:0;padding:5px 11px;
+  border-radius:6px;color:var(--ch-ink-2)}
+body.chart .opt button+button{border-left:0}
+body.chart .opt button.on{background:var(--ch-paper-3);color:var(--ch-ink)}
+
+/* 版心：放宽到 1580，侧栏 292 */
+body.chart .wrap{max-width:1580px;padding:24px 28px 0;grid-template-columns:292px minmax(0,1fr);gap:44px}
+body.chart .legend{top:84px;max-height:calc(100vh - 228px);padding:16px 18px 14px;
+  border:1px solid var(--ch-rule);border-radius:10px;
+  background:color-mix(in srgb,var(--ch-paper) 94%,transparent);
+  box-shadow:0 12px 30px -26px rgba(29,26,22,.45)}
+body.chart .legend-head{padding-bottom:11px;margin-bottom:12px}
+body.chart .legend-head b{font-size:15px;letter-spacing:.12em}
+body.chart .legend .grp>span:not(.chip){letter-spacing:.14em;color:var(--ch-ink-3)}
+
+/* 曲目表：一张纸页，行与行之间一条发丝线；选中/在播才给朱砂 */
+body.chart .ledger{background:var(--ch-paper);
+  border:1px solid var(--ch-rule);border-radius:10px;overflow:hidden;
+  box-shadow:0 12px 30px -26px rgba(29,26,22,.35)}
+body.chart .ledger-head{padding:10px 16px 8px;border:0;border-bottom:1px solid var(--ch-rule);
+  border-radius:0;background:color-mix(in srgb,var(--ch-paper-2) 60%,transparent);
+  font-size:9px;letter-spacing:.16em;color:var(--ch-ink-3)}
+body.chart .row{padding:13px 16px;background:color-mix(in srgb,var(--ch-paper) 94%,transparent);
+  border-bottom:1px solid var(--ch-rule);border-left:2px solid transparent}
+body.chart .row:hover{background:color-mix(in srgb,var(--ch-paper-2) 70%,transparent);
+  border-bottom-color:var(--ch-rule)}
+body.chart .row.playing{background:color-mix(in srgb,var(--ch-red) 7%,var(--ch-paper));
+  border-left-color:var(--ch-red);padding-left:14px}
+body.chart .row .nm{font-family:var(--font-display);font-size:15.5px;font-weight:600}
+body.chart .row .en{font-family:var(--ch-mono);font-size:9px;color:var(--ch-ink-3);letter-spacing:.03em}
+body.chart .row .tag{color:var(--ch-ink-3)}
+body.chart .row .tag.al{color:var(--ch-brass)}
+body.chart .row .tag.sh{color:var(--ch-sea)}
+body.chart .row .tag.ev{color:var(--ch-red)}
+body.chart .play{border-color:var(--ch-rule-2);background:var(--ch-paper)}
+body.chart .play:hover{background:var(--ch-ink);color:var(--ch-paper);border-color:var(--ch-ink)}
+body.chart .row.playing .play{background:var(--ch-red);border-color:var(--ch-red);color:var(--ch-paper)}
+body.chart .row .no{color:var(--ch-brass);font-size:12px}
+body.chart .favc .favbtn{border-color:var(--ch-rule-2);border-radius:5px;background:transparent}
+body.chart .favc .favbtn.on{background:var(--ch-brass);border-color:var(--ch-brass);color:var(--ch-paper)}
+body.chart .empty{color:var(--ch-ink-3)}
+
+/* 播放器：轻一点的纸台（去掉双线顶边与木刻装饰） */
+body.chart .bar{width:min(1020px,calc(100vw - 32px));bottom:16px;
+  border:1px solid var(--ch-rule-2);border-top:1px solid var(--ch-rule-2);border-radius:12px;
+  background:var(--ch-bar);
+  box-shadow:0 18px 40px -22px rgba(29,26,22,.42),inset 0 1px 0 var(--ch-hi)}
+body.chart .bar .barcompass{opacity:.035}
+body.chart .bar .barwater{opacity:.35}
+body.chart .bar .bc{display:none}
+body.chart .bar .modes{border-bottom:1px solid var(--ch-rule);background:transparent}
+body.chart .bar .top{padding:6px 18px 10px}
+body.chart .seekrow{padding:9px 18px 0}
+body.chart .bar .hint{padding:0 18px 7px;color:var(--ch-ink-3)}
+
+

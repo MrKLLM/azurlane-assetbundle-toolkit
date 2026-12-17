@@ -6228,3 +6228,24 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑**：`Pg.shot` 用的是 `panel_paper_probe` 模块的 `OUT` 全局 → 新探针要 `pp.OUT = OUT` 才把截图落到自己的目录；页面 JS 改动先跑 `scripts/diag/check_page_js.py`（node --check），整页语法坏掉页面只会停在「正在读盘…」。
 
 **涉及文件**：`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/panel_live_probe.py`、`scripts/diag/panel_paper_probe.py`、`docs/WORKFLOWS.md`。
+
+### WF-91: 全套 UI 统一为「海图纸本」——四页共享 token + 逐页覆盖层（2026-12-17）
+
+**判据**：资产馆（index）/ 音乐库（bgm）/ 背景库（backgrounds）/ 更新台（panel）共用一套语言——暖纸 `#F1ECE2`、纸面 `#FBF7EF`、墨 `#1D1A16`、海青 `#3E6B63`（--brand）、朱砂 `#A6432E`（--pop）、衬线标题 `Noto Serif SC/Songti`；深色统一为更新台 `body.night` 同款暖黑 `#171512` 一族。判定不靠主观描述而靠既有探针 + 截图：`bg_page_probe.py`（背景库 60+ 条含昼夜 chip 对比度 5.53/6.48）、`bgm_page_probe.py`（音乐库数据/播放/潮水/队列/零玻璃/对比度）、`panel_live_probe.py --port 8790`（首屏 19 条）、`gallery_fold_probe.py`（index/bgm/backgrounds/room3d 折叠+390px 窄屏）、`favorites_probe.py`（收藏/站用背景四页）、`check_page_js.py`；截图 `gallery_page_shots.py --pages index.html,backgrounds.html,bgm.html --theme both` 交人眼复核。
+
+**做法**：
+- `gallery_src/theme.css` 重写 token 层（色/字体/圆角/水面 `--w-*` 改墨青），保留全部旧变量名（`--card-bg`/`--glass-line`/`--on-bg`…）让三页零改动继承；shared foldbtn/infopop/hudpill/scrollbar 一并纸面化。
+- `index.html`：在 `</style>` 前追加「海图纸本视觉层」覆盖块——顶栏改两行（行1 品牌+页面导航+搜索+计数+昼夜；行2 类别/排序/筛选，用 `order` + `header::after{flex-basis:100%}` 断行）；`<div class="ctl pagenav">` 加「资产馆(active)/音乐库/背景库」三段；卡片纸面化（去玻璃/去 3D 倾斜，hover 轻抬 3px + 海青描边）；标签去胶囊改色点文字；弹层/查看器/控制条全部纸面；高级筛选仍**默认展开**（保住 fold 探针语义）。`cg_export.html` 同套换色。
+- `backgrounds.html`：追加覆盖块——版心 1880、筛选条改一张纸片（chip 变文字片，选中才上海青底）、卡片衬线标题、徽章改纸片+色点（exact=苔绿/baked=朱砂/inferred=海青/none=灰）、详情层纸面。
+- `bgm_chart.css`：尾部追加统一纸本层——`--ch-*` 换浅纸/暖黑 token，`.chartbg` 降成 10%/16% 淡水印，`.chartlayer` 纸雾保留（探针要求 gradient），去 `.frame`、压淡航线/罗盘；版心 1240→1580、侧栏 292；`.ledger` 纸页 + 行背景必须落在 `.row` 上（见踩坑）；播放器去双线顶边。
+- `scripts/panel_page.html`：语言本身保留（它就是母语，token 值一致），只补三处收口：`#liveLanding .foot` 说明 9.5px mono → 11.5px UI + 左赭线；统一 focus-visible 环为朱砂；`#liveHistory` 等小字行高。
+
+**踩坑**：
+1. `bgm_page_probe` 的「选中 chip 字/底对比度」取的是 `.chip.on` 的文字色 vs **`.row` 的计算背景色**；把 `.row` 改成 `background:transparent`（纸色只铺在 `.ledger` 上）会算成 `rgba(0,0,0,0)` → 2.46:1 假红。纸色必须实际落在 `.row` 背景上。
+2. 同一探针断言 bgm **全页零 backdrop-filter**（含 header）——不要把玻璃 blur 加回音乐库页头；它还会断言 `.chartlayer` 背景含 `gradient`、`.chartbg` 含 `bgm_chart_bg.webp` 且 200。
+3. `gallery_fold_probe` 的 index 段写死「默认展开（高频控件真可见）」+ 390px 高级控件可见；若把折叠默认改收起，必须同步改探针或保留展开（本轮保留展开）。
+4. `gallery_page_shots.py` 对 backgrounds 只等 6s，冷启动/夜间可能拍到空图（`.card` 在但图未 decode）——这是截图工具的等待问题，不是 CSS；以 `bg_page_probe`（判 naturalWidth）与 `.diag/bg_shot_dark.png` 为准。
+5. 改 `theme.css` 后 `index/bgm/bg` 三页里残留的字面色（老 CSS 兜底）可能不跟新主题走；验收看 computed style 或双主题截图，别只看浅色。
+6. 编辑工具对这组硬链文件是原地写，`deploy_gallery.py --check` 仍 15/15 同 inode；若用别的工具整文件写回，按 AGENTS 收尾顺序 deploy→commit→relink→check 补链。
+
+**涉及文件**：`gallery_src/theme.css`、`gallery_src/index.html`、`gallery_src/backgrounds.html`、`gallery_src/bgm_chart.css`、`gallery_src/cg_export.html`、`scripts/panel_page.html`、`docs/WORKFLOWS.md`、`docs/TROUBLESHOOTING.md §257`、`PROJECT_STATUS.md`；探针：`scripts/diag/gallery_page_shots.py`、`bg_page_probe.py`、`bgm_page_probe.py`、`panel_live_probe.py`、`gallery_fold_probe.py`、`favorites_probe.py`。

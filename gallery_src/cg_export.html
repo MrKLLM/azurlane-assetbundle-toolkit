@@ -4,29 +4,36 @@
 <meta charset="utf-8">
 <title>Spine 全屏 CG 批量导出</title>
 <style>
-body{background:#0d1017;color:#dbe2ee;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;margin:0;padding:24px}
-h1{font-size:18px;margin:0 0 6px}
-.note{color:#8b96ad;font-size:12px;margin-bottom:14px}
-.bar{display:flex;gap:10px;align-items:center;margin:12px 0;flex-wrap:wrap}
-button{background:#243049;color:#dbe2ee;border:1px solid #3a4a6b;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:13px}
-button:hover{background:#2e3d5c}
-button.primary{background:#2b6cb0;border-color:#3b82c4}
-.stat{font-size:13px;color:#9fb0c8}
-.stat b{color:#7bd88f}
-#log{background:#11151f;border:1px solid #232a3a;border-radius:8px;padding:10px 12px;height:22vh;overflow:auto;font:12px/1.5 Consolas,Consolas,monospace;white-space:pre-wrap}
-#sum{font-size:12.5px;color:#9fb0c8;margin:10px 0 6px}
-#sum b{color:#dbe2ee}
-#tblwrap{max-height:46vh;overflow:auto;border:1px solid #232a3a;border-radius:8px;background:#11151f}
-table{border-collapse:collapse;width:100%;font:12px/1.5 Consolas,"Microsoft YaHei",monospace}
-th,td{padding:5px 8px;border-bottom:1px solid #1d2432;text-align:left;white-space:nowrap}
-th{position:sticky;top:0;background:#151b27;color:#8b96ad;font-weight:600;z-index:1}
-td.n{color:#6d7890;text-align:right}
-td.d{color:#9fb0c8;font-variant-numeric:tabular-nums}
-td.m{white-space:normal;color:#9fb0c8;max-width:460px}
-tr.now td{background:#16233a}
+/* 2026-12-17 · 海图纸本：和资产浏览器/音乐库/背景库/更新台同一套（暖纸 / 墨 / 海青 / 朱砂） */
+body{background:#F1ECE2;color:#1D1A16;font:13.5px/1.7 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;margin:0;padding:28px 32px}
+h1{font:600 21px/1.25 "Noto Serif SC","Source Han Serif SC","Songti SC","STSong",SimSun,Georgia,serif;
+  letter-spacing:.08em;margin:0 0 6px}
+.note{color:#7E766A;font-size:11.5px;line-height:1.85;margin:0 0 14px;max-width:110ch}
+.note b{color:#4C4640;font-weight:600}
+.bar{display:flex;gap:10px;align-items:center;margin:14px 0;flex-wrap:wrap}
+button{background:#FBF7EF;color:#1D1A16;border:1px solid #D2C8B7;border-radius:8px;padding:6px 14px;
+  cursor:pointer;font:600 12.5px/1.2 inherit;transition:border-color .16s,color .16s,background .16s}
+button:hover{border-color:#3E6B63;color:#2C514B}
+button.primary{background:#1D1A16;border-color:#1D1A16;color:#FBF7EF}
+button.primary:hover{background:#A6432E;border-color:#A6432E;color:#FBF7EF}
+select{border:1px solid #D2C8B7;border-radius:7px;background:#FBF7EF;color:#1D1A16;padding:4px 8px;font:inherit}
+.stat{font:11px/1.5 "Cascadia Mono","Consolas",monospace;color:#7E766A}
+.stat b{color:#3E6B63;font-weight:600}
+#log{background:#FBF7EF;border:1px solid #D2C8B7;border-radius:10px;padding:10px 12px;height:22vh;overflow:auto;
+  font:11.5px/1.6 "Cascadia Mono","Consolas",monospace;white-space:pre-wrap;color:#4C4640}
+#sum{font:11.5px/1.6 "Cascadia Mono","Consolas",monospace;color:#7E766A;margin:12px 0 6px}
+#sum b{color:#1D1A16}
+#tblwrap{max-height:46vh;overflow:auto;border:1px solid #D2C8B7;border-radius:10px;background:#FBF7EF}
+table{border-collapse:collapse;width:100%;font:11.5px/1.5 "Cascadia Mono","Consolas","Microsoft YaHei",monospace}
+th,td{padding:6px 9px;border-bottom:1px solid rgba(29,26,22,.09);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#F3EDE1;color:#7E766A;font-weight:600;z-index:1;letter-spacing:.04em}
+td.n{color:#8A8174;text-align:right}
+td.d{color:#57504A;font-variant-numeric:tabular-nums}
+td.m{white-space:normal;color:#57504A;max-width:460px}
+tr.now td{background:#E0EAE7}
 td.st{font-weight:600}
-.st-wait{color:#6d7890}.st-done{color:#7bd88f}.st-skip{color:#8b96ad}.st-fail{color:#ff7b7b}.st-now{color:#8ab4ff}
-.ok{color:#7bd88f}.fail{color:#ff7b7b}.skip{color:#8b96ad}.warn{color:#ffb27b}
+.st-wait{color:#8A8174}.st-done{color:#3A5236}.st-skip{color:#7E766A}.st-fail{color:#A6432E}.st-now{color:#2C514B}
+.ok{color:#3A5236}.fail{color:#A6432E}.skip{color:#7E766A}.warn{color:#98702F}
 canvas{position:fixed;left:-99999px;top:0}
 </style>
 </head>

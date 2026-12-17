@@ -1830,6 +1830,28 @@ body.calm #liveBox,body.calm #liveBox *,body.calm #liveBox::backdrop{animation:n
 body.oldflow-off #mainNow,body.oldflow-off #runline,body.oldflow-off #stepsbar,body.oldflow-off .kbd{display:none!important}
 body.oldflow-off #liveLanding{display:block}
 body.oldflow-off #bNew,body.oldflow-off #bBgLabel,body.oldflow-off #bClean,body.oldflow-off #bScan{display:none!important}
+
+/* ══ 2026-12-17 · 与画廊三页对齐的细节收口 ══════════════════════════════
+   纸/墨/朱砂/衬线这套语言本身保留（它现在是全套 UI 的母语）；
+   这里只修三处粗糙：入口页说明字太小、焦点环不统一、弹层小按钮的圆角/行高。
+   ══════════════════════════════════════════════════════════════════════ */
+body.oldflow-off #liveLanding .foot{
+  border-top:0!important;border-left:2px solid var(--ochre)!important;
+  padding:2px 0 2px 13px!important;margin-top:26px!important;
+  max-width:62ch!important;
+  font:400 11.5px/1.9 var(--font-ui)!important;letter-spacing:.01em!important;
+  color:var(--ink-3)!important;
+}
+body.oldflow-off #liveLanding .why{max-width:54ch!important}
+body.oldflow-off #liveLanding .do{margin-top:32px!important}
+:where(button,a,input,textarea,select,[tabindex]):focus-visible{
+  outline:2px solid var(--accent)!important;outline-offset:2px!important}
+#liveBox :where(button,a,input):focus-visible{outline-color:var(--ink)!important}
+#liveBox .lv-link,#liveBox .lv-head a{text-underline-offset:4px}
+#liveBox .lv-main{letter-spacing:.08em}
+#liveBox #liveHistory{font:400 11px/1.7 var(--font-mono)!important;letter-spacing:.02em}
+#liveLanding .eyebrow span{letter-spacing:.2em!important}
+@media (prefers-reduced-motion:reduce){#liveBox *{scroll-behavior:auto!important}}
 </style></head><body>
 <dialog id="liveBox" data-view="start" aria-labelledby="liveTitle">
   <div class="lv-head">

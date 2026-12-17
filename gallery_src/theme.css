@@ -1,144 +1,122 @@
 /* ══════════════════════════════════════════════════════════════════════
-   两套配色共用一套形状与动效：
-     · 浅色（默认）取自游戏自己的界面语言——白色圆角面板 + 天蓝标题条 + 樱粉点缀；
-     · 深色 = 原来那套（`--bg:#0f1320` 一族），作为「夜」保留。
-   颜色的"个性"由 token 承担，形状/弹性两边一致，切主题时只有配色在动。
+   海图纸本 · 全套 UI 的共享 token（2026-12-17 统一）
+
+   与更新控制台（Paper Runbook）同一套语言：暖纸 / 墨 / 海青 / 朱砂 / 衬线标题。
+     · 浅色（默认）= 暖纸底（#F1ECE2 一族），墨色文字，海青（--brand）做主色，
+       朱砂（--pop）只给选中、收藏、警示这类「重要但少数」的语义；
+     · 深色 = 夜航（更新台 body.night 同款暖黑 #171512 一族），
+       文字转象牙白，海青提亮。
+   形状/动效/字号两边共用，切主题时只有配色在动。
    ⚠️ 组件规则里**不许出现字面颜色**，否则另一套主题会漏色。新增控件请引用 token。
    ══════════════════════════════════════════════════════════════════════ */
 :root{
-  --r-card:16px; --r-panel:20px; --r-chip:999px; --r-in:12px;
-  /* 液态玻璃折射的几何旋钮（两套配色共用，所以放在共享 :root 里）。
-     CSS 的 backdrop-filter 只会「糊」不会「推」——前几轮被判"还是毛玻璃"就是这个物理原因，
-     真折射要往 backdrop-filter 上挂一张按元素实际尺寸现算的法线图（liquid_glass.js）。
-       --lg-depth   背景被推开的最大像素数（负数=反方向弯）。26 是"能看出来"的下限：
-                    2026-10-11 用户实机反馈"没什么变化"，量过之后调到 40（再高就会把背面
-                    内容拽出明显拖影）。要更克制就回 26，别在页面里写死数字。
-       --lg-ring    面板类挂载（播放器那种整盒挂滤镜）的边墙厚度
-       --lg-blur    折射前先糊掉多少（真玻璃的截面不是锐线）
-       --lg-mpx     法线图长边最多多少像素（图会被拉伸铺满滤镜区，降分辨率只是让坡度更平滑）
-     ⚠️ 只给边墙那一圈用：实测「整块面板都折射」56.7ms/帧，「只有边墙」33.3ms/帧，预算 16.7ms。
-     ⚠️ 成本主因是**同时存在几个不同滤镜**：五张不同尺寸的图 = 83.4ms，一张 = 33.3ms。
-        所以 lgPick 的桶按粗粒度归并，别改回按精确尺寸分桶。
-     ⚠️ 卡片/曲目行/页头**都不挂**：卡片是"被 3D 旋转的盒子里挂遮罩就整块糊"（§136），
-        页头那条边墙是"身后有照片时它读作一条杠，不读作玻璃厚边"（§138，三页一起退役）。 */
+  --r-card:10px; --r-panel:14px; --r-chip:999px; --r-in:8px;
+  /* 字体：标题衬线（与更新台同源）、界面无衬线、标识与数字等宽 */
+  --font-display:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",SimSun,Georgia,serif;
+  --font-ui:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  --font-mono:"Cascadia Mono","Consolas",ui-monospace,monospace;
+  --serif:var(--font-display); --font-sans:var(--font-ui);
+  /* 液态玻璃折射的几何旋钮（历史参数，保留给 liquid_glass.js；新皮肤不再挂滤镜） */
   --lg-depth:40; --lg-ring:12px; --lg-blur:1px; --lg-mpx:96;
-  /* 弹性曲线：末段过冲再落回 —— "Q弹"里"弹"的那一半 */
-  /* ⚠️ 2026-09-28 第二次改口：先做的是"Q弹/果冻"（末段过冲 + 按下压扁），用户看过实机
-     明确否掉——"不要那种点击一下就弹一下的反应，要 iPhone 那种丝滑"。
-     ⇒ 交互全部改走这一条**无过冲**的平滑曲线（iOS 的加速-减速），
-        压扁 / 鼓起 / 回弹三件套一起删；按下只剩极轻的一下 scale(.97)。
-     三个旧 token 名保留为别名：调用点有三十来处，逐处改容易漏。
-     ⚠️ 以后加动效默认用 --ease-ios；要过冲必须先问。 */
+  /* 交互曲线：iOS 式无过冲平滑 */
   --ease-ios:cubic-bezier(.32,.72,0,1);
   --spring:var(--ease-ios); --spring-jelly:var(--ease-ios); --spring-slow:var(--ease-ios);
   --t-col:.34s;                       /* 主题切换时配色过渡的时长 */
 }
 :root,[data-theme=light]{
   color-scheme:light;
-  --bg:#eef4fb; --bg2:#e3ecf8; --panel:#ffffff; --panel2:#f4f8fd; --line:#d8e4f2;
-  --txt:#3a4a63; --txt2:#5b6d8c; --dim:#93a3bd;
-  --brand:#5fb0ef; --brand-d:#3d87d4; --brand-l:#e8f4ff;
-  --pop:#ff9ec4; --pop-d:#f4779f; --pop-l:#fff0f6;
-  --ok:#4fc787; --ok-d:#2f8a5d;
+  --bg:#F1ECE2; --bg2:#E9E2D4; --panel:#FBF7EF; --panel2:#F3EDE1; --line:#D2C8B7;
+  --txt:#1D1A16; --txt2:#57504A; --dim:#8A8174;
+  --brand:#3E6B63; --brand-d:#2C514B; --brand-l:#E0EAE7;
+  --pop:#A6432E; --pop-d:#7D3121; --pop-l:#F2E2DB;
+  --ok:#4F6B4A; --ok-d:#3A5236;
   --acc:var(--pop); --acc2:var(--brand);
-  --sh1:0 2px 8px rgba(96,140,190,.14); --sh2:0 6px 18px rgba(96,140,190,.18);
-  --sh3:0 14px 34px rgba(96,140,190,.24);
-  --mask:rgba(120,150,190,.42);
-  --stage:repeating-linear-gradient(45deg,#f7fafd 0 12px,#eaf1fa 12px 24px);
-  --bar:rgba(255,255,255,.94);
-  --chip:#ffffff; --chip-line:#d8e4f2; --rar-bg:#f4f8fd;
-  --grad-brand:linear-gradient(180deg,#7cc3f6 0%,#5fb0ef 45%,#3d87d4 100%);
-  --grad-pop:linear-gradient(180deg,#ffb8d3 0%,#f4779f 100%);
-  --grad-mint:linear-gradient(180deg,#8fe3bd 0%,#2f9e63 100%);
-  /* 卡片名称条的压暗底：白天用半透明墨蓝，夜里更深；文字两套都用近白 */
-  --scrim:linear-gradient(0deg,rgba(26,48,78,.90) 0%,rgba(26,48,78,.62) 46%,rgba(26,48,78,0) 100%);
-  --scrim-txt:#f4f9ff;
-  /* 水面着色参数（只有背景那层读，组件不碰）：泡沫/高光/水体色 + 斜率增益与起沫阈值。
-     白天泡沫纯白、水体往蓝里压；夜里泡沫偏冰蓝、高光更亮。 */
-  --w-foam:#ffffff; --w-glint:#ffffff; --w-deep:#5fa0d8;
-  --w-gain:8; --w-foamth:0.012; --w-alpha:0.97;
-  /* 卡片"悬空"：面板留一点透明度，海面才不是只在缝隙里露一下；
-     --gloss 是果冻的高光（上半亮、下半透），只用于按钮表面。 */
-  /* 玻璃拟态（liquid glass），不是磨砂白卡：面板**几乎全透**、只给极轻的一层模糊，
-     真正的玻璃感来自三样东西——① 上沿一道镜面亮边 ② 一圈更厚的"边墙"折射背后
-     ③ 跟着鼠标跑的高光。模糊只给进过视口的卡挂（见 .g / GLASS_IO）。 */
-  --card-bg:rgba(255,255,255,.05); --glass-line:rgba(152,182,214,.30);
-  --glass-blur:2.5px; --rim-blur:17px;
-  /* 亮边从 98% 白压到 20%：真玻璃的边缘靠"透"读出来，画一条白线只会像塑料贴皮 */
-  --rim-hi:rgba(255,255,255,.20); --spec:rgba(255,255,255,.30);
-  /* 常驻的斜向反光：玻璃在任何角度都会反一条光，这是"是玻璃"最直接的一笔。
-     它跟跟着鼠标跑的圆斑叠在一起（::after 的两层背景），不是只在高光时才出现。 */
-  --spec2:linear-gradient(118deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,.04) 23%,rgba(255,255,255,0) 46%);
-  /* 文字区那层底：原来给到 60% 白 —— 那就是"奶膜"，是上一版被判"还是毛玻璃"的主因 */
-  --body-tint:rgba(255,255,255,.24);
-  --sh-float:0 14px 30px rgba(38,62,96,.16);
-  /* 导航栏是"厚材质"：比卡片实，但仍然是玻璃——下沿一条亮发丝边代替灰边 */
-  --nav-bg:rgba(255,255,255,.16); --nav-line:rgba(255,255,255,.18);
-  --title:var(--brand-d);
-  --nav-blur:13px;
-  --gloss:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.06) 42%,rgba(255,255,255,0) 60%);
-  /* 选中态：面底保留轻透感但提高品牌色比例；文字改用更深的强调色，照片背景下也清楚。 */
-  --on-bg:color-mix(in srgb,var(--panel) 82%,var(--brand) 18%);
-  --on-ring:color-mix(in srgb,var(--brand) 70%,transparent);
-  --on-txt:#235d90;
-  --r0:#b8860b; --r1:#f4779f; --r2:#8f6fd0; --r3:#3d87d4; --r4:#2f9e63;
+  --sh1:0 1px 2px rgba(29,26,22,.06); --sh2:0 4px 12px rgba(29,26,22,.08);
+  --sh3:0 18px 42px rgba(29,26,22,.16);
+  --mask:rgba(29,26,22,.50);
+  --stage:repeating-linear-gradient(45deg,#F8F4EA 0 12px,#F0E9DB 12px 24px);
+  --bar:rgba(251,247,239,.94);
+  --chip:#FBF7EF; --chip-line:#D2C8B7; --rar-bg:#F3EDE1;
+  --grad-brand:linear-gradient(180deg,#4a7a71 0%,#35605a 100%);
+  --grad-pop:linear-gradient(180deg,#b95a43 0%,#8f3a29 100%);
+  --grad-mint:linear-gradient(180deg,#78996f 0%,#4f6b4a 100%);
+  /* 卡片名称条的压暗底（只有站用背景图时才用到） */
+  --scrim:linear-gradient(0deg,rgba(29,26,22,.88) 0%,rgba(29,26,22,.55) 46%,rgba(29,26,22,0) 100%);
+  --scrim-txt:#FBF7EF;
+  /* 水面着色参数：浅色纸上白泡沫看不见 ⇒ 浪花走墨青 */
+  --w-foam:#6d928c; --w-glint:#a9c3bc; --w-deep:#3E6B63;
+  --w-gain:12; --w-foamth:0.006; --w-alpha:0.95;
+  /* 纸面取代玻璃：卡片/面板是不透明暖纸，发丝线收边，投影很轻 */
+  --card-bg:var(--panel);
+  --glass-line:color-mix(in srgb,var(--txt) 13%,transparent);
+  --glass-blur:0px; --rim-blur:0px;
+  --rim-hi:rgba(255,255,255,.55); --spec:transparent;
+  --spec2:none;
+  --body-tint:transparent;
+  --sh-float:0 12px 26px -10px rgba(29,26,22,.18);
+  --nav-bg:rgba(241,236,226,.92); --nav-line:rgba(29,26,22,.10);
+  --nav-blur:12px;
+  --title:var(--txt);
+  --gloss:none;
+  --on-bg:color-mix(in srgb,var(--panel) 78%,var(--brand) 22%);
+  --on-ring:color-mix(in srgb,var(--brand) 55%,transparent);
+  --on-txt:#24423e;
+  --r0:#A9762A; --r1:#A6432E; --r2:#66578a; --r3:#3E6B63; --r4:#4F6B4A;
 }
 [data-theme=dark]{
   color-scheme:dark;
-  --bg:#0f1320; --bg2:#0b0e18; --panel:#171c2e; --panel2:#1e2438; --line:#2b3350;
-  --txt:#e6e9f2; --txt2:#b9c3da; --dim:#8b93ad;
-  --brand:#4d8bff; --brand-d:#2b6cb0; --brand-l:#18223c;
-  --pop:#e94560; --pop-d:#c9304c; --pop-l:#2a1822;
-  --ok:#37c26e; --ok-d:#2a8f52;
-  --acc:#e94560; --acc2:#4d8bff;
-  --sh1:0 2px 8px rgba(0,0,0,.34); --sh2:0 6px 18px rgba(0,0,0,.4);
-  --sh3:0 14px 34px rgba(0,0,0,.52);
-  --mask:rgba(5,7,14,.82);
-  --stage:repeating-conic-gradient(#12172a 0 25%,#0d1120 0 50%) 0 0/28px 28px;
-  --bar:rgba(10,13,24,.86);
-  --chip:#1e2438; --chip-line:#2b3350; --rar-bg:#1e2438;
-  --grad-brand:linear-gradient(180deg,#5f97ff 0%,#2b6cb0 100%);
-  --grad-pop:linear-gradient(180deg,#ff6b81 0%,#c9304c 100%);
-  --grad-mint:linear-gradient(180deg,#4fd489 0%,#2a8f52 100%);
-  --scrim:linear-gradient(0deg,rgba(4,8,18,.94) 0%,rgba(4,8,18,.70) 46%,rgba(4,8,18,0) 100%);
-  --scrim-txt:#eaf0ff;
-  --w-foam:#eaf6ff; --w-glint:#cfe9ff; --w-deep:#2f6f9f;
-  --w-gain:11; --w-foamth:0.008; --w-alpha:1.0;
-  /* 夜里面板本来就深，透明度收一点就够"悬空"，再多缩略图就糊在海里了 */
-  --card-bg:rgba(10,16,30,.14); --glass-line:rgba(255,255,255,.2);
-  --glass-blur:2.5px; --rim-blur:17px;
-  --rim-hi:rgba(255,255,255,.16); --spec:rgba(210,232,255,.16);
-  --title:#9dc2ff;
-  --spec2:linear-gradient(118deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,.02) 23%,rgba(255,255,255,0) 46%);
-  --body-tint:rgba(10,16,30,.32);
-  --sh-float:0 14px 30px rgba(0,0,0,.42);
-  --nav-bg:rgba(10,16,30,.2); --nav-line:rgba(255,255,255,.10);
-  --nav-blur:13px;
-  --gloss:linear-gradient(180deg,rgba(255,255,255,.08) 0%,rgba(255,255,255,.025) 42%,rgba(255,255,255,0) 60%);
-  --on-bg:color-mix(in srgb,var(--panel) 78%,var(--brand) 22%);
-  --on-ring:color-mix(in srgb,var(--brand) 60%,transparent);
-  --on-txt:#d5e7ff;
-  --r0:#c9a24b; --r1:#ff5c8a; --r2:#b07bff; --r3:#5aa2ff; --r4:#37c26e;
+  --bg:#171512; --bg2:#100E0C; --panel:#221E19; --panel2:#1C1915; --line:#3A342B;
+  --txt:#E9E1D2; --txt2:#B8AE9C; --dim:#8B8275;
+  --brand:#7FA79C; --brand-d:#A7C6BD; --brand-l:#1D2B28;
+  --pop:#D0704F; --pop-d:#E28A69; --pop-l:#33211B;
+  --ok:#8B9B7C; --ok-d:#A9B999;
+  --acc:var(--pop); --acc2:var(--brand);
+  --sh1:0 1px 2px rgba(0,0,0,.35); --sh2:0 6px 16px rgba(0,0,0,.4);
+  --sh3:0 18px 42px rgba(0,0,0,.55);
+  --mask:rgba(8,6,4,.78);
+  --stage:repeating-linear-gradient(45deg,#1B1714 0 12px,#14110E 12px 24px);
+  --bar:rgba(28,25,21,.92);
+  --chip:#221E19; --chip-line:#3A342B; --rar-bg:#241F1A;
+  --grad-brand:linear-gradient(180deg,#7fa79c 0%,#4c7a71 100%);
+  --grad-pop:linear-gradient(180deg,#d98569 0%,#a8503a 100%);
+  --grad-mint:linear-gradient(180deg,#9db98d 0%,#5f7a58 100%);
+  --scrim:linear-gradient(0deg,rgba(8,6,4,.92) 0%,rgba(8,6,4,.66) 46%,rgba(8,6,4,0) 100%);
+  --scrim-txt:#F2EADB;
+  --w-foam:#9ed3d8; --w-glint:#d7f2ef; --w-deep:#2a6470;
+  --w-gain:13; --w-foamth:0.006; --w-alpha:1.0;
+  --card-bg:var(--panel);
+  --glass-line:rgba(233,225,210,.16);
+  --glass-blur:0px; --rim-blur:0px;
+  --rim-hi:rgba(233,225,210,.10); --spec:rgba(210,232,255,.08);
+  --spec2:none;
+  --body-tint:transparent;
+  --sh-float:0 12px 26px -10px rgba(0,0,0,.6);
+  --nav-bg:rgba(23,21,18,.9); --nav-line:rgba(233,225,210,.10);
+  --nav-blur:12px;
+  --title:var(--txt);
+  --gloss:none;
+  --on-bg:color-mix(in srgb,var(--panel) 74%,var(--brand) 26%);
+  --on-ring:color-mix(in srgb,var(--brand) 55%,transparent);
+  --on-txt:#DCEBE7;
+  --r0:#C9A263; --r1:#D98569; --r2:#A392C4; --r3:#7FA79C; --r4:#9DB98D;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
    控制区折叠 / 信息弹层 / 诊断小丸 / 滚动条 —— 各页共用。
-   折叠次区（.foldable）必须是所在栏的**最后一个子节点**：开合动画的
-   transform/opacity 会临时生成层叠上下文，排最后才盖不住兄弟节点
-   （index 自绘下拉 z-index:40 被关进 .ctl 的教训，见 index.html 顶栏注释）。
+   折叠次区（.foldable）必须是所在栏的**最后一个子节点**（层叠上下文规则）。
    ══════════════════════════════════════════════════════════════════════ */
 .foldbtn{display:inline-flex;align-items:center;gap:7px;
-  background:color-mix(in srgb,var(--panel) 56%,transparent);color:var(--txt2);
-  border:1px solid color-mix(in srgb,var(--glass-line) 78%,transparent);
-  padding:6px 12px;border-radius:var(--r-chip);font-size:12.5px;font-weight:600;cursor:pointer;
-  box-shadow:inset 0 1px 0 var(--rim-hi),var(--sh1);
+  background:var(--panel);color:var(--txt2);
+  border:1px solid var(--line);
+  padding:6px 12px;border-radius:8px;font:600 12.5px/1.2 var(--font-ui);cursor:pointer;
+  box-shadow:none;
   transition:border-color .16s var(--ease-ios),background .16s,color .16s}
 .foldbtn:hover{border-color:var(--brand);color:var(--brand-d)}
 .foldbtn:active{transform:scale(.97)}
 .foldbtn[aria-expanded=true]{background:var(--on-bg);color:var(--on-txt);border-color:var(--on-ring)}
-.foldbtn .n{font-size:10px;font-weight:800;min-width:16px;height:16px;padding:0 4px;
-  border-radius:var(--r-chip);display:inline-flex;align-items:center;justify-content:center;
-  background:var(--on-bg);color:var(--on-txt);box-shadow:inset 0 0 0 1px var(--on-ring)}
+.foldbtn .n{font:600 10px/1 var(--font-mono);min-width:16px;height:16px;padding:0 4px;
+  border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--pop);color:var(--panel)}
 .foldbtn .n[hidden]{display:none}
 .foldbtn .arw{font-style:normal;font-size:9px;color:var(--dim);transition:transform .24s var(--ease-ios)}
 .foldbtn[aria-expanded=true] .arw{transform:rotate(180deg)}
@@ -148,28 +126,28 @@
 @media (prefers-reduced-motion:reduce){.foldable.open{animation:none}}
 
 .infowrap{position:relative;display:inline-flex}
-.infobtn{width:24px;height:24px;border-radius:50%;
-  border:1px solid color-mix(in srgb,var(--glass-line) 78%,transparent);
-  background:color-mix(in srgb,var(--panel) 56%,transparent);color:var(--dim);
-  font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+.infobtn{width:22px;height:22px;border-radius:50%;
+  border:1px solid var(--line);
+  background:transparent;color:var(--dim);
+  font:600 11px/1 var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
   transition:color .16s var(--ease-ios),border-color .16s var(--ease-ios)}
 .infobtn:hover{color:var(--brand-d);border-color:var(--brand)}
 .infopop{position:absolute;top:calc(100% + 8px);left:0;z-index:60;width:max-content;
   max-width:min(360px,80vw);background:var(--panel);border:1px solid var(--line);
-  border-radius:14px;box-shadow:var(--sh3);padding:12px 14px;font-size:12px;color:var(--txt2);
+  border-radius:10px;box-shadow:var(--sh3);padding:12px 14px;font-size:12px;color:var(--txt2);
   display:none;line-height:1.7}
 .infopop.on{display:block;animation:foldin .22s var(--ease-ios)}
 .infopop .infoline{display:block;margin-top:6px;color:var(--dim)}
 
 .hudpill{position:absolute;left:14px;bottom:12px;z-index:4;
-  display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:var(--r-chip);
+  display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;
   background:var(--bar);border:1px solid var(--line);color:var(--txt2);
   font-size:11.5px;font-weight:600;cursor:pointer;box-shadow:var(--sh1);
   transition:color .16s var(--ease-ios),border-color .16s var(--ease-ios)}
 .hudpill:hover{color:var(--on-txt);border-color:var(--on-ring)}
 .hudpill[aria-expanded=true]{background:var(--on-bg);color:var(--on-txt);border-color:var(--on-ring)}
 
-/* 滚动条跟主题走（原 index 本地写字面色，收编成 token；bgm 纸本色在 bgm_chart.css 覆盖） */
+/* 滚动条跟主题走 */
 html{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dim) 55%,transparent) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dim) 55%,transparent);

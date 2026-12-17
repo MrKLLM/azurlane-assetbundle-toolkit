@@ -501,6 +501,181 @@ main{position:relative;z-index:1}
   #search,#search:focus{width:190px;transition:border-color .16s,box-shadow .16s,background .16s}
   ::view-transition-new(root){animation:none}
 }
+/* ══════════════════════════════════════════════════════════════════════
+   2026-12-17 · 海图纸本视觉层（与音乐库 / 背景库 / 更新台同一套语言）
+   暖纸 / 墨 / 海青 / 朱砂 / 衬线标题。只覆盖「看起来是什么」：
+   ID、类名、JS 钩子一律不动；玻璃拟态与彩虹标签整层退场。
+   ══════════════════════════════════════════════════════════════════════ */
+body{font-family:var(--font-ui);background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%) fixed}
+#bgfx .glow{opacity:.30!important}
+[data-theme=dark] #bgfx .glow{opacity:.42!important}
+
+/* ── 顶栏：暖纸带 + 发丝线，两行排布（品牌/馆藏/搜索/配色 ｜ 类别/排序/筛选） ── */
+header.main-toolbar{padding:14px 24px 11px;gap:8px 14px;align-items:center;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);
+  border-bottom:1px solid var(--line);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+header.main-toolbar::after{content:'';flex-basis:100%;height:0;order:10}
+header h1{order:1;font-family:var(--font-display);font-size:21px;font-weight:600;
+  letter-spacing:.1em;color:var(--txt);line-height:1.05;
+  display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+header h1::before{content:'AZUR LANE · ARCHIVE';font:600 8px/1 var(--font-mono);
+  letter-spacing:.24em;color:var(--dim);order:-1}
+header .infowrap{order:2}
+header > .ctl.pagenav{order:3;display:flex;align-items:center;gap:8px;margin-left:8px}
+.navlab,.ctl label{font-size:10.5px;font-weight:600;letter-spacing:.12em;color:var(--dim);
+  padding:0 2px;text-shadow:none}
+.pagenav .opt{background:transparent;border:0;padding:0;gap:0;box-shadow:none}
+.pagenav .opt button{font-family:var(--font-display);font-size:14px;letter-spacing:.06em;
+  padding:5px 11px;border-radius:7px;color:var(--txt2)}
+.pagenav .opt button::before{display:none!important}
+.pagenav .opt button:hover{background:color-mix(in srgb,var(--panel) 86%,transparent);color:var(--txt)}
+header > .ctl:has(#search){order:4;position:relative;flex:0 1 auto}
+header > .ctl:has(#search)::before{content:'⌕';position:absolute;left:10px;top:50%;
+  transform:translateY(-54%);font-size:15px;line-height:1;color:var(--dim);pointer-events:none}
+#search{width:210px;height:32px;font-size:12.5px;padding:0 12px 0 28px;border-radius:8px;
+  background:var(--panel);border:1px solid var(--line);box-shadow:none}
+#search:focus{width:280px;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-l)}
+header .grow{order:5}
+#count{order:6;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;color:var(--dim)}
+header > .ctl:has(#gTheme){order:7}
+header > .ctl:has(#fCat){order:11}
+header > .ctl:has(#fSort){order:12}
+#foldBtn{order:13}
+.t-more{order:14;flex-basis:100%;gap:8px 14px;padding:11px 0 2px;margin-top:2px;
+  border-top:1px dashed var(--line)}
+
+/* 控件：纸面小件，1px 发丝线；选中才用海青色块 */
+.seg,.opt,.dd-btn,select,input[type=text]{background:var(--panel);border:1px solid var(--line);
+  box-shadow:none;color:var(--txt);border-radius:8px;font-weight:600}
+.seg,.opt{padding:2px;border-radius:9px;gap:2px}
+.seg button,.opt button{border-radius:6px;padding:5px 12px;font:600 12.5px/1.2 var(--font-ui);
+  color:var(--txt2)}
+.seg button:hover,.opt button:hover{filter:none;color:var(--txt);
+  background:color-mix(in srgb,var(--panel) 55%,var(--line) 16%)}
+.seg button.on,.opt button.on{background:var(--on-bg);color:var(--on-txt);
+  box-shadow:inset 0 0 0 1px var(--on-ring)}
+.seg>span.segslide{background:var(--on-bg);box-shadow:inset 0 0 0 1px var(--on-ring);
+  border-radius:6px}
+select,input[type=text]{height:32px;padding:0 11px;font-size:12.5px}
+select:hover,input[type=text]:hover{border-color:var(--brand);background:var(--panel)}
+select:focus,input[type=text]:focus{border-color:var(--brand);background:var(--panel);
+  box-shadow:0 0 0 3px var(--brand-l)}
+.dd-btn{min-width:102px;padding:6px 11px;font-size:12.5px;border-radius:8px;gap:8px}
+.dd-btn:hover{border-color:var(--brand);background:var(--panel)}
+.dd-btn[aria-expanded=true]{background:var(--panel);border-color:var(--brand);
+  box-shadow:0 0 0 3px var(--brand-l)}
+.dd-panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh3);padding:4px}
+.dd-opt{border-radius:6px;font-weight:500;color:var(--txt2)}
+.dd-opt:hover,.dd-opt.cur{background:var(--brand-l);color:var(--brand-d)}
+
+/* ── 网格与卡片：暖纸卡 + 淡纹理图纸底 ── */
+main{padding:18px 24px 40px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:16px}
+.sec-hd{font-family:var(--font-display);font-size:16px;font-weight:600;letter-spacing:.08em;
+  color:var(--txt);margin:24px 2px 13px;gap:10px}
+.sec-hd::before{width:6px;height:6px;background:var(--pop);box-shadow:none}
+.sec-hd .n{font:600 10px/1.6 var(--font-mono);background:transparent;color:var(--txt2);
+  border:1px solid var(--line);padding:0 8px;box-shadow:none}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-card);
+  box-shadow:0 1px 2px rgba(29,26,22,.04);
+  transition:transform .2s var(--ease-ios),box-shadow .2s var(--ease-ios),border-color .2s var(--ease-ios);
+  animation:pop .3s var(--ease-ios) backwards;animation-delay:calc(min(var(--i,0),14)*12ms)}
+.card::after{display:none}
+/* 悬停：只轻抬 3px + 海青描边，不旋转不发光 */
+.card:hover,.card:active,.card:focus-visible{transform:translateY(-3px)}
+.card:hover{border-color:color-mix(in srgb,var(--brand) 42%,var(--line));
+  box-shadow:0 12px 24px -10px rgba(29,26,22,.20)}
+.card:active{transform:translateY(-1px);box-shadow:var(--sh1)}
+.card:focus-visible{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-l)}
+.card .thumb{background:
+  radial-gradient(120% 90% at 50% 16%,color-mix(in srgb,var(--panel2) 75%,transparent),transparent 72%),
+  linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 55%,var(--panel)))}
+.card .thumb img{transition:transform .35s var(--ease-ios),opacity .3s ease-out}
+.card:hover .thumb img,.card:focus-visible .thumb img{transform:scale(1.04)}
+.card .body{padding:9px 11px 11px;background:none;
+  border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.card .nm{font-family:var(--font-display);font-size:14px;font-weight:600;letter-spacing:.02em;line-height:1.25}
+.card .py{font-family:var(--font-mono);font-size:9.5px;color:var(--dim);margin-top:3px;letter-spacing:.02em}
+.tags{gap:7px;margin-top:7px;align-items:center}
+.tag{font:600 10.5px/1.4 var(--font-ui);padding:0;border:0!important;border-radius:0;
+  background:none!important;color:var(--txt2)}
+.tag.f{color:var(--txt2)} .tag.s{color:var(--txt2)}
+.tag.rar-海上传奇,.tag.rar-超稀有,.tag.rar-精锐,.tag.rar-稀有,.tag.rar-普通{
+  background:none!important;border:0!important;font-weight:700}
+.tag.rar-海上传奇::before,.tag.rar-超稀有::before,.tag.rar-精锐::before,.tag.rar-稀有::before,.tag.rar-普通::before{
+  width:5px;height:5px;margin-right:4px;vertical-align:1px;background:currentColor}
+.badge{top:8px;right:8px;gap:3px}
+.badge span{font-family:var(--font-mono);font-size:8px;font-weight:600;letter-spacing:.05em;
+  padding:1px 5px;border-radius:3px;background:color-mix(in srgb,var(--panel) 88%,transparent);
+  border:1px solid var(--line);box-shadow:none;color:var(--txt2)}
+.b-spine{color:var(--brand-d)!important} .b-l2d{color:var(--pop-d)!important} .b-voice{color:var(--txt2)!important}
+/* 收藏星标：方形纸片钮，不抢立绘 */
+.card .favbtn.corner{width:24px;height:24px;border-radius:6px;color:var(--txt2);
+  border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 86%,transparent)}
+.card .favbtn.corner:hover{color:var(--pop);border-color:var(--pop);transform:scale(1.04)}
+.card .favbtn.on{color:var(--pop);background:var(--pop-l);
+  border-color:color-mix(in srgb,var(--pop) 38%,var(--line))}
+.empty{color:var(--dim)}
+.more{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em}
+.more button{background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--txt2)}
+.more button:hover{border-color:var(--brand);color:var(--brand-d)}
+
+/* ── 查看器弹层：纸面双栏 ── */
+.mask{background:var(--mask);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--sh3)}
+.side{width:274px;background:var(--panel2);border-right:1px solid var(--line)}
+.side .hd{padding:18px 16px 12px;gap:8px}
+.side .hd .t{font-family:var(--font-display);font-size:24px;font-weight:600;letter-spacing:.05em}
+.side .hd .p{font-family:var(--font-mono);font-size:10px;letter-spacing:.03em;margin-top:4px}
+.meta{padding:9px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--txt2);gap:6px}
+.skinlist{padding:8px}
+.skin{border-radius:7px;padding:6px;border:1px solid transparent;
+  transition:background .16s var(--ease-ios),border-color .16s var(--ease-ios)}
+.skin:hover{background:color-mix(in srgb,var(--panel) 72%,transparent);transform:none}
+.skin.on{background:var(--on-bg);border-color:var(--on-ring);box-shadow:none}
+.skin .th{border-radius:6px;border:1px solid var(--line);box-shadow:none}
+.skin:hover .th{transform:none}
+.macts .bgbtn{border-radius:6px;font-family:var(--font-ui);font-weight:600;background:var(--panel);
+  border:1px solid var(--line);color:var(--txt2)}
+.bgbtn:hover{border-color:var(--brand);color:var(--brand-d);transform:none}
+.bgbtn.on{background:var(--brand);border-color:var(--brand);color:var(--panel)}
+.bgbtn .bgtag{background:color-mix(in srgb,#fff 22%,transparent);border-radius:3px}
+.tabs{background:var(--panel2);border-bottom:1px solid var(--line);padding:7px 12px;gap:2px}
+.tab{border-radius:6px;font:600 13px/1.2 var(--font-ui);color:var(--txt2);padding:7px 13px}
+.tab:hover{background:var(--panel);color:var(--txt)}
+.tab.on{color:var(--on-txt)}
+.tslide{border-radius:6px;background:var(--on-bg);box-shadow:inset 0 0 0 1px var(--on-ring)}
+.kbhint{font-family:var(--font-mono);font-size:9.5px}
+.view{background:var(--stage)}
+.srcbar,.spine-bar{background:var(--bar);border-top:1px solid var(--line);box-shadow:none;gap:8px}
+.srcbar button,.spine-bar button,.vbox button{background:var(--panel);border:1px solid var(--line);
+  color:var(--txt2);border-radius:7px;font-weight:600;padding:5px 12px}
+.srcbar button:hover,.spine-bar button:hover,.vbox button:hover{color:var(--brand-d);border-color:var(--brand)}
+.srcbar button.on,.spine-bar button.on,.vbox button.on{background:var(--on-bg);
+  border-color:var(--on-ring);color:var(--on-txt);box-shadow:none}
+.spine-bar select{border-radius:7px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.pill{background:var(--panel);border:1px solid var(--line);color:var(--txt2);
+  border-radius:4px;font-family:var(--font-mono);font-size:9.5px;padding:2px 7px}
+.talksub{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--sh2);
+  font-family:var(--font-display);font-size:15px;font-weight:500}
+.talksub .who{font-family:var(--font-ui);font-size:10.5px;letter-spacing:.08em;color:var(--pop-d)}
+.close{background:var(--panel);border:1px solid var(--line);box-shadow:none;border-radius:8px;
+  width:32px;height:32px;top:14px;right:14px;font-size:18px;transition:color .16s,border-color .16s,background .16s}
+.close:hover{background:var(--pop);border-color:var(--pop);color:var(--panel);transform:none}
+.l2panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh2)}
+.l2panel .pf input{background:var(--panel2);border:1px solid var(--line)}
+.aud .tw{font-weight:500}
+
+/* ── 载入遮罩的配色也归位（loading.js 注入的 .bv-* 沿用 token） ── */
+#bootveil{background:var(--bg)}
+
+/* 减少动效：缩掉新加的可选动画 */
+@media (prefers-reduced-motion: reduce){
+  .card,.card:hover,.card:active{transition:none;transform:none;animation:none}
+  .card .thumb img,.card:hover .thumb img{transition:none;transform:none}
+}
 </style>
 </head>
 <body>
@@ -535,7 +710,7 @@ setTimeout(function(){var b=document.getElementById('bootveil');if(b&&!b.classLi
   <div class="ctl"><label>配色</label><div class="opt" id="gTheme" title="昼 / 夜配色（状态会记住）">
     <button data-t="light">昼</button><button data-t="dark">夜</button>
   </div></div>
-  <div class="ctl"><label>页面</label><div class="opt"><button onclick="location.href='bgm.html'" title="游戏原声 BGM（opus，536 首）在线试听">音乐库</button><button onclick="location.href='backgrounds.html'" title="场景/界面背景图 1897 张，带配置表来的中文命名">背景库</button></div></div>
+  <div class="ctl pagenav"><span class="navlab">页面</span><div class="opt"><button class="on" aria-current="page" onclick="location.href='index.html'">资产馆</button><button onclick="location.href='bgm.html'" title="游戏原声 BGM（opus，536 首）在线试听">音乐库</button><button onclick="location.href='backgrounds.html'" title="场景/界面背景图 1897 张，带配置表来的中文命名">背景库</button></div></div>
   <div class="t-more foldable" id="tMore">
     <div class="ctl"><label>阵营</label><select id="fFaction"><option value="">全部</option></select></div>
     <div class="ctl"><label>舰种</label><select id="fType"><option value="">全部</option></select></div>
@@ -1063,6 +1238,7 @@ function enhanceSelect(sel){
   const btn=document.getElementById('foldBtn'), more=document.getElementById('tMore'), n=document.getElementById('foldN');
   const set=(open,animate)=>{ more.hidden=!open; btn.setAttribute('aria-expanded',String(open));
     more.classList.toggle('open',!!(open&&animate)); };
+  // 折叠只保留手动收起：打开时默认展开（与 11-13 定下的「高频控件真可见」一致）
   set(true,false);
   btn.onclick=()=>set(more.hidden,true);
   window.foldBadge=()=>{ const c=['fFaction','fType','fRarity','fHas'].filter(id=>document.getElementById(id).value).length;
