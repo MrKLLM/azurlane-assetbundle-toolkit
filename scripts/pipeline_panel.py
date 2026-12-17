@@ -450,6 +450,34 @@ def _writes_blocked():
     return {'error': '安全更新范围与备份尚未接入；当前面板只允许只读查看和预检，写入/发布入口已停用。'}
 
 
+def _scope_from_batch(plan_id):
+    """把刚确认换入的批次落成 update_pipeline 的范围清单（只写清单，不碰产物）。
+
+    2026-12-17 拆闸后新增：实时更新换入后本地已有这些包，第 1 步 diff 看不到差异，
+    导出阶段会因 `missing` 判红。这里从**已提交批次自己的 plan.json** 取源包路径
+    （权威来源，不重新 diff 设备），交给 `update_pipeline.scope_from_live_batch`。
+    """
+    from pathlib import Path
+    if not re.fullmatch('[0-9a-f]{64}', str(plan_id)):
+        return {'ok': False, 'error': '计划编号无效'}
+    try:
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import update_pipeline as up
+        import mumu_publish
+        folder = Path(ROOT) / '.diag' / 'live-updates' / plan_id
+        state = json.loads((folder / 'state.json').read_text(encoding='utf-8'))
+        items = mumu_publish._verified_plan(folder, state)
+        src = [x for x in items if str(x.get('path', '')).startswith('AssetBundles/')]
+        paths = [x['path'] for x in src]
+        n = up.scope_from_live_batch(paths,
+                                     new=sum(1 for x in src if x.get('old') is None),
+                                     changed=sum(1 for x in src if x.get('old') is not None))
+        return {'ok': True, 'paths': len(paths), 'stems': n}
+    except Exception as exc:
+        return {'ok': False, 'error': f'{type(exc).__name__}: {exc}'}
+
+
 def ensure_gallery(timeout=10.0):
     """CG 前置：8777 不在就**自己起**运行目录那份服务器，不再把双击 bat 甩给用户。
 
@@ -1250,6 +1278,10 @@ class H(BaseHTTPRequestHandler):
                     # Display metadata must never enter the authoritative selection list.
                     result['rows'] = [dict(row) for row in result['rows']]
                     describe_rows(Path(ROOT), result['rows'])
+                elif action == 'apply':
+                    # 2026-12-17 拆闸后：换入的源包此刻已在本地，第 1 步 diff 看不差异，
+                    # 不落清单的话导出阶段会判 missing。这里只写范围清单（不拉包、不碰产物）。
+                    result['scope'] = _scope_from_batch(body['plan_id'])
         except Exception as exc:
             return self._send(422, {'error': str(exc) or type(exc).__name__})
         finally:

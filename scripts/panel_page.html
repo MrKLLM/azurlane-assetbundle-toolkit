@@ -1908,6 +1908,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
   </section>
   <section id="liveDone" class="lv-scroll" hidden><div class="lv-transit">
     <i class="lv-ok" data-icon="check"></i><small>UPDATE RECEIPT</small><h3 id="liveDoneTitle"></h3><p id="liveDoneNote"></p>
+    <button id="liveCompose" class="lv-main">接着合成到对照图 <i data-icon="arrow"></i></button>
     <button id="liveRestart" data-icon="refresh">再次检查</button></div></section>
   <div id="liveStatus" role="status" aria-live="polite" hidden></div>
   <footer id="liveBottom" hidden>
@@ -2400,7 +2401,7 @@ let MY_BUILD='__BUILD__';   // 服务端把 PAGE 的哈希内联进来；改了�
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inkWait=t=>'<span class="inkwait"><i></i><i></i><i></i><em>'+esc(t)+'</em></span>';
 let S=null, step=1, curJob=null, off=0, follow=true, timer=null, force=false;
-const SAFE_SCOPE_BLOCKED = true; // 前端保守锁；解除时必须与服务端总闸一起更新。
+const SAFE_SCOPE_BLOCKED = false; // 2026-12-17 用户要求拆闸；与服务端 update_pipeline.SAFE_UPDATE_SCOPE_READY 同步。
 /* 首屏定位只做一次：以前固定从第 1 步打开，全部判绿后仍显示"先确认权威输入还在位"，
    用户得自己找第 5 步（2026-10-23 实测）。拿到第一份有效状态后落到 currentStep()。 */
 let FIRSTVIEW=true;
@@ -5042,6 +5043,21 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     const plan_id=latest,code=plan_id.slice(0,8);
     if(!await ask('恢复上一次更新前的状态？','将恢复旧文件并移走本批新增。输入 '+code+' 确认。','确认恢复',code))return;
     await run('恢复旧文件',3,async()=>{await request('rollback',{plan_id,confirm:code});done('已撤销本批更新','原有文件已恢复，本批新增已移走。');});
+  };
+  /* 2026-12-17 拆闸后：换入完成即可一键接着合成。只跑「写临时区/只读」的阶段，
+     停在改前|改后对照图；换入正式目录仍要你在主控制台看图后签字。 */
+  const COMPOSE_STAGES=['deps','meta','paintings','spine','live2d','review'];
+  el('Compose').onclick=async()=>{
+    if(!await ask('接着合成这批资产？','用刚换入的源包生成范围，自动合成到「改前|改后对照图」。不会写入正式目录。','开始合成'))return;
+    try{
+      const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({stages:COMPOSE_STAGES})});
+      const j=await r.json();
+      if(!r.ok||j.error)throw Error(j.error||'启动失败');
+      box.close();
+      if(typeof showReceipt==='function')showReceipt('已提交合成：跑到对照图就停，正式目录未动。','run');
+      if(typeof apiState==='function')apiState(true);
+    }catch(e){message('没能启动合成：'+(e.message||e));}
   };
   view('start',0);
 })();

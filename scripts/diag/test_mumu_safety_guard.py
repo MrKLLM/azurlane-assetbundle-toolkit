@@ -1,5 +1,12 @@
 # -*- coding: utf-8 -*-
-"""旧扫描和无备份覆盖的临时安全闸；不连接设备、不读取真实资产。"""
+"""面板/同步侧的安全判据回归；不连接设备、不读取真实资产。
+
+2026-12-17 用户要求拆除 `SAFE_UPDATE_SCOPE_READY` 临时总闸，本文件随之从
+「闸是关的」改为守护**拆闸后仍然必须成立**的边界：
+① 闸确实开着、阶段可跑；② 范围缺失绝不被当成全量；
+③ 旧式 `sync --apply` 拉包与不安全 detect 仍被拒；④ 面板清理白名单与未知目标拒绝不变；
+⑤ 策略不可用时仍然 fail closed。
+"""
 import contextlib
 import io
 import sys
@@ -16,18 +23,17 @@ import pipeline_panel as panel
 
 
 class LegacySafetyGuardTests(unittest.TestCase):
-    def test_old_scope_and_full_scope_are_stale_without_reading_files(self):
-        self.assertFalse(pipeline.SAFE_UPDATE_SCOPE_READY)
-        with patch.object(pipeline, 'fingerprint', side_effect=AssertionError('must not scan')):
-            self.assertEqual(pipeline.scope_state(False)[0], 'stale')
-            self.assertEqual(pipeline.scope_state(True)[0], 'stale')
-            self.assertEqual(pipeline.scope_stamp(), 'unverified-scope-blocked')
+    def test_interlock_open_and_missing_scope_is_not_full(self):
+        self.assertTrue(pipeline.SAFE_UPDATE_SCOPE_READY)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(pipeline, 'WORK', tmp):
+            self.assertEqual(pipeline.scope_state(False, fp='bundles=1 deps=x')[0], 'missing')
+            self.assertEqual(pipeline.scope_state(True, fp='bundles=1 deps=x')[0], 'full')
 
-    def test_preflight_is_the_only_allowed_stage(self):
-        self.assertTrue(pipeline.update_request_allowed({'preflight'}))
-        self.assertFalse(pipeline.update_request_allowed({'preflight'}, full=True))
-        self.assertFalse(pipeline.update_request_allowed(set()))
-        self.assertFalse(pipeline.update_request_allowed({'preflight', 'meta'}))
+    def test_every_stage_allowed_after_gate_removal(self):
+        for want in ({'preflight'}, {'paintings'}, {'preflight', 'meta'}, set()):
+            with self.subTest(want=want):
+                self.assertTrue(pipeline.update_request_allowed(want))
+        self.assertTrue(pipeline.update_request_allowed({'paintings'}, full=True))
 
     def test_readonly_preflight_preserves_legacy_results(self):
         sentinel = {'old': {'ok': True, 'detail': 'keep'}}
@@ -44,17 +50,6 @@ class LegacySafetyGuardTests(unittest.TestCase):
         with patch.object(pipeline, 'st_preflight', side_effect=pass_check), \
              patch.object(pipeline, 'save_state', side_effect=AssertionError('must not write')):
             self.assertEqual(pipeline.st_preflight_readonly(), 0)
-
-    def test_main_cannot_bypass_via_only_force_or_full(self):
-        for args in (['--only', 'meta', '--approve', 'meta'],
-                     ['--only', 'paintings', '--force'], ['--only', 'cfg.publish'],
-                     ['--only', 'review'], ['--full'], []):
-            with self.subTest(args=args), \
-                 patch.object(sys, 'argv', ['update_pipeline.py', *args]), \
-                 patch.object(pipeline, 'fingerprint', side_effect=AssertionError('must not scan')), \
-                 patch.object(pipeline.os, 'makedirs', side_effect=AssertionError('must not write')), \
-                 contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(pipeline.main(), 2)
 
     def test_fresh_panel_filters_legacy_green_status(self):
         fp = 'bundles=1 deps=x cfg=y'
@@ -83,51 +78,37 @@ class LegacySafetyGuardTests(unittest.TestCase):
         self.assertEqual(result['state'], {})
         self.assertIsNone(result['scope'])
 
-    def test_panel_blocks_independent_write_apis_and_helpers(self):
-        self.assertFalse(panel._writes_allowed())
-        for key in ('chrome_profiles', 'panel_paper', 'ui_shots', 'pipeline_logs', 'old_bak'):
-            with self.subTest(target=key):
-                self.assertEqual(panel.cleanup_run(key, 'DELETE')[1], panel._writes_blocked()['error'])
+    def test_panel_write_apis_open_but_cleanup_whitelist_still_enforced(self):
+        self.assertTrue(panel._writes_allowed())
         self.assertEqual({x['key'] for x in panel._CLEAN_TARGETS},
                          {'chrome_profiles', 'panel_paper', 'ui_shots', 'pipeline_logs', 'old_bak'})
         self.assertTrue(panel._clean_paths('old_bak')[0].endswith('Output\\_OLD_bak'))
-        self.assertEqual(panel.new_round(), panel._writes_blocked())
-        self.assertEqual(panel.bg_chars_save({'labels': {}}), panel._writes_blocked())
-        self.assertEqual(panel.bg_roots_save({'names': {'x': '名字'}}), panel._writes_blocked())
-        self.assertEqual(panel.overrides_save({'items': []}), {'ok': False, **panel._writes_blocked()})
-        self.assertEqual(panel.bg_review(fresh=True), {'error': '安全更新总闸期间不生成复核清单。'})
-        self.assertEqual(panel._run_py(['scripts/build_bg_meta.py']), (2, panel._writes_blocked()['error']))
-        with patch.object(panel, 'gallery_ok', return_value=False), \
-             patch.object(panel, 'port_listening', return_value=False), \
-             patch.object(panel.subprocess, 'Popen', side_effect=AssertionError('must not start gallery')):
-            ok, message = panel.ensure_gallery()
-        self.assertFalse(ok)
-        self.assertIn('安全更新总闸', message)
+        self.assertEqual(panel.cleanup_run('nope', 'DELETE')[1], '未知的清理目标（白名单拒绝）')
 
-    def test_panel_rejects_before_gallery_logs_or_process(self):
-        for args in (['--only', 'cg', '--approve', 'cg'], ['--only=meta'], []):
-            with self.subTest(args=args), \
-                 patch.object(panel, 'ensure_gallery', side_effect=AssertionError('must not start gallery')), \
-                 patch.object(panel, 'running_job', side_effect=AssertionError('must not inspect jobs')), \
-                 patch.object(panel.os, 'makedirs', side_effect=AssertionError('must not write')), \
-                 patch.object(panel.subprocess, 'Popen', side_effect=AssertionError('must not start process')):
-                rid, error = panel.start_job('test', args)
-            self.assertIsNone(rid)
-            self.assertIn('安全更新范围', error)
+    def test_panel_starts_job_when_policy_allows(self):
+        with patch.object(panel, 'running_job', return_value=None), \
+             patch.object(panel, 'ensure_gallery', side_effect=AssertionError('paintings 不需要画廊')), \
+             patch.object(panel.os, 'makedirs'), \
+             patch('builtins.open', mock_open()), \
+             patch.object(panel.subprocess, 'Popen', return_value=SimpleNamespace(pid=123)), \
+             patch.object(panel, 'load_runs', return_value=[]), \
+             patch.object(panel, 'save_runs'):
+            rid, error = panel.start_job('test', ['--only', 'paintings'])
+        self.assertIsNotNone(rid)
+        self.assertIsNone(error)
 
-    def test_cleanup_public_api_is_routed_and_doubly_gated(self):
+    def test_cleanup_public_api_routes_and_keeps_whitelist(self):
         handler = object.__new__(panel.H)
         handler.path = '/api/cleanup/run'
         handler.headers = {'Content-Length': '32'}
         class Reader:
             def read(self, n):
-                return b'{"target":"old_bak","confirm":"DELETE"}'
+                return b'{"target":"nope","confirm":"DELETE"}'
         handler.rfile = Reader()
         handler._send = lambda code, body, *args: (code, body)
-        with patch.object(panel, 'cleanup_run', side_effect=AssertionError('must not reach deletion')):
-            code, result = handler.do_POST()
-        self.assertEqual(code, 409)
-        self.assertIn('安全更新范围', result['error'])
+        code, result = handler.do_POST()
+        self.assertEqual(code, 400)
+        self.assertIn('白名单', result['error'])
 
     def test_panel_preflight_with_full_is_rejected_before_side_effects(self):
         with patch.object(pipeline, 'update_request_allowed', side_effect=lambda want, full=False: not full), \

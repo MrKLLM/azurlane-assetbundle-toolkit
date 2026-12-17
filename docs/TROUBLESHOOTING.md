@@ -13519,3 +13519,19 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 **补记（同一文件并行 Edit 会互相覆盖）**：本轮把 `PROJECT_STATUS.md` 的 4 处替换写在同一条消息的多个 Edit 调用里，4 个都回 `success`，实际只有最后落盘的 1 处进了提交（`git show HEAD:PROJECT_STATUS.md` 逐行核对才发现；同批 `index.html` 的 3 个 Edit 也丢了 `.pagenav .opt button.on` 那一条，截图里只是「看起来还行」没暴露）。⇒ 同一个文件的多处改动必须**一次一处、改完读回/核对 blob**；commit message 里声称改了哪几行之前用 `git show <sha>:文件` 验证（AGENTS 已有此规）。漏掉的两处已另起提交补齐。
 
 **涉及文件**：`gallery_src/bgm_chart.css`、`gallery_src/theme.css`、`gallery_src/index.html`、`scripts/diag/bgm_page_probe.py`（只读判据未改）、`docs/WORKFLOWS.md WF-91`、`PROJECT_STATUS.md`。
+
+## §257 拆除更新临时总闸，并把「实时更新 → 合成」接成一条路（2026-12-17）
+
+**问题**：用户在实时更新里挑完包、确认换入后，还原合成还得自己敲命令行；主控制台 13 阶段被 `SAFE_UPDATE_SCOPE_READY=False` 临时总闸整体挡住（首屏也因此只留实时更新）。用户判定这道闸是早期防御性设想加的、妨碍正常衔接，明确要求拆掉并把两步合并。
+
+**根因**：闸是 2026-10 那轮「旧范围只按包数盖章」事故后加的临时措施，写明"须待安全计划、备份及验收链落地再移除"，但一直没人回来拆 ⇒ 实时更新（能写）与合成（被闸）之间出现断层。另有一个真因：换入后第 1 步 `pull` 的 diff 已看不到差异，范围清单会变成空/缺失，导出阶段只能判红。
+
+**修法**：
+1. `update_pipeline.SAFE_UPDATE_SCOPE_READY = True`、`panel_page.html` 的 `SAFE_SCOPE_BLOCKED = false`（两侧必须同步改）。
+2. 新增 `update_pipeline.scope_from_live_batch(paths, new, changed)`；`pipeline_panel._scope_from_batch(plan_id)` 从**已提交批次自己的 plan.json** 取 `AssetBundles/` 路径，落 `affected.txt` + `affected.meta`（不重新 diff 设备、不碰产物），实时更新 `apply` 成功后自动调用。
+3. 完成页新增「接着合成到对照图」：POST `/api/run` 跑 `deps,meta,paintings,spine,live2d,review`（只写临时区/只读），停在改前|改后对照图；换入正式区仍要 `--approve` 签字。
+4. 两道与闸无关的边界保持不动：`st_pull` 里旧式 `sync --apply` 的拒绝分支、`write_scope` 的"空清单不得覆盖非空清单"。
+
+**已排除的假设**：① 不是合成代码坏了——`STAGES` 里 paintings/spine/live2d/review 齐全，9.8.160 全量重建就是它们跑的；② 不是范围算不出来——范围必须来自批次自己的 plan.json，不能靠换入后再 diff。
+
+**涉及文件**：`scripts/update_pipeline.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_update_safety_guard.py`（改为守护拆闸后仍成立的四条）、`PROJECT_STATUS.md` §2.1、`docs/WORKFLOWS.md WF-90`。

@@ -338,14 +338,25 @@ STEPS = {
 }
 
 
-# 临时总闸：旧范围只按包数盖章，不可用于本轮更新。
-# 不接受环境变量或命令行绕过；须待安全计划、备份及验收链落地再移除。
-SAFE_UPDATE_SCOPE_READY = False
+# 2026-12-17 用户明确要求拆除临时总闸：早期按防御性设想加的，一直卡住"实时更新 → 合成"
+# 的正常衔接。闸只放开**合成与导出**；换入正式区仍由各阶段的 `--approve` 签字单独把关，
+# 旧式 `sync --apply` 拉包（`st_pull` 里的拒绝分支）不动 —— 拉包统一走实时更新。
+SAFE_UPDATE_SCOPE_READY = True
 RESULTS = {}
 
 
 def update_request_allowed(want, *, full=False):
     return SAFE_UPDATE_SCOPE_READY or (not full and bool(want) and set(want) <= {'preflight'})
+
+
+def scope_from_live_batch(paths, new=0, changed=0):
+    """把**实时更新刚换入的那批源包**落成范围清单，并盖上当前输入指纹。
+
+    2026-12-17 拆闸后新增：实时更新确认换入后，第 1 步的 `pull` 已经看不到差异
+    （包就在本地），若不写清单，导出阶段会因 `missing` 判红、或被误当成"该全量"。
+    这里只写清单、不拉包、不碰产物；`new`/`changed` 仅作台账计数。
+    """
+    return write_scope(list(paths or []), new, changed)
 
 
 def verdict(key, ok, detail):

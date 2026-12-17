@@ -1,7 +1,7 @@
 ---
 name: unity-assetbundle-painting-restore
 description: Unity AssetBundle 立绘数据驱动还原流程（以碧蓝航线项目为蓝本）。当需要从 Unity 游戏的 AssetBundle 中还原静态立绘（多层 UI 合成）、提取 Spine 动态立绘、解析 PPtr 依赖关系定位 Mesh/Sprite，或排查还原结果"颠倒/比例错/层错位/黑洞/脸部白块/头部发黑/贴遮挡条"类系统性坐标、画框与图层问题时使用。触发词：立绘还原、立绘合成、AssetBundle 立绘、Spine 提取、PPtr、externals、CAB、跨包解析、SerializedFile 多个、图层错位、比例不对、颠倒、黑洞、画框、脸部白块、白脸洞、face 槽、paintingface、mRawSpriteSize、m_IsActive、关闭图层、激活位、头部发黑、遮挡条、NOT ABLE TO DISPLAY、覆盖率扫描、重跑、影响面扫描。触发词（3D 侧）：跨包 PPtr、assets_file 带下划线、ObjectReader.assetsfile 为 None、.sharedAssets、resS 不是 SerializedFile、externals 下标 ±1、pptr.deref、CAB 索引现扫、unity default resources 内置外链、激活态过滤、m_TexEnvs、材质外链 PPtr、externals 内层 CAB、submesh、glTF 装配、GLB 回读断言、变异红路径、恒 0 假读数、蒙皮权重、BlendWeight、BlendIndices、m_VertexData、m_DataSize 是 bytes、m_Streams 恒空、m_Skin 字段不存在、compressedMesh 假信号、m_BindPose、反解顶点布局、三重自证、权重和等于1、每顶点骨数、glTF 装配前置。
-version: 1.13.16
+version: 1.13.17
 ---
 
 # Unity AssetBundle 立绘数据驱动还原
@@ -493,6 +493,13 @@ MAD 分不开"该替换/不该替换"，两者数值重叠。这条写进了常�
 ## 完成收尾
 
 每轮管线改动/全量完成后，按项目 AGENTS.md 规则：更新 `PROJECT_STATUS.md` 对应章节（状态 emoji、指标、生成时间，新根因写入 §9.3），`git add` 相关脚本并用中文 commit message 提交。
+
+## 实时更新与合成的衔接（2026-12-17，§257）
+
+- **闸已拆**：`update_pipeline.SAFE_UPDATE_SCOPE_READY=True` + `panel_page.html` 的 `SAFE_SCOPE_BLOCKED=false`（两侧必须同步改，否则前端仍锁着）。
+- **换入后必须落范围**：实时更新确认换入后本地已有这些包，第 1 步 `pull` 的 diff 看不到差异 ⇒ 必须用**批次自己的 plan.json** 落 `affected.txt`+`affected.meta`（`pipeline_panel._scope_from_batch` → `update_pipeline.scope_from_live_batch`），否则导出阶段判 `missing` 停住。
+- **一键合成只到对照图**：完成页按钮跑 `deps,meta,paintings,spine,live2d,review`（只写临时区/只读）；换入正式区仍要 `--approve` 签字。
+- **别顺手放开的三条**：旧式 `sync --apply`（`st_pull` 仍拒）、`write_scope` 的「空清单不得覆盖非空清单」、面板清理白名单。
 
 ## 参考
 

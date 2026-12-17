@@ -6229,6 +6229,8 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 **涉及文件**：`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/panel_live_probe.py`、`scripts/diag/panel_paper_probe.py`、`docs/WORKFLOWS.md`。
 
+> **2026-12-17 追加（拆闸 + 合并，用户明确要求）**：`SAFE_UPDATE_SCOPE_READY` 临时总闸拆除（两侧同步 `True` / `SAFE_SCOPE_BLOCKED=false`），旧五步首屏随之恢复。实时更新确认换入后自动调用 `pipeline_panel._scope_from_batch(plan_id)` → `update_pipeline.scope_from_live_batch()`，从**批次自己的 plan.json** 落 `affected.txt`+`affected.meta`（不重新 diff 设备——换入后第 1 步已看不到差异）；完成页新增「接着合成到对照图」= POST `/api/run` 跑 `deps,meta,paintings,spine,live2d,review`（只写临时区/只读）。仍保留：换入正式区要 `--approve` 签字、`st_pull` 拒绝旧式 `sync --apply`、清理白名单与未知目标拒绝、策略不可用 fail closed。判据见 §257；`test_mumu_safety_guard`（19 条）与 `test_update_safety_guard`（8 条）已按新事实重写。
+
 ### WF-91: 全套 UI 统一为「海图纸本」——四页共享 token + 逐页覆盖层（2026-12-17）
 
 **判据**：资产馆（index）/ 音乐库（bgm）/ 背景库（backgrounds）/ 更新台（panel）共用一套语言——暖纸 `#F1ECE2`、纸面 `#FBF7EF`、墨 `#1D1A16`、海青 `#3E6B63`（--brand）、朱砂 `#A6432E`（--pop）、衬线标题 `Noto Serif SC/Songti`；深色统一为更新台 `body.night` 同款暖黑 `#171512` 一族。判定不靠主观描述而靠既有探针 + 截图：`bg_page_probe.py`（背景库 60+ 条含昼夜 chip 对比度 5.53/6.48）、`bgm_page_probe.py`（音乐库数据/播放/潮水/队列/零玻璃/对比度）、`panel_live_probe.py --port 8790`（首屏 19 条）、`gallery_fold_probe.py`（index/bgm/backgrounds/room3d 折叠+390px 窄屏）、`favorites_probe.py`（收藏/站用背景四页）、`check_page_js.py`；截图 `gallery_page_shots.py --pages index.html,backgrounds.html,bgm.html --theme both` 交人眼复核。

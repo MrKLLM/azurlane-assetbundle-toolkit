@@ -1,8 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Pure mocked safety-gate regression tests; no device or asset jobs."""
+"""纯 mock 的范围/安全判据回归测试；不连设备、不跑资产任务。
+
+2026-12-17 用户要求拆除 `SAFE_UPDATE_SCOPE_READY` 临时总闸（早期按防御性设想加的）。
+本文件随之从「闸是关的」改成守护**拆闸后仍然必须成立**的四条：
+① 闸确实开着；② 范围缺失/过期绝不能被当成「全量」；③ 旧式 `sync --apply` 拉包仍被拒；
+④ 实时更新换入后的范围清单必须两份一起写，且空批次不得冲掉已有清单。
+"""
 import contextlib
 import io
+import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -17,17 +26,53 @@ class GuardTests(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()), patch.multiple(up, **patches):
             return up.main()
 
-    def test_closed_interlock_only_allows_nonfull_preflight(self):
-        self.assertFalse(up.SAFE_UPDATE_SCOPE_READY)
-        self.assertTrue(up.update_request_allowed({'preflight'}))
-        self.assertFalse(up.update_request_allowed({'preflight'}, full=True))
-        for args in (['--full'], ['--only', 'preflight', '--full'],
-                     ['--only', 'meta'], ['--only', 'paintings', '--force'],
-                     ['--only', 'review'], []):
-            with self.subTest(args=args):
-                self.assertEqual(self.call_main(args,
-                    fingerprint=AssertionError('must reject before fingerprint'),
-                    cmd_plan=AssertionError('full must reject before plan')), 2)
+    def test_interlock_is_open_by_user_decision(self):
+        self.assertTrue(up.SAFE_UPDATE_SCOPE_READY)
+        self.assertTrue(up.update_request_allowed({'paintings'}))
+        self.assertTrue(up.update_request_allowed(set(), full=True))
+
+    def test_missing_scope_is_never_full(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(up, 'WORK', td):
+            mode, payload = up.scope_state(False, fp='bundles=1 deps=none')
+            self.assertEqual(mode, 'missing')
+            self.assertNotIn('全量', str(payload))
+
+    def test_stale_scope_detected_by_bundle_half(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(up, 'WORK', td):
+            Path(td, 'affected.txt').write_text('AssetBundles/painting/x\n', encoding='utf-8')
+            Path(td, 'affected.meta').write_text(
+                json.dumps({'fingerprint': 'bundles=1 deps=a', 'at': 'x'}), encoding='utf-8')
+            with patch.object(up, 'fingerprint', return_value='bundles=2 deps=a'):
+                self.assertEqual(up.scope_state(False)[0], 'stale')
+            with patch.object(up, 'fingerprint', return_value='bundles=1 deps=CHANGED'):
+                self.assertEqual(up.scope_state(False)[0], 'ok')
+
+    def test_old_sync_pull_still_refused(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(up.st_pull({'pull'}))
+        self.assertFalse(up.RESULTS['pull']['ok'])
+
+    def test_scope_from_live_batch_writes_both_files(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(up, 'WORK', td), \
+             patch.object(up, 'fingerprint', return_value='bundles=7 deps=none'):
+            n = up.scope_from_live_batch(['AssetBundles/painting/a', 'AssetBundles/live2d/b'],
+                                         new=2, changed=0)
+            self.assertEqual(n, 2)
+            self.assertEqual(Path(td, 'affected.txt').read_text(encoding='utf-8').split(),
+                             ['AssetBundles/live2d/b', 'AssetBundles/painting/a'])  # write_scope 会排序去重
+            meta = json.loads(Path(td, 'affected.meta').read_text(encoding='utf-8'))
+            self.assertEqual(meta['fingerprint'], 'bundles=7 deps=none')
+            self.assertEqual(meta['paths'], 2)
+            self.assertEqual(meta['new'], 2)
+
+    def test_empty_batch_never_wipes_previous_scope(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(up, 'WORK', td), \
+             patch.object(up, 'fingerprint', return_value='bundles=7 deps=none'):
+            up.scope_from_live_batch(['AssetBundles/painting/a'], new=1, changed=0)
+            kept = up.scope_from_live_batch([], new=0, changed=0)
+            self.assertEqual(kept, 1)
+            self.assertIn('AssetBundles/painting/a',
+                          Path(td, 'affected.txt').read_text(encoding='utf-8'))
 
     def test_preflight_does_not_mutate_results_or_save_state(self):
         previous = {'historical': {'ok': True, 'detail': 'keep'}}
@@ -48,12 +93,6 @@ class GuardTests(unittest.TestCase):
              patch.object(up, 'save_state', side_effect=AssertionError('must not write state')):
             self.assertEqual(up.st_preflight_readonly(), 1)
         self.assertEqual(up.RESULTS, previous)
-
-    def test_old_ranges_are_never_current(self):
-        with patch.object(up, 'fingerprint', side_effect=AssertionError('must not scan')):
-            self.assertEqual(up.scope_state(False)[0], 'stale')
-            self.assertEqual(up.scope_state(True)[0], 'stale')
-            self.assertEqual(up.scope_stamp(), 'unverified-scope-blocked')
 
 
 if __name__ == '__main__':
