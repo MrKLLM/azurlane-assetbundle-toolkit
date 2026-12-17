@@ -494,7 +494,7 @@ MAD 分不开"该替换/不该替换"，两者数值重叠。这条写进了常�
 
 每轮管线改动/全量完成后，按项目 AGENTS.md 规则：更新 `PROJECT_STATUS.md` 对应章节（状态 emoji、指标、生成时间，新根因写入 §9.3），`git add` 相关脚本并用中文 commit message 提交。
 
-## 实时更新与合成的衔接（2026-12-17，§257）
+## 实时更新与合成的衔接（2026-12-17，§258）
 
 - **闸已拆**：`update_pipeline.SAFE_UPDATE_SCOPE_READY=True` + `panel_page.html` 的 `SAFE_SCOPE_BLOCKED=false`（两侧必须同步改，否则前端仍锁着）。
 - **换入后必须落范围**：实时更新确认换入后本地已有这些包，第 1 步 `pull` 的 diff 看不到差异 ⇒ 必须用**批次自己的 plan.json** 落 `affected.txt`+`affected.meta`（`pipeline_panel._scope_from_batch` → `update_pipeline.scope_from_live_batch`），否则导出阶段判 `missing` 停住。

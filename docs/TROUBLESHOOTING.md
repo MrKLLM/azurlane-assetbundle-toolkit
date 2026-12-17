@@ -13520,7 +13520,7 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 
 **涉及文件**：`gallery_src/bgm_chart.css`、`gallery_src/theme.css`、`gallery_src/index.html`、`scripts/diag/bgm_page_probe.py`（只读判据未改）、`docs/WORKFLOWS.md WF-91`、`PROJECT_STATUS.md`。
 
-## §257 拆除更新临时总闸，并把「实时更新 → 合成」接成一条路（2026-12-17）
+## §258 拆除更新临时总闸，并把「实时更新 → 合成」接成一条路（2026-12-17）
 
 **问题**：用户在实时更新里挑完包、确认换入后，还原合成还得自己敲命令行；主控制台 13 阶段被 `SAFE_UPDATE_SCOPE_READY=False` 临时总闸整体挡住（首屏也因此只留实时更新）。用户判定这道闸是早期防御性设想加的、妨碍正常衔接，明确要求拆掉并把两步合并。
 
