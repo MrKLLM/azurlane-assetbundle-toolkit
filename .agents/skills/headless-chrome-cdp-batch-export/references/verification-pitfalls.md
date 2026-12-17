@@ -531,6 +531,31 @@
       把"自动弹出"本身变成判据），再用真实关闭按钮关掉；诊断这类红先量 `anyModalOpen()`，
       别急着改产品 CSS。自动弹层一般只弹一次（sessionStorage sig），后续 reload 不再弹。
 
+    - **"隐藏某元素"的规则被同类的 `!important` 压过，表现为两套布局叠在一起**（2026-12-17 拆闸后首屏）。
+      `#liveLanding{display:none}` 写在后面，但 `.now{display:flex!important}` 带 `!important` ⇒
+      同 author origin 下 `!important` 压过普通声明，**与选择器特异性无关，ID 也救不了**。
+      症状特征：两套主屏同时显示、大标题互相压字；而**静态排查全部显示"没问题"**——
+      CSS 括号平衡、注释配对、`/*` vs `*/` 计数、磁盘与线上逐字 diff、样式表里能查到那条 `display:none`，
+      每一项都正常，因为它们查不出优先级。
+      ⇒ 定位唯一可靠手法是 CDP 规则链：`CSS.enable` → `DOM.getDocument` → `DOM.querySelector` →
+      `CSS.getMatchedStylesForNode`，打印**命中 `display` 的全部规则及其 priority**：
+      ```
+      article, aside, …, main, nav, …  :: block             (origin=user-agent)
+      .now                              :: flex              (origin=regular)
+      .now                              :: flex!important    (origin=regular)  ← 压死下面那条
+      #liveLanding                      :: none              (origin=regular)
+      ```
+      指纹：`getComputedStyle(el).display` 是 `flex`，而样式表里明明写着 `none`。
+      ⇒ 修法：隐藏规则也带 `!important`（`display:none!important`），切换分支同步改成同值
+      （`display:flex!important`，别用 `block`，否则布局模型变了）。
+      ⇒ **纪律两条**：① 写"隐藏/显示某元素"的规则前，先确认该元素所在类有没有带 `!important`
+      的 `display` 声明；② 凡靠一个布尔开关切换两套布局的页面，**必须有一条断言"两套布局不得同时可见"**
+      ——否则开关一侧的失效会一直藏着（本例闸关着时 `oldflow-off` 把另一层藏掉，恰好正常，
+      拆闸后才暴露）。断言写成"两者不同时 visible"，比分别断言"该显示的显示"更能防这类事故。
+      ⚠️ 改完只刷浏览器不够：面板静态 HTML 按请求读盘，但进程内 `importlib.reload(update_pipeline)`
+      不影响 HTML；`Start-Process` 起服务后**别只信返回的 pid**，
+      要 `Get-NetTCPConnection -LocalPort <p> -State Listen` 确认真的监听了。
+
 ### 画廊 UI / CSS 改动轮的验证探针清单（2026-10-13 玻璃化一轮攒下的）
 
 改 `gallery_src/` 的**视觉层**（配色 / 材质 / 排版 / 控件）不动数据与交互逻辑时，按这张表选探针，别现造：

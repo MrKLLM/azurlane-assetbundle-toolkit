@@ -1,23 +1,22 @@
 # -*- coding: utf-8 -*-
-"""panel_live_probe.py — 控制台 2026-12-17 首屏验收（实时更新为唯一写入入口）。
+"""panel_live_probe.py — 控制台 2026-12-17 首屏验收（闸已拆：旧五步与实时更新并存）。
 
-背景：旧五步流水线（update_pipeline）被安全总闸挡住（SAFE_SCOPE_BLOCKED），
-控制台首屏改为：自动弹出「实时更新」窗口；关掉后落回 #liveLanding 入口。
-本探针只判改版自己声称的东西（DOM / computed style / 事件结果）：
+背景：安全总闸已于 2026-12-17 拆除（SAFE_SCOPE_BLOCKED=false / SAFE_UPDATE_SCOPE_READY=True），
+旧五步流水线恢复写入，首屏回到 #mainNow；「实时更新」仍在顶栏 #bLive。
+本探针只判页面自己声称的东西（DOM / computed style / 事件结果）：
 
-  A. 旧流水线退场：body 带 oldflow-off；#mainNow / #stepsbar 不可见；
-     被总闸挡住的 #bNew / #bBgLabel / #bClean / #bScan 不可见；
-  B. 实时更新在场：打开页面自动弹出 #liveBox（open=true、标题「实时更新」），
-     #liveCheck / #liveSerial 可见；
-  C. 关闭后： #liveLanding 可见、文案含「实时更新」；点 #liveOpen 能再次打开弹窗；
-     #bLive 在顶栏可见；
+  A. 闸已拆：body 不带 oldflow-off；旧主屏 #mainNow 与步骤栏 #stepsbar 可见；
+  B. **两层主屏不得同时可见**（#mainNow 与 #liveLanding 互斥）——
+     这是拆闸当天真实出过的事故：.now 带 display:flex!important，
+     压过 #liveLanding{display:none}，两层文字叠在一起；
+  C. 实时更新在场：顶栏 #bLive 可见；点它能弹出 #liveBox（标题「实时更新」），
+     #liveCheck / #liveSerial 可见；关闭后不再自动弹回；
   D. 全程无 JS 异常。
 
 用法: py -3 scripts/diag/panel_live_probe.py --port 8790 [--cdp 8891] [--win 1600,1000]
 退出码: 0 全绿；1 有判红（逐条打印）。
 """
 import argparse
-import base64
 import json
 import os
 import sys
@@ -67,16 +66,30 @@ def main():
         if not loaded:
             pp.chk('全程无 JS 异常', not pg.exc, '; '.join(str(x) for x in pg.exc[:3]))
             return 1
-        time.sleep(0.8)                     # 等自动弹窗的 150ms 定时器与首帧
-        pp.chk('body 带 oldflow-off 类（旧流水线退场）',
-               bool(pg.ev("document.body.classList.contains('oldflow-off')")))
-        pp.chk('旧主屏 #mainNow 不可见', vis(pg, '#mainNow') is False, str(vis(pg, '#mainNow')))
-        pp.chk('旧步骤栏 #stepsbar 不可见', vis(pg, '#stepsbar') is False, str(vis(pg, '#stepsbar')))
-        for sel, name in (('#bNew', '新一轮'), ('#bBgLabel', '背景标注'),
-                          ('#bClean', '盘面管理'), ('#bScan', '重建清单')):
-            pp.chk(f'被总闸挡住的「{name}」入口不可见', vis(pg, sel) is False, str(vis(pg, sel)))
+        time.sleep(0.8)                     # 等首帧与任何 150ms 定时器
+
+        # ── A. 闸已拆 ────────────────────────────────────────────────
+        pp.chk('闸已拆：body 不带 oldflow-off',
+               not bool(pg.ev("document.body.classList.contains('oldflow-off')")))
+        pp.chk('旧主屏 #mainNow 可见', vis(pg, '#mainNow') is True, str(vis(pg, '#mainNow')))
+        pp.chk('旧步骤栏 #stepsbar 可见', vis(pg, '#stepsbar') is True, str(vis(pg, '#stepsbar')))
+
+        # ── B. 两层主屏互斥（拆闸当天的事故回归线） ──────────────────
+        pp.chk('实时更新落地页 #liveLanding 不可见（不得与 #mainNow 叠加）',
+               vis(pg, '#liveLanding') is False, str(vis(pg, '#liveLanding')))
+        pp.chk('#mainNow 与 #liveLanding 不同时可见',
+               not (vis(pg, '#mainNow') is True and vis(pg, '#liveLanding') is True),
+               f"mainNow={vis(pg, '#mainNow')} liveLanding={vis(pg, '#liveLanding')}")
+        pp.chk('首屏不自动弹出 #liveBox',
+               not bool(pg.ev("document.getElementById('liveBox').open")),
+               str(pg.ev("document.getElementById('liveBox').open")))
+        pg.shot('main_now.png')
+
+        # ── C. 实时更新在场 ──────────────────────────────────────────
         pp.chk('顶栏「实时更新」#bLive 可见', vis(pg, '#bLive') is True, str(vis(pg, '#bLive')))
-        pp.chk('打开页面自动弹出 #liveBox',
+        pg.ev("document.getElementById('bLive').click()")
+        time.sleep(0.4)
+        pp.chk('点顶栏入口能弹出 #liveBox',
                bool(pg.ev("document.getElementById('liveBox').open")),
                str(pg.ev("document.getElementById('liveBox').open")))
         pp.chk('弹窗标题是「实时更新」',
@@ -86,18 +99,13 @@ def main():
         pp.chk('弹窗里「模拟器地址」输入可见', vis(pg, '#liveSerial') is True, str(vis(pg, '#liveSerial')))
         pg.shot('live_open.png')
         pg.ev("document.getElementById('liveClose').click()")
-        time.sleep(0.3)
+        time.sleep(0.4)
         pp.chk('点关闭后弹窗收起', not bool(pg.ev("document.getElementById('liveBox').open")))
-        pp.chk('关闭后显示 #liveLanding 首屏', vis(pg, '#liveLanding') is True, str(vis(pg, '#liveLanding')))
-        landing = pg.ev("document.getElementById('liveLanding').textContent") or ''
-        pp.chk('首屏文案指向「实时更新」与旧流水线停用',
-               '实时更新' in landing and '停用' in landing, landing[:140])
-        pp.chk('首屏主按钮「打开实时更新」可见', vis(pg, '#liveOpen') is True, str(vis(pg, '#liveOpen')))
-        pg.shot('live_landing.png')
-        pg.ev("document.getElementById('liveOpen').click()")
-        time.sleep(0.3)
-        pp.chk('点「打开实时更新」能重新打开弹窗',
-               bool(pg.ev("document.getElementById('liveBox').open")))
+        pp.chk('关闭后仍停在旧主屏（不落回落地页）',
+               vis(pg, '#mainNow') is True and vis(pg, '#liveLanding') is False,
+               f"mainNow={vis(pg, '#mainNow')} liveLanding={vis(pg, '#liveLanding')}")
+
+        # ── D. 异常 ──────────────────────────────────────────────────
         pp.chk('全程无 JS 异常', not pg.exc, '; '.join(str(x) for x in pg.exc[:3]))
     finally:
         pg.close()
@@ -107,7 +115,7 @@ def main():
         for x in pp.FAILS:
             print('  - ' + x)
         return 1
-    print('\n[PASS] 控制台实时更新首屏判据全绿')
+    print('\n[PASS] 控制台首屏判据全绿（闸已拆 · 两层主屏不叠加 · 实时更新可开）')
     return 0
 
 

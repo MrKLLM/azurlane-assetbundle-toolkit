@@ -13534,4 +13534,35 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 
 **已排除的假设**：① 不是合成代码坏了——`STAGES` 里 paintings/spine/live2d/review 齐全，9.8.160 全量重建就是它们跑的；② 不是范围算不出来——范围必须来自批次自己的 plan.json，不能靠换入后再 diff。
 
-**涉及文件**：`scripts/update_pipeline.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_update_safety_guard.py`（改为守护拆闸后仍成立的四条）、`PROJECT_STATUS.md` §2.1、`docs/WORKFLOWS.md WF-90`。
+**涉及文件**：`scripts/update_pipeline.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_update_safety_guard.py`（改为守护拆闸后仍成立的四条）、`PROJECT_STATUS.md` §2.1、`docs/WORKFLOWS.md WF-90`
+
+## §259 拆闸后首屏两层主屏叠在一起：`.now{display:flex!important}` 压过 `#liveLanding{display:none}`（2026-12-17）
+
+**症状**：拆闸（§258）后打开控制台，旧五步主屏与「实时更新」落地页**同时显示**，两套大标题、说明、按钮互相压字；右侧五步索引也在。刷新无效，服务端与磁盘页面逐字一致。
+
+**根因**：不是样式缺失、也不是服务没重启，而是**优先级**。
+`panel_page.html` 第 714 行 `.now{display:flex!important;…}` 带 `!important`；
+隐藏落地页的规则写的是 `#liveLanding{display:none}`（**无** `!important`）。
+两者同属 author origin，`!important` 压过普通声明，与选择器特异性无关 —— ID 选择器在这里救不了。
+闸关着时看不出来：脚本挂了 `body.oldflow-off`，把旧主屏 `#mainNow` 用 `display:none!important` 藏掉，
+只剩落地页一个可见，所以"恰好正常"。闸一拆 `SAFE_SCOPE_BLOCKED=false` → 脚本直接 return →
+`oldflow-off` 不再挂上 → 隐藏规则失效的问题才暴露。
+
+**排查方法（可复用）**：静态查 CSS 平衡、注释配对、磁盘/线上 diff 全都显示"没问题"，因为它们查不出优先级。
+真正定位靠 CDP `CSS.getMatchedStylesForNode` 打印命中 `display` 的规则链：
+```
+article, aside, …, main, nav, …  :: block            (origin=user-agent)
+.now                              :: flex             (origin=regular)
+.now                              :: flex!important   (origin=regular)   ← 压死下面那条
+#liveLanding                      :: none             (origin=regular)
+```
+`getComputedStyle(#liveLanding).display` 返回 `flex` 而样式表里明明写着 `none` —— 这就是"被 !important 压过"的指纹。
+
+**修复**：
+1. `#liveLanding{display:none!important}`，并把 `body.oldflow-off #liveLanding{display:block}` 改为 `display:flex!important`（保持与 `.now` 同为 flex 布局）。
+2. 三处"旧五步流水线已停用"的注释与隐藏落地页里的旧文案改为与现状一致（闸已开、首屏是 `#mainNow`、实时更新在顶栏 `#bLive`）；落地页降级为"仅当闸重新关上时显示"。
+3. `scripts/diag/panel_live_probe.py` 重写：原 19 条断言的是"闸关着"（`oldflow-off` 在、旧主屏不可见、打开即自动弹窗），拆闸后必然全红；改为守护新事实，并**新增回归线「`#mainNow` 与 `#liveLanding` 不得同时可见」**——这条专门防本次事故复发。
+
+**验证**：`panel_live_probe.py` 16 条全绿（含互斥判据）；`check_page_js.py` 页面内嵌 JS 语法全过；截图 `.diag/panel_live/main_now.png` 确认首屏干净。面板须重启才加载新页面（静态文件按请求读盘，改完刷新即可，但进程内 `importlib.reload(update_pipeline)` 不影响 HTML）。
+
+**教训**：给"隐藏某元素"的规则加 `!important` 之前，先确认该元素所在类有没有带 `!important` 的 `display` 声明；凡是要靠"改一个布尔开关切换两套布局"的页面，必须有一条断言"两套布局不得同时可见"，否则开关一侧的失效会一直藏着。。
