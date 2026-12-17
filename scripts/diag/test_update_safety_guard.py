@@ -3,7 +3,7 @@
 
 2026-12-17 用户要求拆除 `SAFE_UPDATE_SCOPE_READY` 临时总闸（早期按防御性设想加的）。
 本文件随之从「闸是关的」改成守护**拆闸后仍然必须成立**的四条：
-① 闸确实开着；② 范围缺失/过期绝不能被当成「全量」；③ 旧式 `sync --apply` 拉包仍被拒；
+① 闸确实开着；② 范围缺失/过期绝不能被当成「全量」；③ 旧式 `sync --apply` 拉包路径已整体移除；
 ④ 实时更新换入后的范围清单必须两份一起写，且空批次不得冲掉已有清单。
 """
 import contextlib
@@ -47,10 +47,15 @@ class GuardTests(unittest.TestCase):
             with patch.object(up, 'fingerprint', return_value='bundles=1 deps=CHANGED'):
                 self.assertEqual(up.scope_state(False)[0], 'ok')
 
-    def test_old_sync_pull_still_refused(self):
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertFalse(up.st_pull({'pull'}))
-        self.assertFalse(up.RESULTS['pull']['ok'])
+    def test_old_sync_pull_path_is_gone(self):
+        """旧式 `sync --apply` 拉包已按用户要求整体移除（2026-12-17）。
+
+        不是"仍被拒"，是**路径不存在** —— 留着拒绝分支等于在界面上摆一个
+        签字后必然判红的死按钮（用户当天实测）。拉包只走「实时更新」。"""
+        self.assertFalse(hasattr(up, 'st_pull'))
+        self.assertNotIn('pull', [s.key for s in up.STAGES])
+        self.assertNotIn('mumu_sync', Path(up.__file__).read_text(encoding='utf-8')
+                         .split('def st_pull')[0].split('STAGES = [')[0])
 
     def test_scope_from_live_batch_writes_both_files(self):
         with tempfile.TemporaryDirectory() as td, patch.object(up, 'WORK', td), \

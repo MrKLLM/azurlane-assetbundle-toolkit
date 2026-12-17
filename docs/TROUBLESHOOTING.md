@@ -13530,11 +13530,38 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 1. `update_pipeline.SAFE_UPDATE_SCOPE_READY = True`、`panel_page.html` 的 `SAFE_SCOPE_BLOCKED = false`（两侧必须同步改）。
 2. 新增 `update_pipeline.scope_from_live_batch(paths, new, changed)`；`pipeline_panel._scope_from_batch(plan_id)` 从**已提交批次自己的 plan.json** 取 `AssetBundles/` 路径，落 `affected.txt` + `affected.meta`（不重新 diff 设备、不碰产物），实时更新 `apply` 成功后自动调用。
 3. 完成页新增「接着合成到对照图」：POST `/api/run` 跑 `deps,meta,paintings,spine,live2d,review`（只写临时区/只读），停在改前|改后对照图；换入正式区仍要 `--approve` 签字。
-4. 两道与闸无关的边界保持不动：`st_pull` 里旧式 `sync --apply` 的拒绝分支、`write_scope` 的"空清单不得覆盖非空清单"。
+4. 两道与闸无关的边界保持不动：`st_pull` 里旧式 `sync --apply` 的拒绝分支、`write_scope` 的"空清单不得覆盖非空清单"。（注：第 4 条的 `st_pull` 已于同日 §260 整体移除。）
 
 **已排除的假设**：① 不是合成代码坏了——`STAGES` 里 paintings/spine/live2d/review 齐全，9.8.160 全量重建就是它们跑的；② 不是范围算不出来——范围必须来自批次自己的 plan.json，不能靠换入后再 diff。
 
 **涉及文件**：`scripts/update_pipeline.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_update_safety_guard.py`（改为守护拆闸后仍成立的四条）、`PROJECT_STATUS.md` §2.1、`docs/WORKFLOWS.md WF-90`
+
+## §260 两个并列入口+一个必然失败的死按钮：拆闸后遗留的旧拉包路径（2026-12-17）
+
+**症状**：拆闸（§258）后首屏同时摆着顶栏「实时更新」和主屏主按钮「先查一遍」，用户问"点什么？这 UI 是不是有大问题？"。截图上还有「同时看设备差异」等同义入口。
+
+**根因**：拆闸时只放开了合成/导出，**特意保留了旧式 `sync --apply` 拉包的拒绝分支**（`st_pull` 第 661 行：签字即返回"旧版拉包缺少已绑定的安全计划和备份，暂不允许签字写入"）。理由是那条路径出过"范围被冲空、14 张立绘静默消失"的事故。但**界面上对应的按钮没删** —— 于是留下一个**签字后必然判红的死按钮**（「⚑ 拉进本地」），而真正能拉包的「实时更新」被降级成顶栏一个小按钮。
+
+**用户裁定**：不需要的旧路径**直接删掉**，不留"拒绝分支"。（原话："需要就放开，不需要还留着干嘛？"）
+
+**修复**：
+1. `update_pipeline.py`：**删除 `st_pull` 整个函数与 `STAGES` 里的 `pull` 阶段**；第 1 步改名 `接模拟器` → `确认输入在位`（`STEPS[1]`），现在 step 1 只剩只读 `preflight`。范围清单来源收敛为**唯一一个**：`scope_from_live_batch`（实时更新换入后从批次自己的 plan.json 落盘）。`scope_state`/`scope_or_stop` 里"第 1 步的 detect"文案改指「实时更新」。
+   - 安全性不降级：导出阶段仍由 `scope_or_stop` 把关，范围 missing/stale 一律判红停下，**绝不按全量兜底**（这条正是当年事故的防线，保留）。
+   - `mumu_sync.py` 本身保留（其它诊断在用），只是流水线不再调它。
+2. `panel_page.html`：重写 `askOf(nConnect)` 分支 —— 主按钮改为「打开实时更新　→」，删掉 `pull`/`pullcheck` 两个动作分派与 `VOYAGE_HINT['pull']`；`optionalIdle` 与卡点判断不再读 `statusOf('pull')`。
+3. **同屏同义按钮去重**：第一版改完仍有三个同义预检按钮（卡点 1 个 + 主按钮区 2 个）。卡点的 `(a,t)` 去重只能消掉字面相同的，所以改成**卡点不带 `recheck`**，预检统一由主按钮区提供且只给一个。
+4. 测试按新事实重写（它们原本断言"旧拉包仍被拒"）：
+   - `test_update_safety_guard`：`test_old_sync_pull_still_refused` → `test_old_sync_pull_path_is_gone`（断言路径**不存在**，不是"被拒"）。
+   - `test_mumu_safety_guard`：三条 `st_pull` 用例合并为 `test_legacy_pull_path_is_removed_from_pipeline`（17 条）。
+   - `test_pipeline_gating`：[7] 改为测"实时更新空批次不冲掉已有清单"；[10] 改为测"流水线不再碰设备"；[19] 改为测"范围不可用时导出判红、不刷旧路径"。
+   - `panel_live_probe`：新增 B2 组（主按钮指向实时更新 / 无「拉进本地」死按钮 / 同屏只有一个预检入口），共 21 条。
+
+**验证**：全门禁 14 项全绿（check_inputs / hygiene / deploy 15/15 / vendor 19/19 / page_js / gating 20 条 / mumu_guard 17 / update_guard 8 / safe_store 28 / publish 15 / journal 10 / mumu_live 13 / cfg_src 3 / strict_adb 13）；`panel_live_probe` 21 条全绿；截图 `.diag/panel_live/main_now.png`。
+
+**教训**：
+1. **"保留拒绝分支"不等于"安全"** —— 如果界面上对应的按钮还在，用户点进去只会拿到一句拒绝文案，那不是防线，是死路。要么放开，要么连按钮一起删。
+2. 删一条路径要同时改**四处**：服务端函数、阶段表、前端动作分派、以及**断言旧行为的测试**（第三处最容易漏，测试会替你把删掉的东西"记住"）。
+3. 同屏同义按钮的去除不能只靠字面去重 —— 按 `(a,t)` 去重只能消掉完全相同的文案，卡点与主按钮区各摆一个不同措辞的同义按钮就漏了。判据要写成"同屏同义入口 ≤ 1"。
 
 ## §259 拆闸后首屏两层主屏叠在一起：`.now{display:flex!important}` 压过 `#liveLanding{display:none}`（2026-12-17）
 

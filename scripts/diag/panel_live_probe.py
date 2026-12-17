@@ -9,6 +9,8 @@
   B. **两层主屏不得同时可见**（#mainNow 与 #liveLanding 互斥）——
      这是拆闸当天真实出过的事故：.now 带 display:flex!important，
      压过 #liveLanding{display:none}，两层文字叠在一起；
+  B2. **旧拉包死按钮已清除**：第 1 步主按钮指向「实时更新」，
+     页面上不许再有「拉进本地」（旧 st_pull 签字后必然判红）；
   C. 实时更新在场：顶栏 #bLive 可见；点它能弹出 #liveBox（标题「实时更新」），
      #liveCheck / #liveSerial 可见；关闭后不再自动弹回；
   D. 全程无 JS 异常。
@@ -83,6 +85,26 @@ def main():
         pp.chk('首屏不自动弹出 #liveBox',
                not bool(pg.ev("document.getElementById('liveBox').open")),
                str(pg.ev("document.getElementById('liveBox').open")))
+
+        # ── B2. 旧拉包死按钮已清除（2026-12-17 用户实测） ──────────────
+        # 第 1 步主按钮必须指向「实时更新」，且页面上不许再出现「拉进本地」
+        # （旧 st_pull 签字后必然判红，是个点了必失败的死按钮）。
+        cta = pg.ev("(()=>{const b=[...document.querySelectorAll('#mainNow button')]"
+                    ".filter(x=>x.offsetParent!==null).map(x=>x.textContent.trim());"
+                    "return JSON.stringify(b)})()") or '[]'
+        ctas = json.loads(cta)
+        pp.chk('第 1 步主按钮指向「实时更新」', any('实时更新' in t for t in ctas), cta)
+        pp.chk('页面上没有「拉进本地」死按钮', not any('拉进本地' in t for t in ctas), cta)
+        pp.chk('页面上没有「看设备上多了什么」等旧拉包入口',
+               not any('设备上多了什么' in t or '拉包' in t for t in ctas), cta)
+        # 同屏不许有多个同义预检按钮（2026-12-17 用户截图：卡点 1 个 + 主区 2 个）
+        pre_n = sum(1 for t in ctas if '预检' in t or '先查一遍' in t)
+        pp.chk('同屏只有一个预检入口（不许重复摆同义按钮）', pre_n <= 1, f'预检按钮 {pre_n} 个 :: {cta}')
+        pp.chk('第 1 步名称已改为「确认输入在位」',
+               '确认输入在位' in (pg.ev("document.getElementById('ask').textContent") or '')
+               or '确认输入在位' in (pg.ev("document.getElementById('railCur').textContent") or '')
+               or '确认输入在位' in (pg.ev("document.getElementById('stepsbar').textContent") or ''),
+               str(pg.ev("document.getElementById('stepsbar').textContent") or '')[:160])
         pg.shot('main_now.png')
 
         # ── C. 实时更新在场 ──────────────────────────────────────────

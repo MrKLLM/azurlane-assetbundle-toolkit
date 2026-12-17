@@ -330,7 +330,7 @@ class Stage:
 # 面板曾经打算自己抄一份分组表，抄了就会有「加了新阶段、界面把它藏起来」这种漂移。
 # step=0 的阶段会被界面显式标成「未归组」并判红，不静默丢弃。
 STEPS = {
-    1: ('接模拟器', '只读比对设备包 · 拉包需签字'),
+    1: ('确认输入在位', '只读预检权威输入 · 拉包走「实时更新」'),
     2: ('同步配置表', '解 sharecfg 与 scripts · 重发布权威元数据（写 inputs/ 需签字）'),
     3: ('重新导出', '源包重算 · 默认进暂存区'),
     4: ('看图对比', '出改前|改后总表 · 不写正式区'),
@@ -339,8 +339,9 @@ STEPS = {
 
 
 # 2026-12-17 用户明确要求拆除临时总闸：早期按防御性设想加的，一直卡住"实时更新 → 合成"
-# 的正常衔接。闸只放开**合成与导出**；换入正式区仍由各阶段的 `--approve` 签字单独把关，
-# 旧式 `sync --apply` 拉包（`st_pull` 里的拒绝分支）不动 —— 拉包统一走实时更新。
+# 的正常衔接。闸只放开**合成与导出**；换入正式区仍由各阶段的 `--approve` 签字单独把关。
+# 同日用户进一步要求"不需要的旧路径直接删掉"：旧式 `sync --apply` 拉包（`st_pull`）已整体移除，
+# 五步第 1 步只剩只读预检 —— **拉包统一走「实时更新」**，范围清单由 `scope_from_live_batch` 落盘。
 SAFE_UPDATE_SCOPE_READY = True
 RESULTS = {}
 
@@ -623,7 +624,12 @@ def st_preflight():
     return verdict('preflight', not bad, '权威输入与 vendor 全绿' if not bad else '红: ' + '; '.join(bad))
 
 
-# ---------------------------------------------------------- 2 pull（读档 + 可选换入）
+# ---------------------------------------------------------- 2 范围清单（由实时更新写入）
+# 2026-12-17 用户要求：不需要的旧路径直接删掉，不留"签字后必然被拒"的死分支。
+# 旧式 `sync --apply` 拉包（`st_pull`）已整体移除 —— 拉包统一走「实时更新」
+# （`mumu_live` / `live_bulk_replace`），范围清单由 `scope_from_live_batch` 从
+# **已提交批次自己的 plan.json** 落盘。导出阶段仍由 `scope_or_stop` 把关：
+# 没有清单就判红停下，绝不偷偷按全量兜底。
 def write_scope(paths, new, changed):
     """把"哪些源包变了"落成交付清单，并当场盖上**当前**输入指纹。
 
@@ -652,67 +658,6 @@ def write_scope(paths, new, changed):
                    'paths': len(ps), 'new': new, 'changed': changed,
                    'kept_from_prev': kept}, f, ensure_ascii=False)
     return len(ps)
-
-
-
-def st_pull(approved):
-    # 旧批准只表示同意覆盖，不绑定已核验的目标、设备与备份。
-    # 新计划/备份链验收前，不得启动旧式拉包，亦不许把旧范围伪装成本次签字。
-    if 'pull' in approved:
-        return verdict('pull', False, '旧版拉包缺少已绑定的安全计划和备份，暂不允许签字写入；'
-                                     '未读取设备或修改资产。')
-    os.makedirs(WORK, exist_ok=True)
-    lst = os.path.join(WORK, 'diff_paths.txt')
-    rc, so, se = run([PY, 'scripts/mumu_sync.py', 'diff', '--list-out', lst],
-                     timeout=1800, echo=['新增', '大小不一致', '本地独有', '合计', '写出'])
-    if rc != 0:
-        # 安全闸被触发不等同于设备离线：旧清单不能作为本轮完成证据，
-        # 更不能因为 scope_state('ok') 就把不完整检测伪装成绿灯。
-        if 'E_UNSAFE_DETECT' in (so + se):
-            return verdict('pull', False, '旧版差异检测不完整，安全同步尚未接入；'
-                                         '未生成本轮清单，未连接设备或拉包。')
-        # 失败原因优先取 stderr 的最后一行（traceback 的真正错误在那里），
-        # 别拿 stdout 的进度行「读取模拟器文件列表…」当原因。
-        err_lines = [x.strip() for x in se.splitlines() if x.strip()]
-        out_lines = [x.strip() for x in so.splitlines() if x.strip()]
-        why = (err_lines[-1] if err_lines else (out_lines[-1] if out_lines else f'rc={rc}'))[:160]
-        # 老范围只按包数量盖章，同尺寸覆盖/外部变更可能让它看似有效。
-        # 在可验证计划接入之前，任何扫描失败都不得靠旧范围续跑冒充本轮通过。
-        return verdict('pull', False, f'差异检查失败：{why}；本轮设备未核实，'
-                                      '旧范围不作为本次更新的通过依据。')
-    txt = so + se
-    m_new = re.search(r'新增[^\d]*(\d+)', txt)
-    m_dir = re.search(r'大小不一致[^\d]*(\d+)', txt)
-    new = int(m_new.group(1)) if m_new else -1
-    diff_n = int(m_dir.group(1)) if m_dir else -1
-    log(f'  diff: 新增 {new} / 大小不一致 {diff_n}')
-    open(os.path.join(WORK, 'sync_diff.txt'), 'w', encoding='utf-8').write(txt)
-    paths = [x for x in open(lst, encoding='utf-8')] if os.path.isfile(lst) else []
-    if not paths:
-        # **0 变更是合法状态，不是错误**：本地已经和设备一致（典型场景就是刚拉完包再点一次检查）。
-        # 上一版把它判红 ⇒ 整条线钉死在第 1 步，而且第 1 步刚才是绿的（diff rc=0），红得毫无道理。
-        mode, payload = scope_state(False)
-        n_stem = len(affected_stems(False) or [])
-        if mode == 'ok' and n_stem:
-            return verdict('pull', True,
-                           f'设备与本地一致（新增 0/变更 0）· 沿用上次 detect 的范围清单：'
-                           f'{len(payload)} 个源包 → {n_stem} 个皮肤 stem')
-        write_scope([], 0, 0)          # 非空的旧清单不会被它冲掉，见 write_scope 的注释
-        return verdict('pull', True, '设备与本地完全一致（新增 0/变更 0）⇒ 本轮没有要重算的东西；'
-                                     '要整库重算请命令行 --full')
-    n_scope = write_scope(paths, new, diff_n)
-    np_ = len(affected_stems(False) or [])
-    if 'pull' not in approved:
-        return verdict('pull', True, f'只读到 diff（新增 {new}/变更 {diff_n}）'
-                                     f'· 范围清单 {n_scope} 个源包 → {np_} 个皮肤 stem 已落盘'
-                                     f'· 未签字，请 --approve pull')
-    rc, so2, _ = run([PY, 'scripts/mumu_sync.py', 'sync', '--apply'], timeout=7200,
-                     echo=['完成', '失败', '合计', '进度'])
-    if rc == 0:
-        # 拉完包之后 bundles= 变了 ⇒ 同一份范围清单要重盖指纹，否则下一次跑会把它判成"过期"
-        write_scope(paths, new, diff_n)
-    return verdict('pull', rc == 0, f'sync --apply rc={rc}'
-                                    + (f'· 范围清单已按新指纹重盖（{np_} 个皮肤 stem）' if rc == 0 else ''))
 
 
 
@@ -878,11 +823,11 @@ def scope_state(full, fp=None):
 
       'full'    —— 显式 --full，payload=None
       'ok'      —— payload = 变更源包的相对路径清单（`AssetBundles/<top>/<file>`）
-      'missing' —— 从没跑过 detect（或清单没有配套的指纹戳）
+      'missing' —— 从没跑过实时更新（或清单没有配套的指纹戳）
       'stale'   —— 清单属于**另一批源包**（只比 `bundles=`，见 `bundles_of` 的注释）
 
     ⚠️ 这里**绝不把 missing/stale 当成"全量"**。上一版就是这个问题：`affected.txt` 从来
-    没有人生成（st_pull 只写了 affected.meta），这个函数一路返回 None，而 None 在下游的
+    没有人生成（旧 st_pull 只写了 affected.meta），这个函数一路返回 None，而 None 在下游的
     含义恰好是"全量" ⇒ 所谓增量静默变成全库重跑，`--plan` 还印着"增量：尚未 detect"
     让人以为范围是收窄的。宁可判红停下，也不许偷偷扩大写入面。
 
@@ -898,9 +843,9 @@ def scope_state(full, fp=None):
     if not os.path.isfile(p):
         # 只报文件名：别用 os.path.relpath(清单, ROOT)——WORK 落到别的盘符上会抛
         # ValueError: path is on mount 'C:', start on mount 'D:'
-        return 'missing', '没有 affected.txt（第 1 步的 detect 还没跑过）'
+        return 'missing', '没有 affected.txt（还没在「实时更新」里确认换入过任何一批）'
     if not os.path.isfile(mp):
-        return 'missing', 'affected.txt 没有配套的 affected.meta ⇒ 不知道它是哪次 detect 产的'
+        return 'missing', 'affected.txt 没有配套的 affected.meta ⇒ 不知道它是哪一批换入产的'
     try:
         meta = json.load(open(mp, encoding='utf-8'))
     except Exception as e:
@@ -948,7 +893,7 @@ def affected_stems(full, fp=None):
     """**面板在读这个函数名**（pipeline_panel.scope_safe），别改名。
 
     返回本次增量涉及的 stem 列表（各阶段去重后的并集）；None = 范围不可用
-    （显式 --full，或 detect 没跑 / 已过期）⇒ 面板显示"未算"。
+    （显式 --full，或还没在「实时更新」里换入过 / 清单已过期）⇒ 面板显示"未算"。
     """
     mode, payload = scope_state(full, fp)
     if mode != 'ok':
@@ -965,7 +910,7 @@ def scope_or_stop(key, full, top, main_only=False):
     mode, payload = scope_state(full)
     if mode in ('missing', 'stale'):
         return None, verdict(key, False, f'增量范围不可用：{payload}'
-                                        f' ⇒ 拒绝按全量兜底。先看第 1 步的 diff，'
+                                        f' ⇒ 拒绝按全量兜底。先在「实时更新」里确认换入一批，'
                                         f'真要做全量请命令行 --full')
     if mode == 'full':
         return None, None
@@ -1623,9 +1568,6 @@ STAGES = [
     Stage('preflight', '权威输入 / vendor / 依赖表在位性', 'read', lambda a, f: st_preflight(),
           'check_inputs×2 + fetch_gallery_vendor --check 退出码',
           step=1, writes='不写', est=2),
-    Stage('pull', '模拟器拉新包', 'live', lambda a, f: st_pull(a),
-          'diff 只读；sync --apply 写 files/',
-          step=1, writes='未签字只写清单 · 签字 files/AssetBundles', est=45),
     Stage('cfg.decrypt', '解 scripts32/64（www 四模式）', 'staged', lambda a, f: st_cfg_decrypt(f, a),
           '自带四组 64 位已知明文比对 + UnityPy 复验 + 产物须比输入新',
           step=2, writes='.diag/sharecfg_re/*.full.ab', est=120),
@@ -1765,7 +1707,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--plan', action='store_true', help='只读：打印阶段表与影响面，不跑任何东西')
     ap.add_argument('--approve', nargs='*', default=[], help='点名放行的 live 阶段')
-    ap.add_argument('--full', action='store_true', help='全量重跑（默认只跑 detect 出来的增量）')
+    ap.add_argument('--full', action='store_true', help='全量重跑（默认只跑「实时更新」换入那批的增量）')
     ap.add_argument('--only', default='', help='只跑这些阶段（逗号分隔，按声明顺序）')
     ap.add_argument('--force', action='store_true', help='忽略"本指纹已完成"缓存，staged 阶段重跑')
     a = ap.parse_args()

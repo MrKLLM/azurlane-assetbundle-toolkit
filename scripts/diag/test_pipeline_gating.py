@@ -328,7 +328,7 @@ def t_timeout_tree():
 
 
 def t_clean_diff():
-    print('\n[7] diff 报"0 新增 0 变更"：是合法状态，不许判红、更不许把已有清单冲空')
+    print('\n[7] 实时更新换入"空批次"：是合法状态，不许判红、更不许把已有清单冲空')
     def body(d):
         real = up.fingerprint
         up.fingerprint = lambda: 'bundles=1 deps=test'
@@ -336,31 +336,18 @@ def t_clean_diff():
             up.write_scope(['AssetBundles/painting/2b'], 1, 0)      # 先放一份有效清单
             before = open(os.path.join(d, 'affected.txt'), encoding='utf-8').read()
 
-            def empty_diff(argv, **kw):                              # 模拟"已拉完，再查一次没变化"
-                open(os.path.join(d, 'diff_paths.txt'), 'w', encoding='utf-8').close()
-                return 0, '== 新增（模拟器有，本地没有）: 0 个 ==\n== 本地独有: 0 个 ==', ''
-            old, up.run = up.run, empty_diff
-            try:
-                ok = up.st_pull(set())
-            finally:
-                up.run = old
-            v = up.RESULTS['pull']
-            ck('0 变更 → 判绿（不是红）', ok is True, str(v))
-            ck('0 变更 → 沿用上次清单而不是报"范围不可用"', '沿用上次 detect 的范围清单' in v['detail'],
-               v['detail'])
-            ck('0 变更 → affected.txt 内容一字未改（没被空清单冲掉）',
+            # 实时更新这批一个 AssetBundles 都没换入（只动了顶层文件）
+            n = up.scope_from_live_batch([], new=0, changed=0)
+            ck('空批次 → 沿用上次清单（write_scope 不让空清单覆盖非空）', n == 1, f'n={n}')
+            ck('空批次 → affected.txt 内容一字未改',
                open(os.path.join(d, 'affected.txt'), encoding='utf-8').read() == before)
 
             os.remove(os.path.join(d, 'affected.txt'))
             os.remove(os.path.join(d, 'affected.meta'))
-            old, up.run = up.run, empty_diff
-            try:
-                ok2 = up.st_pull(set())
-            finally:
-                up.run = old
-            v2 = up.RESULTS['pull']
-            ck('0 变更且本来就没清单 → 仍判绿并说"没有要重算的东西"',
-               ok2 is True and '没有要重算的东西' in v2['detail'], str(v2))
+            n2 = up.scope_from_live_batch([], new=0, changed=0)
+            ck('空批次且本来就没清单 → 落一份空清单，导出阶段会判红而不是偷偷全量',
+               n2 == 0 and up.scope_state(False, fp='bundles=1 deps=test')[0] == 'ok',
+               f'n2={n2}')
         finally:
             up.fingerprint = real
     tmp_work(body)
@@ -412,43 +399,33 @@ def t_freshness_key():
 
 
 def t_device_down():
-    print('\n[10] 模拟器没开：旧清单不能冒充本次设备验证')
+    print('\n[10] 流水线不再碰设备：任何阶段都不许调 mumu_sync / 不许写 files/')
     def body(d):
-        real = up.fingerprint
-        up.fingerprint = lambda: 'bundles=1 deps=test'
         rec = Rec()
 
-        def fail_run(argv, **kw):
+        def trap_run(argv, **kw):
             rec.calls.append([str(a) for a in argv])
-            return 1, '✗ 连不上模拟器（已扫端口 16384-16499）\n' \
-                      '    raise RuntimeError("ls 顶层失败: no devices")', ''
+            return 1, '✗ 连不上模拟器（已扫端口 16384-16499）', ''
+        old = up.run
+        up.run = trap_run
         try:
+            # 第 1 步现在只剩只读预检；导出阶段在范围不可用时判红停下。
+            # 两者都不该去连设备 —— 拉包只走「实时更新」（独立的 mumu_live 通道）。
             up.write_scope(['AssetBundles/painting/2b'], 1, 0)
-            old, up.run = up.run, fail_run
-            try:
-                ok = up.st_pull(set())
-            finally:
-                up.run = old
-            v = up.RESULTS['pull']
-            ck('设备不可达 + 旧清单存在 → 判红，不冒充本轮验证', ok is False, str(v))
-            ck('结论说明设备未核实，旧清单不作为通过依据',
-               '设备未核实' in v['detail'] and '旧范围不作为' in v['detail'], v['detail'])
-            ck('没试图跑 sync --apply（设备没开时绝不能去写 files/）',
-               not [c for c in rec.calls if '--apply' in c],
-               str(rec.calls))
+            ok, stop = up.scope_or_stop('paintings', False, 'painting', main_only=True)
+            ck('范围可用时不调任何外部命令', rec.calls == [], str(rec.calls))
+            ck('范围可用时给出 stem 清单', stop is None and ok == ['2b'], f'{ok} {stop}')
 
             os.remove(os.path.join(d, 'affected.txt'))
             os.remove(os.path.join(d, 'affected.meta'))
-            old, up.run = up.run, fail_run
-            try:
-                ok2 = up.st_pull(set())
-            finally:
-                up.run = old
-            v2 = up.RESULTS['pull']
-            ck('设备不可达且清单也不可用 → 判红，不把旧范围当本轮依据',
-               ok2 is False and '设备未核实' in v2['detail'], str(v2))
+            _, stop2 = up.scope_or_stop('paintings', False, 'painting', main_only=True)
+            d2 = up.RESULTS['paintings']['detail']
+            ck('范围不可用 → 判红停下，且全程没连设备', stop2 is False and rec.calls == [],
+               f'{stop2} calls={rec.calls}')
+            ck('判红文案指向「实时更新」而不是已删除的第 1 步 detect',
+               '实时更新' in d2, d2)
         finally:
-            up.fingerprint = real
+            up.run = old
     tmp_work(body)
 
 
@@ -769,30 +746,31 @@ def t_promote_staged():
 
 
 def t_pull_diff_failure_resume():
-    """扫描失败时不能用仅按包数盖章的旧清单冒充本轮设备验证。"""
-    print('\n[19] pull diff 失败：旧范围保留，但不能当成本轮检测通过')
+    """旧拉包路径已删；范围不可用时导出阶段必须判红，不许偷偷按全量兜底。
+
+    ⚠️ `scope_or_stop` 返回 `(todo, stop)`，`stop` 是 `verdict()` 的返回值（bool），
+    详情在 `up.RESULTS[key]['detail']` —— 别把 stop 当 dict 用。"""
+    print('\n[19] 范围不可用：导出阶段判红停下，不冒充通过、不刷旧路径')
     def body(d):
-        old_run, old_scope, old_stems = up.run, up.scope_state, up.affected_stems
+        old_scope, old_stems = up.scope_state, up.affected_stems
         try:
-            up.run = lambda *a, **k: (1, '读取模拟器文件列表...\n',
-                                      'RuntimeError: ls 顶层失败: device offline\n')
-            up.scope_state = lambda full: ('ok', ['AssetBundles/a', 'AssetBundles/b', 'AssetBundles/c'])
-            up.affected_stems = lambda full: ['skin_a', 'skin_b']
-            up.st_pull(set())
-            v = up.RESULTS['pull']
-            ck('设备不可达即使旧清单有效 ⇒ 判红', v.get('ok') is False, str(v)[:120])
-            ck('详情说明本轮未核实且不能把旧范围当依据', '设备未核实' in v.get('detail', '')
-               and '旧范围不作为' in v.get('detail', ''), v.get('detail', '')[:120])
-            ck('详情不再整段贴旧清单', "['AssetBundles/a'" not in v.get('detail', ''),
-               v.get('detail', '')[:80])
-            up.scope_state = lambda full: ('stale', [])
-            up.st_pull(set())
-            v2 = up.RESULTS['pull']
-            ck('清单也不可用时仍判红', v2.get('ok') is False, str(v2)[:120])
-            ck('红详情说明未核实且不刷旧路径', '设备未核实' in v2.get('detail', '')
-               and 'AssetBundles/a' not in v2.get('detail', ''), v2.get('detail', '')[:120])
+            up.scope_state = lambda full, fp=None: ('ok', ['AssetBundles/a', 'AssetBundles/b', 'AssetBundles/c'])
+            up.affected_stems = lambda full, fp=None: ['skin_a', 'skin_b']
+            _, stop = up.scope_or_stop('paintings', False, 'painting', main_only=True)
+            ck('范围 ok 时不判红', stop is None, str(stop)[:120])
+
+            up.scope_state = lambda full, fp=None: ('stale', [])
+            _, stop2 = up.scope_or_stop('paintings', False, 'painting', main_only=True)
+            d2 = up.RESULTS['paintings']['detail']
+            ck('清单过期 ⇒ 判红', stop2 is False, str(stop2)[:120])
+            ck('红详情指向「实时更新」而不是已删的第 1 步 detect', '实时更新' in d2, d2[:120])
+            ck('红详情不整段贴旧清单', "['AssetBundles/a'" not in d2, d2[:80])
+
+            up.scope_state = lambda full, fp=None: ('missing', '没有 affected.txt')
+            _, stop3 = up.scope_or_stop('paintings', False, 'painting', main_only=True)
+            ck('清单缺失也判红（绝不按全量兜底）', stop3 is False, str(stop3)[:120])
         finally:
-            up.run, up.scope_state, up.affected_stems = old_run, old_scope, old_stems
+            up.scope_state, up.affected_stems = old_scope, old_stems
     tmp_work(body)
 
 

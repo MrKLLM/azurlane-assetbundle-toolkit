@@ -4,7 +4,7 @@
 2026-12-17 用户要求拆除 `SAFE_UPDATE_SCOPE_READY` 临时总闸，本文件随之从
 「闸是关的」改为守护**拆闸后仍然必须成立**的边界：
 ① 闸确实开着、阶段可跑；② 范围缺失绝不被当成全量；
-③ 旧式 `sync --apply` 拉包与不安全 detect 仍被拒；④ 面板清理白名单与未知目标拒绝不变；
+③ 旧式 `sync --apply` 拉包路径已从流水线整体移除（`mumu_sync` 自身保留）；④ 面板清理白名单与未知目标拒绝不变；
 ⑤ 策略不可用时仍然 fail closed。
 """
 import contextlib
@@ -182,40 +182,18 @@ class LegacySafetyGuardTests(unittest.TestCase):
             self.assertIn('E_UNSAFE_DETECT', out.getvalue())
             self.assertEqual(target.read_text(encoding='utf-8'), 'original')
 
-    def test_pipeline_rejects_signed_pull_before_any_subprocess(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(pipeline, 'WORK', tmp), \
-                 patch.object(pipeline, 'run', side_effect=AssertionError('must not run')), \
-                 patch.object(pipeline, 'scope_state', side_effect=AssertionError('must not use old scope')), \
-                 contextlib.redirect_stdout(io.StringIO()):
-                result = pipeline.st_pull({'pull'})
-            self.assertFalse(result)
-            self.assertFalse(pipeline.RESULTS['pull']['ok'])
-            self.assertFalse((Path(tmp) / 'affected.txt').exists())
+    def test_legacy_pull_path_is_removed_from_pipeline(self):
+        """旧式 `sync --apply` 拉包已按用户要求整体移除（2026-12-17）。
 
-    def test_pipeline_does_not_treat_unsafe_detect_as_offline_resume(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(pipeline, 'WORK', tmp), \
-                 patch.object(pipeline, 'run', return_value=(2, 'E_UNSAFE_DETECT', '')) as run, \
-                 patch.object(pipeline, 'scope_state', side_effect=AssertionError('must not use old scope')), \
-                 contextlib.redirect_stdout(io.StringIO()):
-                result = pipeline.st_pull(set())
-            self.assertFalse(result)
-            self.assertFalse(pipeline.RESULTS['pull']['ok'])
-            self.assertEqual(run.call_count, 1)
-            self.assertNotIn('--apply', run.call_args.args[0])
-            self.assertFalse((Path(tmp) / 'affected.txt').exists())
-
-    def test_any_detect_failure_is_not_offline_success(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(pipeline, 'WORK', tmp), \
-                 patch.object(pipeline, 'run', return_value=(1, '', 'device offline')), \
-                 patch.object(pipeline, 'scope_state', side_effect=AssertionError('must not use old scope')), \
-                 contextlib.redirect_stdout(io.StringIO()):
-                result = pipeline.st_pull(set())
-            self.assertFalse(result)
-            self.assertIn('设备未核实', pipeline.RESULTS['pull']['detail'])
-            self.assertFalse((Path(tmp) / 'affected.txt').exists())
+        留着"签字后判红"的拒绝分支，等于在界面上摆一个必然失败的死按钮
+        （用户当天实测：主屏「拉进本地」点了只会拿到"暂不允许签字写入"）。
+        现在是**路径不存在**：五步第 1 步只剩只读 preflight，拉包只走「实时更新」。
+        `mumu_sync` 自身仍保留（其它诊断在用），只是流水线不再调它。"""
+        self.assertFalse(hasattr(pipeline, 'st_pull'))
+        self.assertNotIn('pull', [s.key for s in pipeline.STAGES])
+        step1 = [s.key for s in pipeline.STAGES if s.step == 1]
+        self.assertEqual(step1, ['preflight'])
+        self.assertEqual(pipeline.STEPS[1][0], '确认输入在位')
 
 
 if __name__ == '__main__':

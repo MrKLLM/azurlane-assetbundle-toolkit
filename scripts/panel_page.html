@@ -2300,8 +2300,8 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
 
   <h3>五步分别动什么</h3>
   <table><thead><tr><th>步骤</th><th>会动</th><th>不会动</th></tr></thead><tbody>
-    <tr><td>① 接模拟器</td><td>只读地列模拟器里的包，算出新增/变更清单</td>
-        <td>不下载任何东西（下载是 <code>pull</code> 的签字项，要它才写 <code>files/</code>）</td></tr>
+    <tr><td>① 确认输入在位</td><td>只读地查权威输入、vendor 与依赖表是否在位</td>
+        <td>不碰设备、不下载（<b>拉包走顶栏「实时更新」</b>，它才会写 <code>files/</code>）</td></tr>
     <tr><td>② 同步配置表</td><td>解 <code>scripts32/64</code> 与 <code>sharecfgdata</code>，重发布
         <code>inputs/gamecfg</code>（皮肤表 / 声优 / 台词 / {namecode} / 秘书舰语音）</td>
         <td>前三档只写 <code>.diag/sharecfg_re/</code>；<b>发布那一档要签字</b>才写 <code>inputs/</code>。
@@ -2931,13 +2931,13 @@ async function apiState(force){
   }
 }
 function stagesOf(n){ return (S.stages||[]).filter(s=>(s.step||0)===n); }
-/* preflight 是只读预检，不是第 1 步的交付物。pull 已经有结论（或后面步骤已经跑过）时，
+/* preflight 是只读预检，不是第 1 步的交付物。后面步骤已经跑过时，
    preflight 还没跑不该把待办锁回第 1 步 —— 否则第 1 步说「去第 2 步」、第 2 步说
-   「待办是第 1 步」，来回指（2026-11-12 用户截图）。它仍可在细节里单独跑。 */
+   「待办是第 1 步」，来回指（2026-11-12 用户截图）。它仍可在细节里单独跑。
+   2026-12-17：pull 阶段已移除，原先「pull 有结论就不挡路」的条件改为只看后续进度。 */
 function optionalIdle(s){
   if(!s || s.key!=='preflight' || statusOf(s.key)!=='idle') return false;
-  const pl=statusOf('pull');
-  return pl==='pass' || pl==='await' || hasProgressAfter(stepOfKey('preflight')||1);
+  return hasProgressAfter(stepOfKey('preflight')||1);
 }
 function activeStages(n){ return stagesOf(n).filter(s=>!optionalIdle(s)); }
 /* 后面的步骤已经有结论/在跑 ⇒ 前面"全 idle"的步骤只可能是上一轮做过、这一轮没复核
@@ -3001,7 +3001,7 @@ function fmtMem(mb){
   return mb>=1024 ? (mb/1024).toFixed(2)+' GB' : Math.round(mb)+' MB';
 }
 const VOYAGE_HINT={
-  preflight:'检查输入', pull:'读取设备差异 / 拉取新包',
+  preflight:'检查输入',
   'cfg.decrypt':'解密配置', 'cfg.lua':'导出配置表',
   'cfg.disk':'读取配置表', 'cfg.publish':'发布配置表',
   deps:'重建依赖表', meta:'重建舰船元数据', bg:'导出背景图',
@@ -3197,7 +3197,7 @@ function avoidRefresh(){
      正在跑 > 卡住了 > 等你签字 > 还没做 > 这一步过了
    13 个阶段各自的「写到哪儿 / 判据 / 上次结论」是**证据**，全在「细节」抽屉里；
    主屏只留决策：一句现状 + 一个动作 + 一行"点下去会发生什么"。 */
-const STEPNAME={1:'接模拟器',2:'同步配置表',3:'重新导出',4:'看图对比',5:'签字换入'};
+const STEPNAME={1:'确认输入在位',2:'同步配置表',3:'重新导出',4:'看图对比',5:'签字换入'};
 /* 勾选的"签字放行"必须**存在这里**，不能只存在 DOM 上：
    ① 卡片每 8 秒可能被重绘，勾就丢了；② 更要紧的是主按钮「重跑到待确认」以前
    **根本不读这些框**（只有卡片上的「单独跑」读），用户勾完按主按钮，发出去的
@@ -3317,17 +3317,20 @@ function askOf(n){
     b: stale
       ? ('盘上的配置源是 '+dsrc+'，inputs/gamecfg 里发布的是 '+dpub+'。'+
          '现在导出会拿旧表算舰名、阵营和语音，产物会对不上。同步配置表之后这道红会自己消。')
-      : (detailOf('preflight')+'。它是导出的前置条件；拉包不受影响，但导出前得先修好。'),
+      : (detailOf('preflight')+'。它是导出的前置条件；拉包走「实时更新」不受影响，但导出前得先修好。'),
     acts:(stale?[{a:'goto',to:nCfg,t:'▶ 去第 '+nCfg+' 步同步配置表',k:'pact mag'}]:[])
       .concat([{a:'recheck',t:'重查这道闸门',k:'link2'},
                {a:'detail',t:'看检查项',k:'link2'}])
   }:(!pf?{
     t:'还没查过导出的前置条件',
     b:'inputs/azdata、inputs/gamecfg 与画廊 vendor 是重导的唯一起点。先只读地查一遍，不写任何东西。',
-    acts:[{a:'recheck',t:'▶ 先查一遍',k:'pact mag'},{a:'detail',t:'看检查项',k:'link2'}]
+    /* ⚠️ 卡点里不摆预检按钮：主按钮区已经有一个「先查一遍预检」。
+       2026-12-17 用户截图里同屏出现三个同义按钮（卡点 1 个 + 主区 2 个），
+       按 (a,t) 去重只能消掉字面相同的，这里直接不给卡点带 recheck。 */
+    acts:[{a:'detail',t:'看检查项',k:'link2'}]
   }:null);
-  /* pull 已有结论时，预检没跑只是「可选复核」，不该再摆成挡路的卡点。 */
-  if(!pf && (stn('pull')==='pass' || stn('pull')==='await')) gate=null;
+  /* 后面步骤已有进度时，预检没跑只是「可选复核」，不该再摆成挡路的卡点。 */
+  if(!pf && hasProgressAfter(nConnect)) gate=null;
 
   /* 全部判绿时，第 1/2 步常常是"上一轮已做、这一轮没复核"（右栏显示 —）。
      以前主屏仍写"先确认权威输入还在位 / 从源包重解配置表"，会让人白跑一遍；
@@ -3346,46 +3349,25 @@ function askOf(n){
   }
 
   if(n===nConnect){
-    const pl=st.pull||{}, ps=stn('pull');
-    if(ps==='fail') return {eb, red:1, ask:'拉包没成功',
-      why:(pl.detail||'')+' 日志里有那行原因。',
-      gate, acts:[{a:'pullcheck',t:'▶ 再试一次',k:'pact mag'},
-                  {a:'detail',t:'看日志',k:'link2'}]};
-    if(ps==='idle' && !pf) return {eb, gate,
-      ask:'先确认权威输入还在位',
-      why:'检查必需输入与运行环境，不写文件。查完再看设备差异。',
-      acts:[{a:'recheck',t:'▶ 先查一遍',k:'pact mag'},
-            {a:'pullcheck',t:'同时看设备差异',k:'link2'}]};
-    if(ps==='idle') return {eb, gate,
-      ask: stale?'先接设备：看看多了什么':'看看模拟器上多了什么',
-      why: stale
-        ? '只读设备、算差异，不下载；确认要拉才签字写 files/。'
-        : '只读设备、算差异，不下载。',
-      acts:[{a:'pullcheck',t:'▶ 看设备上多了什么',k:'pact mag'},
-            {a:'detail',t:'看这 '+list.length+' 个阶段',k:'link2'}]};
-    if(ps==='await'){
-      const m=/新增 (\d+)\/变更 (\d+)/.exec(pl.detail||'');
-      return {eb, gate,
-        ask:'模拟器上有 '+nEm(+(m?m[1]:0))+' 个新包、'+nEm(+(m?m[2]:0))+' 个变更还没拉到本地',
-        why:'拉包会覆盖源包，旧版本无法恢复，因此需要签字。'+
-            (stale?'配置表还没对齐，但拉包不受影响。':''),
-        acts:[{a:'pull',t:'⚑ 拉进本地',k:'pact sign mag'},
-              {a:'pullcheck',t:'重算差异',k:'link2'}]};
-    }
-    const unreach=/设备不可达/.test(pl.detail||'');
+    /* 2026-12-17：旧式拉包（pull 阶段）已从服务端整体移除 —— 第 1 步不再碰设备。
+       拉包只能走「实时更新」；这一步只剩只读预检，主按钮直接指向它。
+       ⚠️ 不要在这里再摆「拉进本地」之类的按钮：旧 st_pull 签字后必然判红，
+       用户点了只会拿到一句"暂不允许签字写入"，是个死按钮（2026-12-17 用户实测）。 */
     const nx1=nextStepAct(1);
-    const opt=(!pf && !stale)?[{a:'recheck',t:'预检（可选）',k:'link2'}]:[];
+    /* 预检按钮只留一个：pf 没跑过时给一个，跑过就不给（同屏三个同义按钮是 2026-12-17 用户截图里的问题）。 */
+    const pre=(!pf && !stale)?[{a:'recheck',t:'先查一遍预检（只读）',k:'link2'}]:[];
     return {eb, gate,
-      ask: unreach?'设备没连上，先用本地已有的包':'包已经在本地了',
-      why: unreach?(pl.detail||'')+
-        (stale?' 配置表也还没对齐：导出前先去第 '+nCfg+' 步。':'')
-        : (stale?'但导出还开不了：配置表比源包旧，先去第 '+nCfg+' 步对齐。'
-                :nx1.why+(!pf?' 预检还没跑（只读，可选），不挡下一步。':'')+
-                 ' 拉包已完成，现在可以关闭模拟器；第 2~5 步只读本地源包。'),
+      ask: stale?'包已在本地，但配置表还没对齐':'包已经在本地了',
+      why: stale
+        ? '配置表比源包旧，导出前先去第 '+nCfg+' 步对齐。'
+        : (nx1.why+(!pf?' 预检还没跑（只读，可选），不挡下一步。':'')+
+           ' 要更新资产请用顶栏「实时更新」；第 2~5 步只读本地源包，模拟器可以关。'),
       acts: stale
         ? [{a:'goto',to:nCfg,t:'▶ 去第 '+nCfg+' 步同步配置表',k:'pact mag'},
            {a:'detail',t:'看这 '+list.length+' 个阶段',k:'link2'}]
-        : [nx1.act,{a:'pullcheck',t:'再算一遍差异',k:'link2'},...opt]};
+        : [{a:'live',t:'打开实时更新　→',k:'pact go'},
+           ...pre,
+           {a:'detail',t:'看这 '+list.length+' 个阶段',k:'link2'}]};
   }
 
   if(n===nCfg){
@@ -3626,7 +3608,7 @@ function render(){
     vn.hidden = step===cur;
     if(step!==cur){
       /* 说清"你在看哪"和"该去哪儿"。不要写"只读预览"——切到别的步骤，
-         那一步的按钮仍然能按（第 1 步在配置表过期时也能拉包）。 */
+         那一步的按钮仍然能按。 */
       vtx.innerHTML = '你在看第 '+step+' 步 · <b>'+esc((steps[String(step)]||[])[0]||'')+
         '</b>（按钮照样能按）　'+
         (allStagesPass() ? ('这一轮的阶段已全部判绿；结果在第 '+cur+' 步')
@@ -3654,11 +3636,11 @@ function render(){
     A.red=0; A.gate=null;
     /* 大字只写「正在跑 · 当前阶段」，别把整串 argv 标签糊成六行大字。 */
     A.ask='正在跑 · '+esc((G&&G.stage_title)||(S.running.label||'').replace(/^单阶段：/,'').split(' + ')[0]||'');
-    A.why='完整日志点「细节」。第 1 步拉包完成后即可关闭模拟器；第 2~5 步只读本地源包。';
+    A.why='完整日志点「细节」。第 2~5 步只读本地源包，模拟器可以关。';
     A.acts=[{a:'detail',t:'看实时日志',k:'pact mag'}];
     A.foot='已有任务运行中，请等待完成。';
   }else if(step>=2){
-    A.foot=(A.foot?A.foot+' ':'')+'模拟器可关：第 1 步拉包完成后，第 2~5 步都只读本地源包。';
+    A.foot=(A.foot?A.foot+' ':'')+'模拟器可关：第 2~5 步都只读本地源包。';
   }
   /* 跨步的红不许被"本步挺好"盖掉：一次只暴露下一步是对的，但"另有 N 步判红"必须说一句 ——
      2026-10-01 用户就是在这里迷路的：regress 红着（真因是画廊服务器没起），
@@ -3949,8 +3931,6 @@ function actStages(a){
   const byStep=n=>stagesOf(n).map(s=>s.key);
   switch(a){
     case 'recheck':   return ['preflight'];
-    case 'pullcheck': return ['pull'];
-    case 'pull':      return ['pull'];
     case 'cfgsync':   return byStep(stepNo('cfg.publish',2));
     case 'export':    return byStep(stepNo('paintings',3));
     case 'staged':    return ['paintings','spine','live2d'];
@@ -3973,13 +3953,6 @@ function ctaRun(a, to){
   if(a==='bglabel') return void openBgLabel();
   if(a==='override') return void openOverrides();
   if(a==='diff'||a==='recheck') return post({stages:['preflight']},{label:'重查闸门'});
-  if(a==='pullcheck') return post({stages:['pull']},{label:'看设备差异'});
-  if(a==='pull'){
-    openSign({keys:['pull'], what:'第 1 步：从模拟器拉包',
-      note:'拉包会写入 files/AssetBundles；覆盖后旧版本无法恢复，因此需要签字。',
-      onOk:()=>post({stages:['pull'],approve:['pull'],force:force},{label:'拉包'})});
-    return;
-  }
   if(a==='cfgsync'){
     const keys=actStages('cfgsync'), live=liveOf(keys);
     /* 恒 `force`：cfg.disk 是 staged 档、会被"同指纹已完成"缓存跳过，
