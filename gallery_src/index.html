@@ -530,6 +530,11 @@ header > .ctl.pagenav{order:3;display:flex;align-items:center;gap:8px;margin-lef
   padding:5px 11px;border-radius:7px;color:var(--txt2)}
 .pagenav .opt button::before{display:none!important}
 .pagenav .opt button:hover{background:color-mix(in srgb,var(--panel) 86%,transparent);color:var(--txt)}
+.pagenav .opt button.on{background:transparent;color:var(--txt);font-weight:700;box-shadow:none;position:relative}
+.pagenav .opt button.on:hover{background:transparent}
+.pagenav .opt button.on::after{content:'';position:absolute;left:12px;right:12px;bottom:2px;
+  height:1.5px;background:var(--pop);border-radius:1px}
+.pagenav .opt button.on::before{display:none!important}
 header > .ctl:has(#search){order:4;position:relative;flex:0 1 auto}
 header > .ctl:has(#search)::before{content:'⌕';position:absolute;left:10px;top:50%;
   transform:translateY(-54%);font-size:15px;line-height:1;color:var(--dim);pointer-events:none}

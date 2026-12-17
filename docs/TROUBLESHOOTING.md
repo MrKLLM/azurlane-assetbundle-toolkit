@@ -13516,4 +13516,6 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 
 **已排除的假设**：不是 `--ch-red` 新值太浅（对比实测 5.5+，只是底色量空）；不是探针缓存旧页面（served bytes == 正本、`payload` 每次重取）；不是 `theme.css` token 未生效（`--brand`/`--ease-ios` 探针同段均 PASS）。
 
-**涉及文件**：`gallery_src/bgm_chart.css`、`gallery_src/theme.css`、`scripts/diag/bgm_page_probe.py`（只读判据未改）、`docs/WORKFLOWS.md WF-91`。
+**补记（同一文件并行 Edit 会互相覆盖）**：本轮把 `PROJECT_STATUS.md` 的 4 处替换写在同一条消息的多个 Edit 调用里，4 个都回 `success`，实际只有最后落盘的 1 处进了提交（`git show HEAD:PROJECT_STATUS.md` 逐行核对才发现；同批 `index.html` 的 3 个 Edit 也丢了 `.pagenav .opt button.on` 那一条，截图里只是「看起来还行」没暴露）。⇒ 同一个文件的多处改动必须**一次一处、改完读回/核对 blob**；commit message 里声称改了哪几行之前用 `git show <sha>:文件` 验证（AGENTS 已有此规）。漏掉的两处已另起提交补齐。
+
+**涉及文件**：`gallery_src/bgm_chart.css`、`gallery_src/theme.css`、`gallery_src/index.html`、`scripts/diag/bgm_page_probe.py`（只读判据未改）、`docs/WORKFLOWS.md WF-91`、`PROJECT_STATUS.md`。
