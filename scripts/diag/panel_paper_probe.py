@@ -2,6 +2,15 @@
 # -*- coding: utf-8 -*-
 """panel_paper_probe.py — 纸本控制台的界面验收（2026-10-17 版面）。
 
+⚠️ 2026-12-17 起控制台首屏已改为「实时更新」：`SAFE_SCOPE_BLOCKED` 时旧五步主屏 / 步骤栏 /
+写入按钮被隐藏（body.oldflow-off），本文件判的五步主屏、签字单、清理中心、悬停等前提**已不存在**。
+新版面验收命令：
+
+    py -3 scripts/diag/panel_live_probe.py --port 8790
+
+要强行重跑这份旧探针（例如考古），设 `PANEL_PAPER_LEGACY=1`。
+以下为 2026-10-17 版本的原始说明（历史对照）：
+
 上一版 `panel_ui_probe.py` 判的是「夜航星野 + 海军蓝 + 指针光效」那套版面；
 2026-10-17 用户改判为纸本控制台（暖纸 / 墨 / 朱砂 / 苔绿 / 零玻璃 / 零星野），
 旧探针里的星点密度、背景显影、指针光效等判据已失去前提，保留作历史对照。
@@ -624,6 +633,12 @@ def run_copy_probe(pg):
 
 
 def main():
+    if os.environ.get('PANEL_PAPER_LEGACY') != '1':
+        print('[NOTICE] 本探针对应已退役的「五步主屏」纸本控制台版面'
+              '（2026-12-17 起首屏改为实时更新，旧流程按钮已隐藏）。')
+        print('         新版面请用: py -3 scripts/diag/panel_live_probe.py --port 8790')
+        print('         要考古重跑旧探针: set PANEL_PAPER_LEGACY=1')
+        return 0
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8790)
     ap.add_argument('--cdp', type=int, default=8891)

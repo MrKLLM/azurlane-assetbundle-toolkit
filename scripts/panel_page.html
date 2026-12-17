@@ -1824,6 +1824,12 @@ body.calm #liveBox,body.calm #liveBox *,body.calm #liveBox::backdrop{animation:n
 @media(max-width:560px){#liveSteps{display:none}#liveBox #liveReview{justify-content:space-between}#liveBox #liveCode{width:105px}#liveBox #livePick button{padding-inline:6px!important}#liveBox #liveNone{padding:0!important}.lv-basket{gap:5px}.lv-columns{margin-right:0}.lv-rail-note{display:none}}
 @media(max-height:680px){#liveBox,#liveBox[data-view]{height:98dvh}.lv-head{padding-block:7px}.lv-seal{width:36px}.lv-brand small{display:none}.lv-bar{padding-block:7px}.lv-subbar{margin-bottom:5px}#liveBox #liveHistory{padding-block:4px}#liveBottom,#liveReview{padding-block:7px}#liveSummary{padding-block:5px}.lv-config{padding-block:12px}}
 @media(max-height:510px){#liveBox{overflow:auto}#liveWork{min-height:400px}.lv-scroll{min-height:340px}}
+/* 2026-12-17：旧五步流水线（update_pipeline）已停用 → 脚本在 SAFE_SCOPE_BLOCKED 时给 body 加 oldflow-off，
+   首屏换成「实时更新」入口（旧的步骤栏 / 主屏 / 死按钮都不再出现在用户面前）。 */
+#liveLanding{display:none}
+body.oldflow-off #mainNow,body.oldflow-off #runline,body.oldflow-off #stepsbar,body.oldflow-off .kbd{display:none!important}
+body.oldflow-off #liveLanding{display:block}
+body.oldflow-off #bNew,body.oldflow-off #bBgLabel,body.oldflow-off #bClean,body.oldflow-off #bScan{display:none!important}
 </style></head><body>
 <dialog id="liveBox" data-view="start" aria-labelledby="liveTitle">
   <div class="lv-head">
@@ -1959,7 +1965,7 @@ body.calm #liveBox,body.calm #liveBox *,body.calm #liveBox::backdrop{animation:n
 <div id="warn" class="warn"></div>
 
 <!-- 主屏：一句话 + 一个行动。整页只回答"现在该做什么"。 -->
-<main class="now">
+<main class="now" id="mainNow">
   <div id="viewnote" class="viewnote" hidden>
     <span id="viewnoteTx"></span>
     <button id="bBackCur" type="button" class="link2">去待办步骤</button>
@@ -1977,6 +1983,16 @@ body.calm #liveBox,body.calm #liveBox *,body.calm #liveBox::backdrop{animation:n
        以前点了「再查一次」界面一声不响，用户只能猜它到底跑没跑。 -->
   <p class="receipt" id="receipt" role="status" aria-live="polite" hidden></p>
   <p class="foot" id="scopeNote"></p>
+</main>
+
+<!-- 2026-12-17：SAFE_SCOPE_BLOCKED 时的首屏 —— 只指向能真正写入的「实时更新」。
+     旧五步流水线的按钮全部被总闸挡住，不再占首屏（见样式里的 body.oldflow-off）。 -->
+<main class="now" id="liveLanding" aria-label="实时更新入口">
+  <p class="eyebrow"><i></i><span>实时更新 · LIVE UPDATE</span></p>
+  <h2 class="ask">把游戏里的新内容<br>核对、挑选、换进来。</h2>
+  <p class="why">打开「实时更新」：检查模拟器里的新内容 → 挑选 → 下载核验 → 确认换入。每一批都留备份与事务，可撤销最近一次。</p>
+  <div class="do"><button type="button" class="pact" id="liveOpen">打开实时更新 →</button></div>
+  <p class="foot on">旧的五步流水线（update_pipeline）已停用，只保留只读预检；写入与发布一律走「实时更新」。</p>
 </main>
 
 <!-- 运行中那一行：阶段 N/M + 现在在跑哪一档 + 已用/剩余（只在真在跑时出现） -->
@@ -5718,4 +5734,17 @@ window.__probe={stop(){ if(pollT){ clearInterval(pollT); pollT=null; } },
                 avoid(){ return (ST.avoid||[]).length; }};
 window.ST=ST; window.SPR=SPR; window.SPRG=SPRG; window.BG=BG;
 window.panelState=()=>S;
+/* 2026-12-17：旧五步流水线停用 → 首屏只留实时更新。
+   1) body.oldflow-off 隐藏旧步骤栏/主屏/写入死按钮，显示 #liveLanding；
+   2) 打开控制台即自动弹出「实时更新」窗口；关掉后落回 #liveLanding 的「打开实时更新 →」入口。 */
+(function(){
+  if(typeof SAFE_SCOPE_BLOCKED==='undefined'||!SAFE_SCOPE_BLOCKED) return;
+  document.body.classList.add('oldflow-off');
+  var op=document.getElementById('liveOpen');
+  if(op) op.addEventListener('click',function(){document.getElementById('bLive').click();});
+  setTimeout(function(){
+    try{var box=document.getElementById('liveBox');
+      if(box && !box.open) document.getElementById('bLive').click();}catch(e){}
+  },150);
+})();
 </script></body></html>

@@ -561,7 +561,7 @@ def refresh_states():
             # 进程没了就是结束了。`--plan` 这类不打印「汇总」的正常结束也算 done，
             # 只是用 clean 记下有没有看到收尾行 —— 别把它误标成失败，那会让人以为跑挂了。
             r['state'] = 'done'
-            r['clean'] = bool(finished or '要签字的 live 档' in tail or '[PASS]' in tail)
+            r['clean'] = bool(finished or '要签字的 live 档' in tail or '[PASS]' in tail or '全绿' in tail)
             r['ended'] = time.strftime('%Y-%m-%d %H:%M:%S')
             changed = True
     if changed:

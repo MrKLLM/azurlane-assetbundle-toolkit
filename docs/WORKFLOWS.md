@@ -6215,3 +6215,16 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **涉及文件**：`scripts/diag/rebuild_gallery_local.py`、`scripts/diag/live_bulk_replace.py`、`scripts/diag/config_chain.py`、`scripts/diag/cab_alias_scan.py`、`scripts/diag/raw_refresh_paths.py`、`scripts/compose_paintings_v2.py`、`scripts/mumu_live.py`、`scripts/extract_spine_v2.py`、`scripts/update_pipeline.py`、`tools/sharecfg_re/{46,49,50,51}_*.py`、`gallery_src/{index,cg_export}.html`、`gallery_src/vendor/spine/*`、`docs/TROUBLESHOOTING.md §252/§253`、`.diag/rebuild-gallery/state.json`、`.diag/live-bulk/{config-v2,gallery,rest}.json`、`Output/_OLD_bak/pre_rebuild_20261215/`。
 
 > **2026-12-17 完结（C 阶段已续跑到底）**：82 前缀 + 3 顶层文件全 done，累计 103 批 / 应用 614 包 / gallery 2240 资产（另 content-identical 13,507、texture-pixels-only 490 按策略跳过）；无未完成事务。★ 续跑教训：WorkBuddy 的 safe-delete 垫片把 `os.unlink` 改道回收站，`store_one` 新增文件 `os.link+unlink` 停在 nlink=2 → `unsafe_hardlink`（现场修复与清环境续跑法见 §256）；已加固：`_install_new` 在 Windows 改用 `os.rename`（不再靠 unlink 降 nlink），`test_mumu_safe_store` 28 tests 在默认带垫片环境也全绿；本轮所有门禁在清过垫片环境、经 `py.exe` 启动下重跑。`live_bulk_replace.py` 在最后一批覆盖全部 pending 时直接收尾、不再多余 check；脱离进程跑 ADB 弹窗/被杀见 §255。
+
+
+### WF-90: 控制台首屏改「实时更新」——旧五步流水线退场 + 探针换代（2026-12-17）
+
+**判据**：`SAFE_SCOPE_BLOCKED`（= `update_pipeline.SAFE_UPDATE_SCOPE_READY=False`）期间，控制台首屏只提供能真正写入的「实时更新」：页面加载 → `body.oldflow-off` 隐藏旧五步主屏/步骤栏/`#bNew`/`#bBgLabel`/`#bClean`/`#bScan` → 自动弹出 `#liveBox`（`py -3 scripts/diag/panel_live_probe.py --port 8790` 19 条全绿）；关掉弹窗落回 `#liveLanding`（主按钮→重开弹窗）。
+
+**做法**：`panel_page.html` ① `</style>` 前追加 `body.oldflow-off` 规则 + 一句 `<main id="liveLanding">`；② 旧 `<main class="now">` 加 `id="mainNow"` 供隐藏；③ 脚本末加 IIFE：`SAFE_SCOPE_BLOCKED` 时加类、绑 `#liveOpen`→`#bLive` click、150ms 后自动 `showModal()`。**不改后端门禁**（`_writes_allowed`/`ensure_gallery` 的 blocked 分支仍被 `test_mumu_safety_guard` 断言，保持 False 语义）。顺带修 `pipeline_panel.py` runs 的 `clean` 标记：`全绿` 也算收尾行（preflight 日志末尾是「✅ preflight…全绿」，原先被标 `clean:false`）。
+
+**探针换代**：`panel_paper_probe.py`（判旧五步版面）→ 默认打印 NOTICE 并 exit 0，`PANEL_PAPER_LEGACY=1` 才跑（同 10-17 `panel_ui_probe` 退役先例）；新 `panel_live_probe.py` 复用 `Pg/start_panel`，判：oldflow-off 类、`#mainNow/#stepsbar` 与 4 个死入口不可见、自动弹窗（标题/检查按钮/模拟器地址）、关闭→landing→`#liveOpen` 重开、无 JS 异常；截图落 `.diag/panel_live/`。
+
+**踩坑**：`Pg.shot` 用的是 `panel_paper_probe` 模块的 `OUT` 全局 → 新探针要 `pp.OUT = OUT` 才把截图落到自己的目录；页面 JS 改动先跑 `scripts/diag/check_page_js.py`（node --check），整页语法坏掉页面只会停在「正在读盘…」。
+
+**涉及文件**：`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/panel_live_probe.py`、`scripts/diag/panel_paper_probe.py`、`docs/WORKFLOWS.md`。
