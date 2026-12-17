@@ -1,7 +1,7 @@
 ---
 name: unity-assetbundle-painting-restore
 description: Unity AssetBundle 立绘数据驱动还原流程（以碧蓝航线项目为蓝本）。当需要从 Unity 游戏的 AssetBundle 中还原静态立绘（多层 UI 合成）、提取 Spine 动态立绘、解析 PPtr 依赖关系定位 Mesh/Sprite，或排查还原结果"颠倒/比例错/层错位/黑洞/脸部白块/头部发黑/贴遮挡条"类系统性坐标、画框与图层问题时使用。触发词：立绘还原、立绘合成、AssetBundle 立绘、Spine 提取、PPtr、externals、CAB、跨包解析、SerializedFile 多个、图层错位、比例不对、颠倒、黑洞、画框、脸部白块、白脸洞、face 槽、paintingface、mRawSpriteSize、m_IsActive、关闭图层、激活位、头部发黑、遮挡条、NOT ABLE TO DISPLAY、覆盖率扫描、重跑、影响面扫描。触发词（3D 侧）：跨包 PPtr、assets_file 带下划线、ObjectReader.assetsfile 为 None、.sharedAssets、resS 不是 SerializedFile、externals 下标 ±1、pptr.deref、CAB 索引现扫、unity default resources 内置外链、激活态过滤、m_TexEnvs、材质外链 PPtr、externals 内层 CAB、submesh、glTF 装配、GLB 回读断言、变异红路径、恒 0 假读数、蒙皮权重、BlendWeight、BlendIndices、m_VertexData、m_DataSize 是 bytes、m_Streams 恒空、m_Skin 字段不存在、compressedMesh 假信号、m_BindPose、反解顶点布局、三重自证、权重和等于1、每顶点骨数、glTF 装配前置。
-version: 1.13.15
+version: 1.13.16
 ---
 
 # Unity AssetBundle 立绘数据驱动还原
@@ -488,7 +488,7 @@ MAD 分不开"该替换/不该替换"，两者数值重叠。这条写进了常�
 - **全量重建编排**：`scripts/diag/rebuild_gallery_local.py --phase export|publish`：逐阶段状态落 `.diag/rebuild-gallery/state.json`；立绘 Popen 池每批成功后落盘 `paintings_done`，失败要同时终止其他 worker、删除旧 PNG、结尾检查 `paintings_failed` 非空即抛（否则残留旧 PNG 会掩盖失败）；Live2D 的 `extract_motions` 对空 clip（如 `effect`）exit 1 但 `[SUMMARY] 模型 1/1` 完整，按旧生产判据放行并在日志保留提示。
 - **运行时可升级也会卡重建**：9.8.160 的 spinepainting 是 Spine 4.3.23/4.3.26；旧 3.8 `spine-all.js` 解析不了，CG 会 248/248 失败。见 `spine-web-runtime-integration` §15 的 4.3 API 映射（`getAppliedPose().getAttachment()`、`setupPoseSlots/Bones`、`TextureAtlas` 后挂页纹理、`computeWorldVertices` 新签名、`SceneRenderer.drawSkeleton(skeleton)` 第二参已变 `slotRangeStart`）。
 - **验收**：样本图必须逐张看（单页/多页/多层各一）；主要 gate 是发布后的 `check_inputs.py gamecfg`、`deploy_gallery.py --check`、`fetch_gallery_vendor.py --check`、`check_diag_hygiene.py` 与 `test_pipeline_gating.py`；完整实跑与判据见 `docs/TROUBLESHOOTING.md §252/§253`、`docs/WORKFLOWS.md WF-89`。
-- **WorkBuddy safe-delete 垫片会让「新增文件」安装报 `unsafe_hardlink`**（2026-12-17，§256）：工具环境带 `CODEBUDDY_SESSION_ID` 时 `PYTHONPATH` 的 `sitecustomize.py` 把 `os.unlink` 改道回收站，`store_one` 的 `os.link(temp,target)+os.unlink(temp)` 令 target 留 nlink=2（回收站同 inode `$R….dsh-safe-*`）。现场：删该 `$R`/`$I` → `mumu_publish.rollback(root, plan_id)`（`phase=undo`→`undone`）→ 删空的 `asset_updates/<plan>/`；续跑要 `unset CODEBUDDY_SESSION_ID CLAUDE_SESSION_ID PYTHONPATH`、`CODEBUDDY_SAFE_DELETE_ENABLED=0` 并**经 `py.exe` 启动**（清环境下直启 `python.exe` 仍被改道）；本机 PowerShell `Start-Process` 还会因 `PATH`/`Path` 大小写重复键失败，改用宿主后台任务跑中间启动器。
+- **WorkBuddy safe-delete 垫片会让「新增文件」安装报 `unsafe_hardlink`**（2026-12-17，§256）：工具环境带 `CODEBUDDY_SESSION_ID` 时 `PYTHONPATH` 的 `sitecustomize.py` 把 `os.unlink` 改道回收站，`store_one` 的 `os.link(temp,target)+os.unlink(temp)` 令 target 留 nlink=2（回收站同 inode `$R….dsh-safe-*`）。现场：删该 `$R`/`$I` → `mumu_publish.rollback(root, plan_id)`（`phase=undo`→`undone`）→ 删空的 `asset_updates/<plan>/`；续跑要 `unset CODEBUDDY_SESSION_ID CLAUDE_SESSION_ID PYTHONPATH`、`CODEBUDDY_SAFE_DELETE_ENABLED=0` 并**经 `py.exe` 启动**（清环境下直启 `python.exe` 仍被改道）；本机 PowerShell `Start-Process` 还会因 `PATH`/`Path` 大小写重复键失败，改用宿主后台任务跑中间启动器。已加固：`mumu_safe_store._install_new` 在 Windows 用 `os.rename(temp,target)`（目标存在→`FileExistsError`→`target_appeared`），不再靠 unlink 降 nlink（POSIX 仍 link+unlink）；默认带垫片环境跑 `test_mumu_safe_store` 28/28。
 
 ## 完成收尾
 

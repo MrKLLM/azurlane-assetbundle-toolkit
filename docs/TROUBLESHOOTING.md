@@ -13488,6 +13488,8 @@ resize 重新 fit，空白/Esc/关闭按钮退出。验收必须同时检查 fit
 3. 本机 PowerShell 工具里 `Start-Process` 会因环境块大小写重复键（`PATH`/`Path`、`HTTP_PROXY`/`http_proxy`）抛「已添加了具有相同键的项」；WMI/CIM 创建进程被安全策略拦；最终用宿主托管后台任务跑中间启动器（`subprocess.Popen` 清环境 + `C:\Windows\py.exe -3 -u -B`），45 前缀 / 33 分 47 秒收完。
 4. 该环境下的所有门禁（tests/检查）也要同样以清环境 + `py` 启动跑，否则测试里的临时文件删除会进回收站。
 
+**已加固（2026-12-17）**：`mumu_safe_store.store_one` 的新增文件安装抽成 `_install_new(temporary, target)`——Windows 用 `os.rename(temporary, target)`（目标存在天然抛 `FileExistsError` → 仍映射 `target_appeared`），不再 `os.link` 后 `os.unlink` 硬链临时文件，删除改道层无从制造 nlink=2；POSIX 仍保留 link+unlink（`rename` 会覆盖）。`test_mumu_safe_store.py` 改为按平台 patch 安装原语并新增平台无关 fn（28 tests）；同在**未清垫片的默认工具环境**下跑 `py -3 -B scripts/diag/test_mumu_safe_store.py` 也 28/28 OK（旧实现此处会 `unsafe_hardlink`）。
+
 **已排除的假设**：① 不是 `store_one`/`mumu_publish` 逻辑 bug——同一代码前一晚已成功跑 45 批；② 不是 NTFS 真残留硬链——回收站影子与目标同 inode；③ 不是装错/解包失败——`item/` 在干净环境下一次通过（applied 36 / gallery 121）。
 
-**涉及文件**：`scripts/mumu_safe_store.py`（未改）、`scripts/mumu_publish.py`（未改）、`.diag/live-bulk/rest.json`、`.diag/live-updates/<plan>/`、`.diag/cleanup/orphans_20261217.zip`、`docs/WORKFLOWS.md WF-89`。
+**涉及文件**：`scripts/mumu_safe_store.py`（`_install_new` 已加固）、`scripts/diag/test_mumu_safe_store.py`、`scripts/mumu_publish.py`（未改）、`.diag/live-bulk/rest.json`、`.diag/live-updates/<plan>/`、`.diag/cleanup/orphans_20261217.zip`、`docs/WORKFLOWS.md WF-89`。

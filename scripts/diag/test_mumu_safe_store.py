@@ -109,12 +109,17 @@ class SafeStoreTests(unittest.TestCase):
         self.assertTrue(result['backup_verified'])
         self.assertEqual(Path(result['backup_path']).read_bytes(), b'old content')
 
-    def test_new_target_appears_at_atomic_link_not_overwritten(self):
-        real_link = os.link
+    def _new_file_install_patch(self, side_effect):
+        """Patch whichever atomic new-file install primitive this platform uses."""
+        primitive = 'rename' if os.name == 'nt' else 'link'
+        return mock.patch.object(store.os, primitive, side_effect=side_effect)
+
+    def test_new_target_appears_at_atomic_install_not_overwritten(self):
+        real = os.rename if os.name == 'nt' else os.link
         def raced(source, target, **kwargs):
             self.target.write_bytes(b'other writer')
-            return real_link(source, target, **kwargs)
-        with mock.patch.object(store.os, 'link', side_effect=raced):
+            return real(source, target, **kwargs)
+        with self._new_file_install_patch(raced):
             result = self.install(None)
         self.assertFalse(result['ok'])
         self.assertEqual(result['code'], 'target_appeared')
@@ -249,8 +254,8 @@ class SafeStoreTests(unittest.TestCase):
         self.assertEqual(existing.read_bytes(), b'previous backup')
         self.assertEqual(self.target.read_bytes(), b'old content')
 
-    def test_hardlink_install_unsupported_fails_closed(self):
-        with mock.patch.object(store.os, 'link', side_effect=OSError('unsupported')):
+    def test_new_file_install_primitive_unsupported_fails_closed(self):
+        with self._new_file_install_patch(OSError('unsupported')):
             result = self.install(None)
         self.assertFalse(result['ok'])
         self.assertEqual(result['code'], 'io_error')

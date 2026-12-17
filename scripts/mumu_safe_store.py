@@ -400,6 +400,28 @@ def _before_commit() -> None:
     """Test-only fault injection seam; production implementation is a no-op."""
 
 
+def _install_new(temporary: Path, target: Path) -> None:
+    """Atomically install a new file without overwriting an existing target.
+
+    Windows: os.rename refuses an existing destination (FileExistsError) and moves
+    the temporary name itself, so no hard-linked temporary has to be unlinked.  A
+    deletion redirector (WorkBuddy safe-delete -> Recycle Bin, docs §256) would keep
+    that extra link alive and trip the nlink==1 checks.  On POSIX, rename would
+    overwrite an existing target, so the hard-link then unlink pair stays there.
+    """
+    if os.name == 'nt':
+        try:
+            os.rename(temporary, target)
+        except FileExistsError as exc:
+            raise StoreError('target_appeared', 'target appeared before atomic installation') from exc
+        return
+    try:
+        os.link(temporary, target, follow_symlinks=False)
+    except FileExistsError as exc:
+        raise StoreError('target_appeared', 'target appeared before atomic installation') from exc
+    os.unlink(temporary)
+
+
 def store_one(*, target_root: str | os.PathLike, backup_dir: str | os.PathLike,
               journal_dir: str | os.PathLike, relative_path: str,
               staging_file: str | os.PathLike, expected_new_sha256: str,
@@ -503,12 +525,8 @@ def store_one(*, target_root: str | os.PathLike, backup_dir: str | os.PathLike,
         _check_target(target, old_hash, old_identity)
         result['phase'] = 'install'
         if old_hash is None:
-            try:
-                os.link(temporary, target, follow_symlinks=False)
-            except FileExistsError as exc:
-                raise StoreError('target_appeared', 'target appeared before atomic installation') from exc
+            _install_new(temporary, target)
             result['installed'] = True
-            os.unlink(temporary)
         else:
             os.replace(temporary, target)
             result['installed'] = True
