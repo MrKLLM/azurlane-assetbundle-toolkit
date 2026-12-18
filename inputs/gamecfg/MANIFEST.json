@@ -20,7 +20,7 @@
    "tools/sharecfg_re/51_publish_bg_series.py",
    "tools/sharecfg_re/50_publish_bg_roots.py"
   ],
-  "landed_at": "2026-12-16"
+  "landed_at": "2026-12-18"
  },
  "files": [
   {
@@ -38,16 +38,16 @@
   },
   {
    "path": "bg_char_flags.json",
-   "bytes": 32185,
-   "sha256": "e1a947d18114d0e212af1fd33c2d1178e345c2a46cb5609a45d5efd6e0a5c971",
-   "rows": 1324,
+   "bytes": 32547,
+   "sha256": "b73e2379fa3a74d48118067a0189907c09382be3d92e4029cbfb89883765e741",
+   "rows": 1340,
    "role": "场景背景「画面里有没有角色」的人工视觉标注结论（1=有角色形象 / 0=没有）—— 背景页**默认视图**的筛选依据；文件名规则（含 `_cg`）精确率 86%/召回率 79%，不够当默认视图，故逐格目视标注",
    "consumers": [
     "scripts/build_bg_meta.py"
    ],
    "source": "annotations/bg_char_labels.json（= .diag/bglabels 5×5 拼板逐格标注 + annotations/bg_char_adjudications.json 的 17 格全分辨率裁定；两份裁定正本入库，拼板可重生成）",
    "produced_by": "scripts/publish_bg_char_flags.py",
-   "coverage": "1324/1324 场景背景全覆盖（有角色 542 / 无角色 782）；登录与其他类目未标注，消费方不得把它们当「无角色」隐藏"
+   "coverage": "1340/1340 场景背景全覆盖（有角色 551 / 无角色 789）；登录与其他类目未标注，消费方不得把它们当「无角色」隐藏"
   },
   {
    "path": "bg_root_labels.json",
@@ -76,15 +76,15 @@
   },
   {
    "path": "bg_series_labels.json",
-   "bytes": 21989,
-   "sha256": "5f588b231d3364d342095f30608536ab7269ae6ec6f02a2deb3d3f6eeafadaf0",
-   "rows": 56,
+   "bytes": 23025,
+   "sha256": "98d37c5658162b45ddfe512d2cf92a483a7a0bbdf0b3619e39b414fc1a79cefb",
+   "rows": 58,
    "role": "背景图词根（Output/Raw png 的 root）→ 系列中文名，来源只有三条游戏表内路线：memory_template.mask+condition / re_map_template.bg+name / child2_data.name_background+name",
    "consumers": [
     "scripts/build_bg_meta.py"
    ],
    "source": ".diag/sharecfg_re/lua_json/{memory_template,re_map_template,child2_data}.json",
-   "coverage": "词根中文名 56 组 / 609 张 png"
+   "coverage": "词根中文名 58 组 / 626 张 png"
   },
   {
    "path": "bg_tip_titles.json",
@@ -123,9 +123,9 @@
   },
   {
    "path": "name_code.json",
-   "bytes": 27078,
-   "sha256": "fca6e6bb09920746ba85fdb9c02e639ccefcbe1c16a1bdbf94fe05d59a2065a6",
-   "rows": 458,
+   "bytes": 27140,
+   "sha256": "c12f74e593d48a30474405e34e3a7c71fe1abf872fc870ccd849680188305e4e",
+   "rows": 459,
    "role": "台词正文里 `{namecode:NN}` 占位符的权威展开表：id → 中文实体名 + 单字代号（游戏本体 name_code 表；行数随版本增长，2026-12-15 9.8.160 为 458 行）",
    "consumers": [
     "scripts/build_skin_words.py"
@@ -157,9 +157,9 @@
   },
   {
    "path": "ship_data_statistics.json",
-   "bytes": 682411,
-   "sha256": "add6518ef5b5e982fc5cf5e7ccdfbf295720944fb703f049789872cddb898dca",
-   "rows": 4174,
+   "bytes": 687091,
+   "sha256": "5fc02546edb27a1df167661d6e28e5139c619feafbf1ea291d2949a043e7e76d",
+   "rows": 4202,
    "role": "舰船行 id → name/english_name/nationality/rarity/type/skin_id（4146 行，设备侧；新船比社区快照全）",
    "consumers": [
     "scripts/build_ship_meta.py"
@@ -168,9 +168,9 @@
   },
   {
    "path": "ship_skin_template.json",
-   "bytes": 3489732,
-   "sha256": "ee9e3e83873c3b31fc52fdbd002fab31c6b6e22e5e1602d902ab567dc11e7a03",
-   "rows": 2907,
+   "bytes": 3515194,
+   "sha256": "4ae6de0c9f391486bbe0af7c7eca27318c64e6de1b5d28bdc202c79cbbd1a989",
+   "rows": 2929,
    "role": "皮肤行 id → painting / name / ship_group / voice_actor 等（2865 行，与 azdata 同构，只留消费字段）",
    "consumers": [
     "scripts/skin_table.py",
@@ -181,9 +181,9 @@
   },
   {
    "path": "ship_skin_words.json",
-   "bytes": 5053088,
-   "sha256": "eba4a2463d91ceeb48d88d3194fa6087b774ca44ea45617073f0195639838e90",
-   "rows": 2608,
+   "bytes": 5094399,
+   "sha256": "45392b44ea55b28977a9fa60561343528bf3d1159b6c9759e123f67e0d66c8ff",
+   "rows": 2624,
    "role": "皮肤行 id → 各台词字段的中文正文（只保留非空标量字段；嵌套字段尚未装配，见 §36 B 段）",
    "consumers": [
     "scripts/build_skin_words.py"
@@ -192,9 +192,9 @@
   },
   {
    "path": "voice_actor_cn.json",
-   "bytes": 10992,
-   "sha256": "f3f3a3e53a044b2da02a822f8b508e0f44e7ae6e25e4dcbe704a4f286a50defa",
-   "rows": 533,
+   "bytes": 11055,
+   "sha256": "543365b0869763d15725c334b2e3a742422afa85c01b7326295ea3266af68aa3",
+   "rows": 536,
    "role": "声优 code → 中文姓名（游戏本体 9.7.385，525 条）",
    "consumers": [
     "scripts/build_ship_meta.py"

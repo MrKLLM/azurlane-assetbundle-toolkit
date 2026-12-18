@@ -281,6 +281,36 @@ CASES6 = [
 ]
 
 check('bridge_fix', CASES6, call_bridge)
-_n = len(CASES) + len(CASES2) + len(CASES3) + len(CASES4) + len(CASES5) + len(CASES6)
+
+# ---------- unresolved_audit：新 CG 可无源，新船/回退仍须拦 ----------
+_UN_OLD = {
+    '_ab': {'source': 'unresolved', 'category': 'story'},
+    'unknown': {'source': 'unresolved', 'category': 'story'},
+    'tansuozhe21_2': {'source': 'unresolved', 'category': 'story'},
+    'ship_a': {'source': 'painting', 'category': 'ship'},
+}
+
+
+def call_unres(args):
+    old, new, exp = args
+    return G.unresolved_audit(old, new, exp)[0]
+
+
+CASES7 = [
+    ('正向：旧无源 3 个原样保留，新增 cg_* 故事图无源放行',
+     (_UN_OLD, {**_UN_OLD, 'cg_x_1': {'source': 'unresolved', 'category': 'story'}}, 3), True),
+    ('反向：普通新船皮肤无源（配置表没更新/解析回退）必须拦',
+     (_UN_OLD, {**_UN_OLD, 'new_ship': {'source': 'unresolved', 'category': 'story'}}, 3), False),
+    ('反向：cg_* 却标成 ship 无源，不走独立 CG 放行',
+     (_UN_OLD, {**_UN_OLD, 'cg_x_1': {'source': 'unresolved', 'category': 'ship'}}, 3), False),
+    ('反向：旧有源条目退化成无源，必须拦',
+     (_UN_OLD, {**{k: v for k, v in _UN_OLD.items() if k != 'ship_a'},
+                'ship_a': {'source': 'unresolved', 'category': 'story'}}, 3), False),
+    ('反向：旧无源条目少了一个（期望 3 但只保留 2）必须拦',
+     (_UN_OLD, {k: v for k, v in _UN_OLD.items() if k != 'unknown'}, 3), False),
+]
+
+check('unresolved_audit', CASES7, call_unres)
+_n = len(CASES) + len(CASES2) + len(CASES3) + len(CASES4) + len(CASES5) + len(CASES6) + len(CASES7)
 print('\n%s 判据反向对照 %d/%d' % ('[PASS]' if not fails else '[FAIL]', _n - fails, _n))
 sys.exit(1 if fails else 0)

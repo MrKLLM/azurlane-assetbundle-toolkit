@@ -13664,3 +13664,24 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **教训**：内部 key 不得作为兜底文案直接上屏；轮询用内容签名跳过全量 render 时，任何不参与签名的派生字段（如 gauge）必须由局部 tick 同步到依赖它的 DOM；合成状态探针应覆盖「无当前阶段 / 有当前阶段」两段并显式断言 raw key 不存在。
 
 **涉及文件**：`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/panel_live_probe.py`、`docs/WORKFLOWS.md WF-94`、`PROJECT_STATUS.md`。
+
+## §264 15:09 流水线 paintings 40/40「没有可绘制部件」：普通新增不含已变更配置源（2026-12-18）
+
+**现象**：`.diag/pipeline/panel/run_150528.log` 第 3 步 `paintings` 40/40 全失败 `✗ <stem>: 没有可绘制部件`；本地 `files/AssetBundles/dependencies` 6,672,690 B（12-15 19:33，sha `030f9e53…`）旧于三台设备上的 6,717,550 B（sha `bd8ef9e2…`）。最新事务 `2e16e3c7`（821 项）里全是新包（painting 125 / cue 25 等），没有 dependencies / sharecfgdata / scripts32|64；修复依赖后 meta 又因配置表仍旧从「新增 ≤4」变成新增 40、无源 29（闸门红）。
+
+**根因**：
+1. `mumu_live._select(changed=False)` 的过滤式 `(name in local) != changed` 只收「本地还没有的新文件」；设备上已存在但内容变化的配置源（`dependencies`、`sharecfgdata/*`、`scripts32/64`）必须走「复核已有包」`changed=True`（按前缀、scope=different）才会成为候选。这次游戏更新同时含新立绘和新配置源，普通新增只带回新 painting 包。
+2. `compose_paintings_v2.parse_painting` 用旧 `Output/dependency_manifest.json` 解析新 prefab 的外链 CAB（`painting/aerbien_5_tex` / `_rw_tex`）全部「不在依赖表中」⇒ nodes=0 ⇒ 没有可绘制部件。
+3. 配置表未更新时新船 26 条无源；更新配置表并发布后剩 `cg_kongxiang_1`（1920×1080 RGBA，配置表零引用、无 `ship_skin_template` 行，属 `cg_*` 独立剧情 CG）一条无源，旧闸门要求无源恒为 3（`_ab`/`unknown`/`tansuozhe21_2`）判红。
+
+**修法（实际落地）**：
+1. 走 `LiveUpdate.check(changed=True, prefix=…, scope='different') → stage → apply` 复核三类配置源：`dependencies`（1 包，事务 `a999eac5`）；`sharecfgdata/`（25 候选，应用 24，事务 `bd5b6b44`）；`scripts`（`scripts32`/`scripts64` 2 包，事务 `2b04196c`）。
+2. `--only cfg.decrypt,cfg.lua,cfg.disk,cfg.publish --approve cfg.publish`：scripts 逐文件复验一致；lua_json 789 张；32 张表；**皮肤行 2907→2929（+22）**；发布 5 张表，`check_inputs` 绿。
+3. `--only deps --approve deps`：依赖表 91,410 → 92,037（**+627，丢失 0**）。
+4. `ship_meta_authority_diff.unresolved_audit`：旧无源集合必须原样保留；仅放行**新增**的 `cg_*` 且 `category=story` 独立剧情 CG；其余新增无源（如新船撞上旧配置表）和旧有源退化仍判红。`test_meta_gate_proofs.py` 新增 5 组正反例，全量 59/59 通过。
+5. 依次重跑：meta 绿（新增 40，旧无源 3 + 新独立 CG 1）→ paintings 40/40 → review 两张对照表（新增 40 张=21 组/10 皮肤，0 变更，4531 张逐字节相同；旧表归档 `.diag/pipeline/archive/sheets_20261218_154346`）→ swap-in 40 张全为新增（备份目录 `Output/_OLD_bak/pipeline_20261218_1545` 无旧文件）→ spine 7 皮肤（255 目录）→ live2d 3 模型（索引 276）→ derive（台词表重建，index 闸门绿，deploy 15/15 同 inode）→ cg（Spine 7 换入 + 7 张 CG）→ labels（bg_meta 1951 条，新增 2 词根均自动识别）→ regress（WF-16 五件全绿）。
+6. 面板 9 阶段快捷链漏了 spine/live2d 时：`st_derive` 先按 affected scope 把新 Live2D 从临时区换入正式区，直接红「Live2D 换入失败：aerbien_5/kongxiang_2/nuomandi_2 临时区缺目录」；补跑 `spine,live2d` 后通过。Spine 的正式换入 + CG 由 `cg` 阶段做。
+
+**防复发**：游戏更新后，只要普通新增批次含新船/新立绘/新 Spine/Live2D，就先按 WF-95 用「复核已有包」同步 `dependencies`、`sharecfgdata/`、`scripts` 三类配置源，再走 cfg→deps→meta→内容阶段；不要用「CAB 名兜底」替代 dependencies（会掩盖配置源陈旧，meta/名称仍缺）。本轮未改面板做自动提示，仍是显式操作件。
+
+**涉及文件**：`scripts/diag/ship_meta_authority_diff.py`、`scripts/diag/test_meta_gate_proofs.py`、`inputs/gamecfg/MANIFEST.json`、`docs/WORKFLOWS.md WF-95`、`PROJECT_STATUS.md`；运行产物 `Output/…` 与 `.diag/live-updates/a999eac5… / bd5b6b44… / 2b04196c…`。

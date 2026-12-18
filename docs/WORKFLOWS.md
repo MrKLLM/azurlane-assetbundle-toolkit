@@ -6315,3 +6315,21 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 4. 8788 面板 `PAGE` 在 import 时读盘，改 `panel_page.html` 后必须重启面板进程才会下发新页（浏览器旧页检测 `build` 不同会自动刷新）。
 
 **涉及文件**：`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/panel_live_probe.py`、`docs/TROUBLESHOOTING.md §263`、`PROJECT_STATUS.md`。
+
+### WF-95: 游戏更新同时带新内容与已变更配置源：分头同步顺序（2026-12-18）
+
+**判据**：
+- 实时更新「普通新增」只把「设备有、本地无」的文件列入 plan；`dependencies`、`sharecfgdata/*`、`scripts32|64` 这些已有但变化的配置源必须走「复核已有包」（`changed=True` + `scope='different'`，分别用前缀 `dependencies`、`sharecfgdata/`、`scripts`）。
+- 检查是否漏拉的硬证据：本地与设备 `dependencies` 大小/sha256 不同（本轮 6,672,690 vs 6,717,550；`030f9e53…` vs `bd8ef9e2…`）；新 painting prefab 的外链 CAB 在旧 `Output/dependency_manifest.json` 查不到 → 全部「没有可绘制部件」。
+- meta 的新增无源数是配置表是否更新的探针：本轮更新依赖后新船 26 条无源；配置表发布后只有 `cg_kongxiang_1`（`cg_*` 独立剧情 CG，1920×1080，配置零引用）允许新增无源，普通新增无源仍红。
+- 新批次含新 Live2D 时，`spine`/`live2d` 必须先于 `derive` 跑；否则 `derive` 的 Live2D 换入会因临时区缺目录判红。新 Spine 的正式换入与 CG 导出在 `cg` 阶段。
+- 标准顺序：复核配置源 → `cfg.decrypt/cfg.lua/cfg.disk/cfg.publish` → `deps` → `meta` → `bg` → `paintings` → `spine` → `live2d` → `review` → `swap-in` → `derive` → `cg` → `labels` → `regress`。
+
+**做法与踩坑记录**：
+1. `LiveUpdate.stage_base` 若传相对路径，暂存目录会变成相对路径，`apply` 的 preflight 以「计划暂存目录不在允许的临时区」拒绝（目标未动）；必须传绝对路径或使用默认系统 temp。
+2. 不要用 prefab CAB 名兜底替代更新 dependencies：那会绕过依赖表与配置源陈旧信号，meta 名称与后续解析仍缺。
+3. 面板当前的 9 阶段快捷链不含 spine/live2d；只要 affected scope 有新 Live2D，derive 必红，需手动补跑两阶段再 derive。
+
+**涉及文件**：`scripts/mumu_live.py`、`scripts/update_pipeline.py`、`scripts/diag/ship_meta_authority_diff.py`、`scripts/diag/test_meta_gate_proofs.py`、`docs/TROUBLESHOOTING.md §264`、`PROJECT_STATUS.md`。
+
+**验证**：dependencies 更新后 manifest 92037 条、40 个新立绘 stem 均有源；meta 闸门绿（新增 40，无源 3+1）；paintings 40/40；review 两表；swap-in 40 张；spine 7 / live2d 3 / CG 7；`deploy_gallery --check` 15/15 同 inode；`wf16_regression --skip hit_verify` 全绿；`test_meta_gate_proofs.py` 59/59。
