@@ -869,3 +869,10 @@
   真要确认清理成功，走真实 `POST /api/cleanup/run` 后查目标目录是否存在 + 返回 `last.errors`，别只信 UI 文案。
 - **清理白名单与承重保护分开**：可删 target 才进白名单（前端才有按钮）；承重事务目录（回滚备份/发布基线）作为
   **只读 protected 行** 展示占用并写「不可清理」，且要有单测断言它不在白名单、`_clean_paths` 返回 None。
+
+### 运行态文案：内部 key 不上屏 + 轮询早退时的局部同步（2026-12-18）
+
+- **禁止把 argv/阶段 key 当兜底文案**：`S.running.label` 里的 `deps,meta,paintings,...` 直接上屏会糊成多行大字；运行态显示必须过中文映射（`VOYAGE_HINT → stage_title → stages[].title`），空阶段统一「准备中」，徽标运行中优先「运行中」（别只看 allpass）。
+- **内容签名漏字段导致刷新失效**：`apiState()` 在 `sigOf(j)` 不变时跳过 `render()`，若 `sigOf` 不含 `gauge`，阶段切换（只有 gauge 变、running 记录不变）时主屏 `#ask/#why/#eyebrow` 永不更新；把依赖 gauge 的局部文案同步挂到 `gaugeSet()/gaugeTick()`（本次 `syncRunningCopy()`），不能只挂在 render()。
+- **合成状态探针要覆盖两段**：空 stage（阶段间隙/首阶段前）与有 stage 两段都断言；显式检查 raw key 不出现在 DOM、准备中不叠字（`准备中`+`中`）、徽标不是「待办」。真实 runs.json 有任务会改变首屏 CTA，合成断言应与前置状态无关。
+- **改页面正本后重启服务**：`PAGE` 若在服务 import 时读盘，热刷新不会拿到新 HTML；重启后检查 served HTML 含新函数且 `build` 哈希变化。

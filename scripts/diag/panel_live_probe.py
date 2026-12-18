@@ -160,6 +160,65 @@ def main():
         pp.chk('清理中心能收起',
                not bool(pg.ev("document.getElementById('cleanmodal').classList.contains('on')")))
 
+        # ── C3. 运行中文案（2026-12-18 用户截图：原始 deps,meta 串糊成三行大字）──
+        def mock_running(stage, title, done):
+            js = r"""
+              (async()=>{
+                const _f=window.fetch;
+                window.fetch=async(u,o)=>{
+                  if(String(u).includes('/api/state')){
+                    const r=await _f(u,o); const j=await r.json();
+                    j.running={id:'probe_ui',step:3,
+                      label:'单阶段：deps,meta,paintings,spine,live2d,review',
+                      argv:['--only','deps,meta,paintings,spine,live2d,review']};
+                    j.gauge={t0:Date.now()/1000-19,at:Date.now()/1000,
+                      stage:__STAGE__,stage_title:__TITLE__,done:__DONE__,total:6,skipped:0,
+                      eta:111,eta_missing:0,eta_n:6,samples:6,unit_done:null,unit_total:null,
+                      scope_keys:['deps','meta','paintings','spine','live2d','review'],
+                      done_keys:['deps','meta','paintings','spine'],skipped_keys:[],
+                      stage_lines:0,last_line:'',last_age:null,mem_mb:28};
+                    return {json:async()=>j};
+                  }
+                  return _f(u,o);
+                };
+                try{ await __probe.api(); } finally { window.fetch=_f; }
+                const g=document.querySelector('#gauge');
+                return {eb:(document.querySelector('#eyebrowTx')||{}).textContent.trim(),
+                        ask:(document.querySelector('#ask')||{}).textContent.trim(),
+                        why:(document.querySelector('#why')||{}).textContent.trim(),
+                        st:(document.querySelector('#stepState')||{}).textContent.trim(),
+                        stcls:(document.querySelector('#stepState')||{}).className||'',
+                        gst:((g&&g.querySelector('#gSt'))||{}).textContent||'',
+                        hint:((g&&g.querySelector('#vHint'))||{}).textContent||'',
+                        rl:(document.querySelector('#runline')||{}).textContent||''};
+              })()
+            """.replace('__STAGE__', json.dumps(stage)).replace(
+                '__TITLE__', json.dumps(title)).replace('__DONE__', str(done))
+            r = pg.cmd('Runtime.evaluate', {'expression': js, 'awaitPromise': True,
+                                            'returnByValue': True})
+            return r.get('result', {}).get('value')
+        m0 = mock_running('', '', 4)
+        raw_in = lambda d: any(k in ((d or {}).get('ask', '') + (d or {}).get('eb', '')
+                                     + (d or {}).get('why', '') + (d or {}).get('rl', ''))
+                               for k in ('deps,meta', 'paintings,spine', 'live2d,review'))
+        pp.chk('等待首阶段时「正在跑」大字是准备中，不把原始阶段 key 糊成多行',
+               bool(m0) and m0.get('ask') == '正在跑 · 准备中'
+               and '正在跑' in (m0.get('eb') or '') and not raw_in(m0), str(m0)[:220])
+        pp.chk('运行中徽标写「运行中」，进度台与航行提示补上「准备中」',
+               bool(m0) and m0.get('st') == '运行中' and 'run' in (m0.get('stcls') or '')
+               and m0.get('gst') == '准备中' and m0.get('hint') == '准备中', str(m0)[:200])
+        pp.chk('运行说明列出中文阶段计划（不是原始 argv 串）',
+               bool(m0) and '重建依赖表' in (m0.get('why') or '')
+               and '合成静态立绘' in (m0.get('why') or ''), str((m0 or {}).get('why'))[:200])
+        m1 = mock_running('paintings', '静态立绘合成 → 临时区', 1)
+        pp.chk('当前阶段有名字时显示中文阶段名（合成静态立绘），不出现原始 key',
+               bool(m1) and m1.get('ask') == '正在跑 · 合成静态立绘'
+               and m1.get('gst') == '合成静态立绘' and m1.get('hint') == '合成静态立绘中'
+               and '合成静态立绘' in (m1.get('rl') or '') and not raw_in(m1), str(m1)[:220])
+        pg.shot('running_ui.png')
+        pg.cmd('Runtime.evaluate', {'expression': '(async()=>{ await __probe.api(); return 1; })()',
+                                    'awaitPromise': True, 'returnByValue': True})
+
         # ── D. 异常 ──────────────────────────────────────────────────
         pp.chk('全程无 JS 异常', not pg.exc, '; '.join(str(x) for x in pg.exc[:3]))
     finally:

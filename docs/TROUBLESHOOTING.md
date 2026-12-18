@@ -13642,3 +13642,25 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **教训**：把「事务账本」与「旧版本备份」放同一目录时，必须拆出可回收子项、保留策略、marker 与回滚拒绝三件套；中断恢复不能只靠内存，暂存要落盘+锁+重验，且不能用「自动清理」当逃避恢复的设计。
 
 **涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_publish.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_live.py`、`scripts/diag/test_mumu_publish.py`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`docs/WORKFLOWS.md WF-93`、`PROJECT_STATUS.md`。
+
+## §263 控制台运行中把 argv 阶段 key 糊成大字 + 阶段切换时主屏文案不刷新（2026-12-18）
+
+**症状/背景**：用户截图显示正在跑时顶栏 `正在跑 · 单阶段：DEPS,META,PAINTINGS,SPINE,LIVE2D,REVIEW`、主标题三行 `正在跑 · deps,meta,paintings,spine,live2d,review`、徽标还写着「待办」；阶段间隙进度台阶段名为空、航行提示「准备中」。
+
+**根因**：
+1. `panel_page.html` 运行分支的 `A.ask` 兜底把 `S.running.label` 去掉「单阶段：」后直接显示，后端 `/api/run` 的 label 又正好是 `单阶段：` + 逗号 key；`eyebrowTx` 也直接显示 `S.running.label`。`stepState` 没判断 `S.running`，运行中仍写「待办」。
+2. `apiState()` 在 `sigOf(j)` 不变时提前 return；`sigOf` 包含 `running` 但不含 `gauge`。一轮运行中 `running` 记录不变，只有 gauge 随阶段切换变化，所以 `render()` 不会再跑，主屏 `#ask/#why/#eyebrow` 一直停在首次文案。
+3. `voyageHint()` 对「准备中」无条件 `+'中'` 会产生「准备中中」；空 stage 时 `.gst` 留空。
+4. 后端 label `单阶段：deps,meta,...` 还会漏进「已有任务在跑（...）」错误提示。
+
+**修法**：
+1. `panel_page.html` 新增 `gaugeStageName/stageHuman/runningTitle/runningPlanNote/runningWhyText/syncRunningCopy`：阶段短名从 `VOYAGE_HINT` 或 `S.stages[].title` 取，不再回显 argv key；无当前阶段统一「准备中」；`runningWhyText` 用中文阶段链说明本轮范围（>6 阶段只列前 4 + 等 N 个）；`stepState` 运行中优先「运行中」并加 `.stepstate.run` 样式。
+2. `syncRunningCopy()` 在 `gaugeSet()` 与 `gaugeTick()` 中调用，即使轮询跳过 `render()` 也能随 gauge 更新大字、顶栏、说明与徽标；阶段切换时同步。
+3. `pipeline_panel.py` `/api/run` 生成 label 改为 `指定阶段：<标题>` / 两阶段列标题 / `指定阶段：N 个阶段`，不再拼原始 key。
+4. `panel_live_probe.py` 新增 C3 合成运行态断言：注入 `running=单阶段:deps,...` 的旧记录 + gauge 空 stage / paintings stage 两段，走真实 `__probe.api()` 校验 DOM 不出现 raw key、等待首阶段显示「正在跑 · 准备中」、徽标「运行中」、阶段切换后变「合成静态立绘」且不叠「中」。
+
+**验证**：`check_page_js.py` 3504 行 JS 通过；`panel_live_probe.py` 的 C3 新增 5 条全绿、截图 `.diag/panel_live/running_ui.png`；重启 8788 后面板已下发含 `runningTitle` 的新页。真实运行任务（102354）在 10:29:27 干净结束，重启面板未影响其运行结果。旧首屏断言「第1步主按钮指向实时更新」受当前待办状态影响（待办到第 5 步时按钮为「换入正式区」），与本次文案修复无关，需在对应状态复跑。
+
+**教训**：内部 key 不得作为兜底文案直接上屏；轮询用内容签名跳过全量 render 时，任何不参与签名的派生字段（如 gauge）必须由局部 tick 同步到依赖它的 DOM；合成状态探针应覆盖「无当前阶段 / 有当前阶段」两段并显式断言 raw key 不存在。
+
+**涉及文件**：`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/panel_live_probe.py`、`docs/WORKFLOWS.md WF-94`、`PROJECT_STATUS.md`。

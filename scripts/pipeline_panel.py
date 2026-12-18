@@ -1394,7 +1394,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, overrides_save(body))
         if u.path != '/api/run':
             return self._send(404, {'error': 'not found'})
-        valid = {s['key'] for s in stage_keys()[0]}
+        stages_info = stage_keys()[0]
+        valid = {s['key'] for s in stages_info}
         only = [x for x in body.get('stages', []) if x in valid]
         if len(only) != len(body.get('stages', [])):
             return self._send(400, {'error': '含未知阶段名，拒绝'})
@@ -1408,7 +1409,14 @@ class H(BaseHTTPRequestHandler):
         else:
             if only:
                 argv += ['--only', ','.join(only)]
-                label = '单阶段：' + ','.join(only)
+                titles = [next((s.get('title') or x for s in stages_info if s['key'] == x), x)
+                          for x in only]
+                if len(titles) == 1:
+                    label = '指定阶段：' + titles[0]
+                elif len(titles) == 2:
+                    label = '指定阶段：' + '、'.join(titles)
+                else:
+                    label = '指定阶段：%d 个阶段' % len(titles)
             if approve:
                 argv += ['--approve'] + approve
                 label += ' + 签字放行 ' + ','.join(approve)

@@ -809,6 +809,7 @@ header .act .moremenu button:hover{color:var(--accent)!important;background:var(
 }
 .stepstate.cur{color:var(--accent)!important;border-color:var(--accent)!important}
 .stepstate.preview{color:var(--ochre)!important;border-color:var(--ochre)!important}
+.stepstate.run{color:var(--run)!important;border-color:var(--run)!important}
 .viewnote{
   display:flex!important;align-items:center;gap:16px;
   margin:0 0 18px!important;padding:9px 13px!important;
@@ -3050,10 +3051,62 @@ const VOYAGE_HINT={
   review:'生成改前 / 改后对照表', 'swap-in':'备份并换入正式区',
   derive:'重建索引与台词表', labels:'重建背景 / 音乐标签', regress:'跑回归验收'
 };
+function gaugeStageName(g){
+  if(!g || !g.stage) return '准备中';
+  const t=VOYAGE_HINT[g.stage] || g.stage_title;
+  if(t) return t;
+  const s=((S&&S.stages)||[]).find(x=>x.key===g.stage);
+  return (s&&s.title)||'当前阶段';
+}
+function stageHuman(key){
+  if(!key) return '';
+  if(VOYAGE_HINT[key]) return VOYAGE_HINT[key];
+  const s=((S&&S.stages)||[]).find(x=>x.key===key);
+  return (s&&s.title)||key;
+}
+function runningScopeKeys(){
+  const argv=(S&&S.running&&S.running.argv)||[];
+  const i=argv.indexOf('--only');
+  if(i>=0 && argv[i+1]) return String(argv[i+1]).split(',').map(x=>x.trim()).filter(Boolean);
+  if(argv.includes('--plan')) return [];
+  return ((S&&S.stages)||[]).map(s=>s.key);
+}
+function runningTitle(){
+  if(G && G.stage) return gaugeStageName(G);
+  const raw=(S&&S.running&&S.running.label)||'';
+  const keys=runningScopeKeys();
+  if(/^(单阶段|指定阶段)\s*[:：]/.test(raw)){
+    return '准备中';
+  }
+  return raw.replace(/\s*\+\s*签字放行.*$/,'').slice(0,24) || '准备中';
+}
+function runningPlanNote(){
+  let keys=(G && Array.isArray(G.scope_keys) && G.scope_keys.length) ? G.scope_keys : runningScopeKeys();
+  keys=(keys||[]).filter(Boolean);
+  if(!keys.length) return '';
+  const names=keys.map(stageHuman).filter(Boolean);
+  if(!names.length) return '';
+  if(names.length<=6) return '本轮 '+names.length+' 个阶段：'+names.join(' → ')+'。';
+  return '本轮 '+names.length+' 个阶段：'+names.slice(0,4).join(' → ')+' 等。';
+}
 function voyageHint(g){
-  const base=VOYAGE_HINT[g.stage]||g.stage_title||g.stage||'准备中';
+  const base=gaugeStageName(g);
+  if(base==='准备中') return base;
   if(g.unit_total>0 && g.unit_done!=null) return base+' · '+g.unit_done+'/'+g.unit_total;
-  return base+'中';
+  return /中$/.test(base) ? base : base+'中';
+}
+function runningWhyText(){
+  const planNote=runningPlanNote();
+  return (planNote?planNote+' ':'')+'完整日志点「细节」。第 2~5 步只读本地源包，模拟器可以关。';
+}
+function syncRunningCopy(){
+  if(!(S && S.running)) return;
+  const tx='正在跑 · '+runningTitle();
+  const eb=$('#eyebrowTx'); if(eb && eb.textContent!==tx) eb.textContent=tx;
+  const ask=$('#ask'); if(ask && ask.textContent.trim()!==tx) ask.textContent=tx;
+  const why=$('#why'); if(why){ const w=runningWhyText(); if(why.textContent!==w) why.textContent=w; }
+  const st=$('#stepState');
+  if(st && st.textContent!=='运行中'){ st.textContent='运行中'; st.className='stepstate run'; }
 }
 function gaugeTick(){
   if(!G||!G.t0) return;
@@ -3083,6 +3136,8 @@ function gaugeTick(){
     vb.classList.toggle('idle', !has && vpct<1);
   }
   if(vh) vh.textContent=voyageHint(G);
+  const gst=$('#gSt'); if(gst) gst.textContent=gaugeStageName(G);
+  syncRunningCopy();
   const vt=$('#vTail'), va=$('#vAge');
   if(vt) vt.textContent=G.last_line||'';
   if(va) va.textContent=(G.last_age==null?'':(G.last_age<2?'刚刚输出':G.last_age+'s 前输出'));
@@ -3091,7 +3146,7 @@ function gaugeTick(){
   const rl=$('#runline');
   if(rl){
     rl.classList.add('on');
-    rl.innerHTML='<b>运行中</b><span class="rl-stage">'+esc(G.stage_title||G.stage||'')+'</span>'+
+    rl.innerHTML='<b>运行中</b><span class="rl-stage">'+esc(gaugeStageName(G))+'</span>'+
       '<span>阶段 <b>'+(G.done||0)+'/'+(G.total||0)+'</b></span>'+
       (has?'<span>本阶段 <b>'+G.unit_done+'/'+G.unit_total+'</b></span>':'')+
       '<span>已用 <b>'+fmtDur(now-G.t0)+'</b></span>'+
@@ -3129,7 +3184,7 @@ function gaugeSet(g){
       '<div class="grow"><i class="gdot"></i>'+
         '<span>阶段 <b>'+g.done+'/'+(g.total||'—')+'</b>'+
           (g.skipped?' <span class="gnote">跳过 '+g.skipped+'</span>':'')+'</span>'+
-        '<span class="gst" id="gSt">'+esc(g.stage_title||g.stage||'')+'</span>'+
+        '<span class="gst" id="gSt">'+esc(gaugeStageName(g))+'</span>'+
         '<span class="gsep"></span>'+
         '<span>已用 <b id="gEl">—</b></span>'+
         '<span>内存 <b id="gMem">—</b></span>'+
@@ -3155,6 +3210,7 @@ function gaugeSet(g){
   }
   el.classList.add('on');
   gaugeTick();
+  syncRunningCopy();
   if(!GT) GT=setInterval(gaugeTick,1000);
 }
 /* ══ 弹簧：所有"贵气"都来自这里 ══════════════════════════════════════
@@ -3640,8 +3696,8 @@ function render(){
   const stEl=$('#stepState');
   if(stEl){
     const done=allStagesPass();
-    stEl.textContent = done ? '已跑完' : (step===cur ? '待办' : '查看中');
-    stEl.className = 'stepstate ' + (step===cur ? 'cur' : 'preview');
+    stEl.textContent = S.running ? '运行中' : (done ? '已跑完' : (step===cur ? '待办' : '查看中'));
+    stEl.className = 'stepstate ' + (S.running ? 'run' : (step===cur ? 'cur' : 'preview'));
   }
   const vn=$('#viewnote'), vtx=$('#viewnoteTx'), bb=$('#bBackCur');
   if(vn){
@@ -3675,8 +3731,8 @@ function render(){
   if(S.running){
     A.red=0; A.gate=null;
     /* 大字只写「正在跑 · 当前阶段」，别把整串 argv 标签糊成六行大字。 */
-    A.ask='正在跑 · '+esc((G&&G.stage_title)||(S.running.label||'').replace(/^单阶段：/,'').split(' + ')[0]||'');
-    A.why='完整日志点「细节」。第 2~5 步只读本地源包，模拟器可以关。';
+    A.ask='正在跑 · '+esc(runningTitle());
+    A.why=runningWhyText();
     A.acts=[{a:'detail',t:'看实时日志',k:'pact mag'}];
     A.foot='已有任务运行中，请等待完成。';
   }else if(step>=2){
@@ -3697,7 +3753,7 @@ function render(){
   if(outSteps.length)
     A.why += ' 另有 '+outSteps.length+' 步判红（第 '+outSteps.join('、')+' 步），「细节」里能看到原因。';
   const eb=$('#eyebrowTx'), ask=$('#ask'), why=$('#why'), foot=$('#scopeNote');
-  eb.textContent = S.running ? ('正在跑 · '+S.running.label) : A.eb;
+  eb.textContent = S.running ? ('正在跑 · '+runningTitle()) : A.eb;
   $('#eyebrow').classList.toggle('red', !!A.red);
   $('#eyebrow').classList.toggle('run', !!S.running);
   if(ask.innerHTML!==A.ask){

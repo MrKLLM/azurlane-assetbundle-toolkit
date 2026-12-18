@@ -6294,3 +6294,24 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **验证**：`test_mumu_live.py` 20、`test_mumu_publish.py` 17、`test_mumu_safety_guard.py` 19 全过；`check_page_js.py` 3449 行 JS 通过；`panel_live_probe.py` 全绿（新增 6 个恢复/中断/合成节点断言）；清理中心浏览器加载实测显示 `live_updates_old` 5.68 GiB / 47 批、`old_bak` 子项与受保护归档 1.77 GiB。
 
 **涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_publish.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_live.py`、`scripts/diag/test_mumu_publish.py`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`docs/TROUBLESHOOTING.md §262`、`PROJECT_STATUS.md`。
+
+### WF-94: 控制台运行中状态文案中文化 + 随 gauge 局部同步（2026-12-18）
+
+**判据**：
+- 运行中任何可见位置（顶栏 eyebrow、主屏大字、进度台 `.gst`、底部 `#runline`、航行提示、`why` 计划说明）不得出现 `deps,meta,paintings,spine,live2d,review` 这类 argv 原始阶段 key；等待首阶段统一显示「准备中」，不空格、不出现「准备中中」。
+- 运行中徽标 `#stepState` 写「运行中」（带 `.stepstate.run`），不再显示「待办」。
+- 当前阶段有名字时显示中文短名（如 `合成静态立绘`），`why` 列中文阶段链；范围超过 6 个阶段只列前 4 +「等」。
+- `apiState()` 因 `sigOf` 未变跳过 `render()` 时，阶段切换仅改变 `gauge` 也必须刷新主屏文案：`syncRunningCopy()` 挂在 `gaugeSet/gaugeTick`。
+
+**做法**：
+- 前端 helpers：`gaugeStageName`（VOYAGE_HINT → stage_title → S.stages title → 当前阶段）、`stageHuman`、`runningTitle`、`runningPlanNote`、`runningWhyText`、`syncRunningCopy`；`voyageHint` 对 `准备中` 不追加「中」。
+- 后端 `/api/run`：`only` 分支 label 用 `指定阶段：<单个标题>` / 两个标题 / `指定阶段：N 个阶段`，不拼原始 key。
+- 探针：`panel_live_probe.py` 新增 C3 两段合成运行态（空 stage + paintings stage）走真实 `__probe.api()`，断言 raw key 不出现在文案里、阶段切换后大字/进度台/runline 都变中文。
+
+**踩坑记录**：
+1. `sigOf(j)` 不包含 `gauge`，不能只在 `render()` 里改文案；否则 RUNNING 记录不变时轮询提前返回，整轮都卡在首次文案（合成探针 m1 可复现）。
+2. 运行徽标原先只看 `allStagesPass()/step===cur`，漏了 `S.running`，所以运行中显示「待办」。
+3. 真实 `runs.json` 有任务/待办在第 5 步时，旧首屏断言（第 1 步按钮=实时更新）会因正确状态变化判红；新增 C3 断言独立于该前置状态，全探针需在空闲或对应状态复跑。
+4. 8788 面板 `PAGE` 在 import 时读盘，改 `panel_page.html` 后必须重启面板进程才会下发新页（浏览器旧页检测 `build` 不同会自动刷新）。
+
+**涉及文件**：`scripts/panel_page.html`、`scripts/pipeline_panel.py`、`scripts/diag/panel_live_probe.py`、`docs/TROUBLESHOOTING.md §263`、`PROJECT_STATUS.md`。
