@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -212,6 +213,49 @@ class PublishTests(unittest.TestCase):
             pub.rollback(self.root, self.pid)
         pub.rollback(self.root, other)
         self.assertEqual(pub.latest(self.root), self.pid)
+        pub.rollback(self.root, self.pid)
+        self.assert_clean()
+
+    def test_prune_old_backups_keeps_latest_and_history(self):
+        self.run_publish()
+        other = 'b' * 64
+        pub.publish(self.root, other, [self.make('AssetBundles/old', b'newer', b'new'),
+                                       self.make(f'gallery/{other}/index.html', b'idx2')])
+        old_time = time.time() - 5 * 86400
+        os.utime(self.base / 'state.json', (old_time, old_time))
+        os.utime(self.root / '.diag/live-updates' / other / 'state.json', (old_time, old_time))
+        recent = pub.prune_old_backups(self.root, keep_latest=1, grace_seconds=10**9, dry_run=True)
+        self.assertEqual(recent['entries'], [])
+        dry = pub.prune_old_backups(self.root, keep_latest=1, grace_seconds=72 * 3600, dry_run=True)
+        self.assertEqual([e['id'] for e in dry['entries']], [self.pid])
+        self.assertTrue((self.base / 'backups').is_dir())
+        self.assertFalse((self.base / 'backups-pruned.json').exists())
+        real = pub.prune_old_backups(self.root, keep_latest=1, grace_seconds=72 * 3600, dry_run=False)
+        self.assertEqual([e['id'] for e in real['entries']], [self.pid])
+        self.assertGreater(real['bytes'], 0)
+        self.assertFalse((self.base / 'backups').exists())
+        for name in ('plan.json', 'state.json', 'forward', 'reverse', 'backups-pruned.json'):
+            self.assertTrue((self.base / name).exists(), name)
+        self.assertTrue((self.root / '.diag/live-updates-pruned.json').exists())
+        history = {b['id']: b for b in pub.batches(self.root)}
+        self.assertTrue(history[self.pid]['pruned'])
+        self.assertFalse(history[other]['pruned'])
+        self.assertEqual(pub.published_hashes(self.root)['AssetBundles/old'], sha(b'newer'))
+        # Latest batch stays rollbackable; older pruned batch refuses with a clear reason.
+        pub.rollback(self.root, other)
+        self.assertEqual(self.old.read_bytes(), b'new')
+        self.assertEqual(pub.latest(self.root), self.pid)
+        with self.assertRaisesRegex(ValueError, '旧备份'):
+            pub.rollback(self.root, self.pid)
+        # Every transaction plan/state remains; only backups/ was reclaimed.
+        self.assertEqual((self.base / 'plan.json').read_bytes()[:1], b'[')
+
+    def test_prune_blocked_when_transaction_interrupted(self):
+        with patch.object(pub.store, '_before_commit', side_effect=[None, KeyboardInterrupt()]):
+            with self.assertRaises(KeyboardInterrupt):
+                self.run_publish()
+        result = pub.prune_old_backups(self.root, dry_run=True)
+        self.assertIn('中断', result['blocked'])
         pub.rollback(self.root, self.pid)
         self.assert_clean()
 

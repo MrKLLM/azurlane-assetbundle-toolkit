@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import tempfile
 import time
 
@@ -225,7 +226,8 @@ def batches(root: Path) -> list[dict]:
                                 at=time.strftime('%Y-%m-%d %H:%M', time.localtime(folder.stat().st_mtime)),
                                 count=len(src), new=sum(x['old'] is None for x in src),
                                 replaced=sum(x['old'] is not None for x in src),
-                                gallery=max(0, len(gal) - 2)))
+                                gallery=max(0, len(gal) - 2),
+                                pruned=_exact(folder, 'backups-pruned.json')))
             _check(_stack(base) == (active, high), '读取期间发布状态变化')
             return out
     except Exception as exc:
@@ -397,9 +399,110 @@ def rollback(root: Path, plan_id: str, progress=None) -> dict:
         with _locked(root) as base:
             active, _ = _stack(base)
             _check(active and active[-1]['id'] == plan_id, '不是最新事务、已撤销或不存在')
+            if _exact(base / plan_id, 'backups-pruned.json'):
+                raise ValueError('该批次旧备份已按保留策略回收，仅保留历史记录，不能再撤销')
             return _undo(root, base / plan_id, active[-1], progress=progress)
     except Exception as exc:
         raise ValueError(f'回滚未完成，请保留日志和备份：{exc}') from exc
+
+
+def _dir_stats(path):
+    files = size = 0
+    for base, _, names in os.walk(path):
+        for name in names:
+            files += 1
+            try:
+                size += os.path.getsize(os.path.join(base, name))
+            except OSError:
+                pass
+    return files, size
+
+
+def prune_old_backups(root: Path, *, keep_latest=1, grace_seconds=72 * 3600,
+                      dry_run=True, now=None) -> dict:
+    """回收旧批次的 backups/；plan/state/forward/reverse 全部保留，最新批永不回收。
+
+    被回收批次写入 backups-pruned.json，rollback 会明确拒绝（旧批次仅历史，不可回滚）。
+    """
+    root = Path(root).absolute()
+    try:
+        if _dir(root, '.diag', 'live-updates') is None:
+            return dict(blocked='', entries=[], files=0, bytes=0, dry_run=dry_run, kept=0)
+        with _locked(root) as base:
+            active, _ = _stack(base)
+            if any(s['phase'] != 'committed' for s in active):
+                return dict(blocked='有中断事务未处理，暂不回收旧备份', entries=[],
+                            files=0, bytes=0, dry_run=dry_run, kept=0)
+            states = list(active)
+            seen = {s['id'] for s in states}
+            for folder in base.iterdir():
+                if not _hex(folder.name) or folder.name in seen or not folder.is_dir():
+                    continue
+                if store._absent(folder / 'state.json'):
+                    continue
+                s = _read(folder / 'state.json')
+                _check(s.get('id') == folder.name and s.get('phase') == 'undone', '事务状态损坏')
+                states.append(s)
+            committed = [s for s in states if s['phase'] == 'committed']
+            keep = {s['id'] for s in committed[-keep_latest:]} if keep_latest > 0 else set()
+            now = time.time() if now is None else float(now)
+            entries = []
+            for state in sorted(states, key=lambda s: (s['seq'], s['id'])):
+                pid = state['id']
+                if pid in keep:
+                    continue
+                folder = base / pid
+                if _exact(folder, 'backups-pruned.json'):
+                    continue
+                if not _exact(folder, 'backups'):
+                    continue
+                files, size = _dir_stats(folder / 'backups')
+                if files == 0:
+                    continue
+                mtime = (folder / 'state.json').stat().st_mtime
+                if now - mtime < grace_seconds:
+                    continue
+                entries.append(dict(id=pid, seq=state['seq'], phase=state['phase'],
+                                    at=time.strftime('%Y-%m-%d %H:%M', time.localtime(mtime)),
+                                    files=files, bytes=size))
+            if not dry_run and entries:
+                events = []
+                for entry in entries:
+                    folder = base / entry['id']
+                    backup_dir = folder / 'backups'
+                    files, size = _dir_stats(backup_dir)
+                    shutil.rmtree(backup_dir)
+                    store._flush_directory(folder)
+                    _write(folder / 'backups-pruned.json',
+                           dict(schema=1, plan_id=entry['id'], seq=entry['seq'],
+                                phase=entry['phase'], pruned_at=time.time(),
+                                files=files, bytes=size,
+                                kept=['plan.json', 'state.json', 'forward', 'reverse']))
+                    entry['files'], entry['bytes'] = files, size
+                    events.append(dict(at=time.strftime('%Y-%m-%d %H:%M', time.localtime()),
+                                       plan_id=entry['id'], seq=entry['seq'],
+                                       phase=entry['phase'], files=files, bytes=size))
+                ledger = root / '.diag' / 'live-updates-pruned.json'
+                try:
+                    doc = json.loads(ledger.read_text(encoding='utf-8')) if ledger.exists() else {}
+                except Exception:
+                    doc = {}
+                if not (isinstance(doc, dict) and doc.get('schema') == 1
+                        and isinstance(doc.get('events'), list)):
+                    doc = dict(schema=1, events=[])
+                doc['events'] = list(doc['events']) + events
+                _write(ledger, doc)
+            return dict(blocked='', entries=entries,
+                        files=sum(e['files'] for e in entries),
+                        bytes=sum(e['bytes'] for e in entries),
+                        dry_run=dry_run, kept=len(keep))
+    except Exception as exc:
+        raise ValueError(f'回收旧备份失败：{exc}') from exc
+
+
+def retention_report(root: Path, *, grace_seconds=72 * 3600, now=None) -> dict:
+    return prune_old_backups(root, keep_latest=1, grace_seconds=grace_seconds,
+                             dry_run=True, now=now)
 
 
 def publish(root: Path, plan_id: str, items: list[dict], progress=None) -> dict:

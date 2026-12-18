@@ -13611,3 +13611,34 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **踩坑**：`cleanup_list(fresh=True)` 冷缓存实测 **77 s**（`old_bak` 74,220 文件 / 26.79 GB 的 walk 占大头，`live_updates` 1,807 文件可忽略）；`panel_paper_probe.py` legacy 的清理账单轮询上限 30×1.5 s=45 s 因此判红 3 条，已把上限提到 60×2.0 s（重跑：`清理账单列出可清理目标 — 7` / `DELETE — 看账单各行说明` 转绿）；该探针其余 10 条红是 12-17 改版后的既有历史红。`start_panel` 起的临时面板不会自己停，验证完记得 `Stop-Process`；本次确认 `py.exe -3`（Python311）的 `os.unlink` 是 built-in，无 WorkBuddy 垫片。
 
 **涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`scripts/diag/panel_paper_probe.py`、`docs/WORKFLOWS.md WF-92`、`PROJECT_STATUS.md`、`docs/archive/HANDOFF_20261218_盘面管理与本地占用.md`、`%TEMP%\mumu-stage-*`。
+
+## §262 实时更新中断后重复拉包 + `.diag/live-updates` 5.68 GiB 旧备份与 `_OLD_bak` 无回收策略（2026-12-18）
+
+**症状/背景**：用户指出（1）实时更新下载完但没换入，中途改项目/面板重启后 `%TEMP%\mumu-stage-*` 只剩孤儿目录，不能继续也不能自动清理，下次只能重新拉；（2）`.diag/live-updates` 有 5.68 GiB，清理中心却只显示「受保护不可清理」；（3）`Output/_OLD_bak` 26.79 GiB 只有整目录删除，归档原件 `old_local_only_20261215.zip` 也混在里面。
+
+**根因**：
+- `LiveUpdate.stage()` 使用 `tempfile.TemporaryDirectory` + 纯内存 `review`，没有持久状态/文件锁/恢复入口，进程被杀只剩无锁孤儿；启动/打开弹窗也不清扫。
+- `.diag/live-updates` 把「发布基线（plan/state/正反向日志）」与「旧版本原件备份 backups/」混在一个目录；没有保留/回收逻辑；旧批次备份占 97.9%。
+- `_OLD_bak` 是整箱备份，归档 zip+manifest 与可回收旧成品快照同等对待；没有自动/到期策略。
+
+**修法（详见 WF-93）**：
+1. `mumu_live.py`：暂存目录写原子 `stage.json`（downloading/ready）、`stage.lock` OS 排他锁；ready meta 存 scan 摘要/items/gallery/结果/显示行（不存 token）；`resume()` 校验 plan_id、文件路径与 sha、设备清单与本地 ledger/history 后重签 credential；设备离线保留暂存，只有暂存损坏/过期/设备或基线变化才自动删；`sweep_stage_dirs` 启动/每 6h 清扫无锁未完成或 >24h，最多保留最新 1 个；`discard_stage/remove_stage_dir` 只删无锁目录。
+2. `mumu_publish.py`：`prune_old_backups` 保全部 plan/state/forward/reverse + 最新 1 个 committed 批次 backups；自动宽限 72h，手动回收 `grace_seconds=0`；回收写 `backups-pruned.json` 与 `.diag/live-updates-pruned.json`；`rollback()` 遇 marker 明确报「旧备份已按保留策略回收，仅保留历史」；存在 publishing/undo 时拒绝回收。
+3. `pipeline_panel.py` + `panel_page.html`：live API 增 `resume/discard/scope`，status 增 `recoverable/interrupted` 与批次 `pruned`；弹窗增恢复/丢弃/中断提示/「继续合成最近批次」；清理中心增 `live_updates_old`（需 DELETE）与 `old_bak:<子项>`；`old_archive` 为只读受保护项；启动自动维护 + 每 6h 定时，14 天外未保护且无 `.keep` 的旧快照自动回收。
+
+**否证/坑**：
+- `.diag/live-updates` 整体仍不可清（§261 结论成立：plan/state 是 `published_hashes` 和 rollback 的基线）；只有旧批次 `backups/` 作为「同类旧备份」回收。不要给清理白名单加 `live_updates`，它仍是 `live_updates_old` 的保留策略。
+- 12-18 09:40 实测 12-15 的备份只有 60–63h，未超 72h，自动回收为 0 批是预期的；手动清理可立即回收 47 批 / 1652 文件 / 5.68 GiB（保最新 1 批）——需明确区分「自动宽限」与「手动 DELETE」。
+- `pipeline_panel.py` 原先无顶层 `Path` 导入，`cleanup_list` 新代码因此 `NameError: Path`，旧单测未覆盖；已补顶层导入并用真实 `GET /api/cleanup`、浏览器加载清理弹窗验证。
+- Windows msvcrt 锁要求文件先有 1 字节并 seek 0；删除被锁目录前必须先 `_unlock` 关闭句柄再 rmtree；否则删不干净或误删活跃暂存。
+- `resume` 时模拟器没开是临时不可用，必须保留暂存；只有设备清单/台账/本地文件真变了才自动删，避免「关模拟器就丢批次」。
+
+**实测与验证**：
+- 单元测试：`test_mumu_live.py` 20（新增重启续用、设备变化清理、离线保留、损坏清理、discard、sweep、scope）、`test_mumu_publish.py` 17（新增 prune dry/real、宽限、最新批保留、old_bak 保护、blocked）、`test_mumu_safety_guard.py` 19；`check_page_js.py` 通过；`panel_live_probe.py` 全绿。
+- 已执行用户确认的 `cleanup_run('old_bak','DELETE')`：清 74,218 文件 / 25.02 GiB，耗时约内联进程 <30s，`last.errors=[]`；仅剩 `old_local_only_20261215.zip`（1.77 GiB）与 manifest；`deploy_gallery.py --check` 15/15 同 inode，`Output/gallery_v2` 11,772 文件正常。
+- `cleanup_list(fresh=True)` 冷算约 23s；`live_updates_old` 显示 5.68 GiB/1652 文件/47 批（可立即手动回收），受保护 live 基线约 0.01 GiB；未执行手动清理 live 旧备份（按 72h 自动策略，当前仍在内）。
+- 当前在跑的 8788 面板是旧进程，需重启才加载新代码（新面板启动会自动维护并加载恢复横幅/新清理项）。
+
+**教训**：把「事务账本」与「旧版本备份」放同一目录时，必须拆出可回收子项、保留策略、marker 与回滚拒绝三件套；中断恢复不能只靠内存，暂存要落盘+锁+重验，且不能用「自动清理」当逃避恢复的设计。
+
+**涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_publish.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_live.py`、`scripts/diag/test_mumu_publish.py`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`docs/WORKFLOWS.md WF-93`、`PROJECT_STATUS.md`。

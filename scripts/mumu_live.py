@@ -5,8 +5,10 @@ onto a previous inventory. Only the new transaction endpoint can publish.
 """
 import hashlib
 import json
+import os
 import secrets
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
@@ -256,13 +258,274 @@ def _select(device, archived, history, local, prefix, changed, installed, progre
     return candidates, dict(counts)
 
 
+STAGE_PREFIX = 'mumu-stage-'
+STAGE_META = 'stage.json'
+STAGE_LOCK = 'stage.lock'
+STAGE_RESUME_TTL = 24 * 3600
+OUTCOME_LABELS = {
+    'raw-content-changed': '配置源已变化（原样替换）',
+    'content-identical': '内容一致（重建）',
+    'texture-pixels-only': '仅纹理像素微差',
+    'same-decoded-partial': '解包内容部分相同',
+    'other-content-changed': '其它内容变化',
+    'unsupported': '含未支持对象',
+    'error': '解包失败',
+}
+
+
+def _try_lock(path):
+    """Acquire a non-blocking exclusive OS lock; closing/process exit releases it."""
+    path = Path(path)
+    try:
+        fh = path.open('a+b')
+    except OSError:
+        return None
+    try:
+        fh.seek(0, os.SEEK_END)
+        if fh.tell() == 0:
+            fh.write(b'\0')
+            fh.flush()
+        fh.seek(0)
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fh
+    except OSError:
+        fh.close()
+        return None
+
+
+def _unlock(fh):
+    if fh is None:
+        return
+    try:
+        fh.seek(0)
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        pass
+    try:
+        fh.close()
+    except OSError:
+        pass
+
+
+class _StageDir:
+    def __init__(self, path, lock):
+        self.path = Path(path)
+        self.name = str(self.path)
+        self.lock = lock
+
+    def release(self):
+        if self.lock is not None:
+            _unlock(self.lock)
+            self.lock = None
+
+    def cleanup(self):
+        self.release()
+        shutil.rmtree(self.path, ignore_errors=True)
+
+
+def _write_json_atomic(path, obj):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix='.tmp-', dir=str(path.parent))
+    try:
+        with os.fdopen(fd, 'wb') as fh:
+            fh.write(json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
+def _read_stage_meta(folder):
+    try:
+        meta = json.loads((Path(folder) / STAGE_META).read_text(encoding='utf-8'))
+    except Exception:
+        return None
+    if not isinstance(meta, dict) or meta.get('version') != 1:
+        return None
+    if meta.get('state') not in ('downloading', 'ready'):
+        return None
+    return meta
+
+
+def _valid_ready_meta(meta, root, now=None):
+    if not isinstance(meta, dict) or meta.get('version') != 1 or meta.get('state') != 'ready':
+        return False
+    if meta.get('root') != root:
+        return False
+    saved = meta.get('saved_at')
+    if type(saved) not in (int, float):
+        return False
+    if (time.time() if now is None else now) - saved > STAGE_RESUME_TTL:
+        return False
+    pid = meta.get('plan_id')
+    if not isinstance(pid, str) or len(pid) != 64 or any(c not in '0123456789abcdef' for c in pid):
+        return False
+    scan = meta.get('scan')
+    if not isinstance(scan, dict) or not all(k in scan for k in ('serial', 'hashes', 'ledger', 'history')):
+        return False
+    if not isinstance(meta.get('items'), list) or not meta['items']:
+        return False
+    if not isinstance(meta.get('gallery'), list) or len(meta['gallery']) < 2:
+        return False
+    if not isinstance(meta.get('nonce'), str) or not isinstance(meta.get('result'), dict):
+        return False
+    return True
+
+
+def _dir_stats(path):
+    files = size = 0
+    for base, _, names in os.walk(path):
+        for name in names:
+            files += 1
+            try:
+                size += os.path.getsize(os.path.join(base, name))
+            except OSError:
+                pass
+    return files, size
+
+
+def sweep_stage_dirs(base=None, root=None, now=None):
+    """Remove unlocked incomplete/expired stage dirs; keep the newest valid ready one."""
+    base = Path(base) if base is not None else Path(tempfile.gettempdir())
+    if not base.is_dir():
+        return dict(removed=0, bytes=0, kept=0)
+    root_s = str(Path(root).resolve()) if root is not None else None
+    now = time.time() if now is None else now
+    ready = []
+    removed = []
+    for folder in base.iterdir():
+        if not folder.is_dir() or not folder.name.startswith(STAGE_PREFIX):
+            continue
+        lock = _try_lock(folder / STAGE_LOCK)
+        if lock is None:
+            continue  # another process is actively using it
+        meta = _read_stage_meta(folder)
+        if _valid_ready_meta(meta, meta.get('root') if meta else None, now) and (
+                root_s is None or meta.get('root') == root_s):
+            ready.append((meta['saved_at'], folder, lock, meta))
+            continue
+        if meta and meta.get('state') == 'ready' and root_s is not None and meta.get('root') != root_s:
+            _unlock(lock)  # belongs to another project root; leave it alone
+            continue
+        files, size = _dir_stats(folder)
+        _unlock(lock)
+        shutil.rmtree(folder, ignore_errors=True)
+        removed.append((files, size))
+    ready.sort(key=lambda x: x[0], reverse=True)
+    kept = 0
+    for idx, (_, folder, lock, meta) in enumerate(ready):
+        if idx == 0:
+            _unlock(lock)
+            kept = 1
+            continue
+        files, size = _dir_stats(folder)
+        _unlock(lock)
+        shutil.rmtree(folder, ignore_errors=True)
+        removed.append((files, size))
+    return dict(removed=len(removed), bytes=sum(x[1] for x in removed), kept=kept)
+
+
+def recoverable_stages(base=None, root=None, now=None):
+    base = Path(base) if base is not None else Path(tempfile.gettempdir())
+    if not base.is_dir():
+        return []
+    root_s = str(Path(root).resolve()) if root is not None else None
+    now = time.time() if now is None else now
+    found = []
+    for folder in base.iterdir():
+        if not folder.is_dir() or not folder.name.startswith(STAGE_PREFIX):
+            continue
+        lock = _try_lock(folder / STAGE_LOCK)
+        if lock is None:
+            continue
+        meta = _read_stage_meta(folder)
+        ok = (_valid_ready_meta(meta, meta.get('root') if meta else None, now)
+              and (root_s is None or meta.get('root') == root_s))
+        _unlock(lock)
+        if not ok:
+            continue
+        result = meta.get('result') or {}
+        found.append(dict(plan_id=meta['plan_id'],
+                          saved_at=time.strftime('%Y-%m-%d %H:%M', time.localtime(meta['saved_at'])),
+                          saved_ts=meta['saved_at'], count=len(meta['items']),
+                          bytes=result.get('bytes', 0),
+                          changed=bool(meta['scan'].get('changed')),
+                          gallery_count=result.get('gallery_count', 0),
+                          dir=folder.name))
+    found.sort(key=lambda x: x['saved_ts'], reverse=True)
+    return found
+
+
+def discard_stage(plan_id=None, base=None, root=None):
+    base = Path(base) if base is not None else Path(tempfile.gettempdir())
+    if not base.is_dir():
+        return dict(removed=[], files=0, bytes=0)
+    root_s = str(Path(root).resolve()) if root is not None else None
+    removed = []
+    files_total = size_total = 0
+    for folder in base.iterdir():
+        if not folder.is_dir() or not folder.name.startswith(STAGE_PREFIX):
+            continue
+        lock = _try_lock(folder / STAGE_LOCK)
+        if lock is None:
+            continue
+        meta = _read_stage_meta(folder)
+        match = False
+        if meta is not None:
+            match = ((plan_id is None or meta.get('plan_id') == plan_id)
+                     and (root_s is None or meta.get('root') == root_s))
+        elif plan_id is None:
+            match = True  # incomplete legacy dir with no metadata
+        if not match:
+            _unlock(lock)
+            continue
+        files, size = _dir_stats(folder)
+        _unlock(lock)
+        shutil.rmtree(folder, ignore_errors=True)
+        removed.append(folder.name)
+        files_total += files
+        size_total += size
+    return dict(removed=removed, files=files_total, bytes=size_total)
+
+
+def remove_stage_dir(folder):
+    """Delete one stage dir only if unlocked; used by explicit disk cleanup."""
+    folder = Path(folder)
+    if not folder.is_dir() or not folder.name.startswith(STAGE_PREFIX):
+        return True
+    lock = _try_lock(folder / STAGE_LOCK)
+    if lock is None:
+        return False
+    _unlock(lock)
+    shutil.rmtree(folder, ignore_errors=True)
+    return not folder.exists()
+
+
 class LiveUpdate:
-    """One panel process, serialized by the panel lock; nothing resumes on restart."""
-    def __init__(self, root, device_factory=Device, *, allow_config_baseline=False):
+    """One panel process, serialized by the panel lock; ready stages resume after restart."""
+    def __init__(self, root, device_factory=Device, *, allow_config_baseline=False, stage_base=None):
         self.root = Path(root).resolve()
         self.device_factory = device_factory
         self.allow_config_baseline = bool(allow_config_baseline)
+        self.stage_base = Path(stage_base) if stage_base is not None else Path(tempfile.gettempdir())
         self.temp = self.review = self.scan = None
+        self._stage_created = None
         self.progress = ''
         self.meter = {}
 
@@ -344,8 +607,17 @@ class LiveUpdate:
         if planned > MAX_BYTES:
             raise ValueError('单批最多 512 MiB，请缩小选择范围')
         self.clear()
-        self.temp = tempfile.TemporaryDirectory(prefix='mumu-stage-', ignore_cleanup_errors=True)
+        self.stage_base.mkdir(parents=True, exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=str(self.stage_base)))
+        lock = _try_lock(folder / STAGE_LOCK)
+        if lock is None:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise ValueError('无法锁定暂存目录，请稍后重试')
+        self.temp = _StageDir(folder, lock)
+        self._stage_created = time.time()
         try:
+            _write_json_atomic(folder / STAGE_META, dict(version=1, state='downloading',
+                                                         root=str(self.root), created_at=self._stage_created))
             return self._stage(scan, rows, planned, skip_pixels=skip_pixels)
         except Exception:
             self.clear()
@@ -497,12 +769,38 @@ class LiveUpdate:
         token = secrets.token_hex(32)
         intent = self._intent(scan, plan_id, items)
         credential = approval.build_credential(**intent, secret=token, now=int(time.time()), ttl=TTL)
-        self.review = dict(id=plan_id, nonce=nonce, scan=scan, items=items, gallery=gallery, credential=credential,
-                           expires=time.monotonic() + TTL)
-        return dict(plan_id=plan_id, token=token, paths=[x['path'] for x in items],
-                    skipped=skipped, changed=scan['changed'], gallery_count=len(gallery)-2,
-                    serial=remote.serial, bytes=total, details=details, thumbs=thumbs,
-                    outcomes=outcomes)
+        self.review = dict(id=plan_id, nonce=nonce, scan=scan, items=items, gallery=gallery,
+                           credential=credential, expires=time.monotonic() + TTL)
+        result = dict(plan_id=plan_id, token=token, paths=[x['path'] for x in items],
+                      skipped=skipped, changed=scan['changed'], gallery_count=len(gallery) - 2,
+                      serial=remote.serial, bytes=total, details=details, thumbs=thumbs,
+                      outcomes=outcomes)
+        # Persist a restart-safe review: metadata plus the staged files themselves allow
+        # continuing without re-downloading. The one-time token is never written to disk.
+        view_rows = [dict(r) for r in rows]
+        try:
+            from mumu_catalog import describe_rows
+            describe_rows(self.root, view_rows)
+        except Exception:
+            pass
+        skipped_map = dict(skipped)
+        details_map = {d['path']: d for d in details}
+        for view in view_rows:
+            name = view.get('path')
+            outcome = outcomes.get(name)
+            view.update(skipped=name in skipped_map,
+                        outcome=skipped_map.get(name) or OUTCOME_LABELS.get(outcome, outcome or '可安装'),
+                        outcomeKey=outcome, detail=details_map.get(name),
+                        thumb=thumbs.get(name))
+        meta = dict(version=1, state='ready', root=str(self.root),
+                    created_at=self._stage_created, saved_at=time.time(),
+                    plan_id=plan_id, nonce=nonce,
+                    scan={k: scan.get(k) for k in ('serial', 'hashes', 'ledger', 'history', 'changed', 'scope')},
+                    items=items, gallery=gallery,
+                    result={k: v for k, v in result.items() if k != 'token'},
+                    view_rows=view_rows)
+        _write_json_atomic(Path(self.temp.name) / STAGE_META, meta)
+        return result
 
     @staticmethod
     def _plan_id(nonce, scan, items, gallery, prefix=''):
@@ -514,6 +812,97 @@ class LiveUpdate:
         return dict(serial=scan['serial'], remote_root=REMOTE, local_root=str(self.root / 'files'),
                     inventory_id=plan_id, pruned_ledger_sha256=scan['ledger'],
                     paths=[x['path'] for x in items], operation='replace_local_from_device')
+
+    def resume(self, plan_id):
+        """Re-adopt a ready stage after restart, revalidating files and device baseline."""
+        self.clear()
+        if (not isinstance(plan_id, str) or len(plan_id) != 64
+                or any(c not in '0123456789abcdef' for c in plan_id)):
+            raise ValueError('计划编号无效')
+        chosen = None
+        if self.stage_base.is_dir():
+            folders = [p for p in self.stage_base.iterdir()
+                       if p.is_dir() and p.name.startswith(STAGE_PREFIX)]
+            folders.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            for folder in folders:
+                lock = _try_lock(folder / STAGE_LOCK)
+                if lock is None:
+                    continue
+                meta = _read_stage_meta(folder)
+                if (_valid_ready_meta(meta, str(self.root), time.time())
+                        and meta.get('plan_id') == plan_id):
+                    chosen = (folder, lock, meta)
+                    break
+                _unlock(lock)
+                if (meta and meta.get('root') == str(self.root)
+                        and meta.get('plan_id') == plan_id):
+                    # Same plan id but expired/corrupt metadata: remove it.
+                    shutil.rmtree(folder, ignore_errors=True)
+        if chosen is None:
+            raise ValueError('没有可继续的暂存批次（可能已过期、已清理或不属于本项目），请重新检查')
+        folder, lock, meta = chosen
+        self.temp = _StageDir(folder, lock)
+        self._stage_created = meta.get('created_at')
+        try:
+            scan = dict(meta['scan'])
+            items, gallery = meta['items'], meta['gallery']
+            nonce = meta['nonce']
+            prefix = 'gallery/' + plan_id + '/'
+            if self._plan_id(nonce, scan, items, gallery, prefix) != plan_id:
+                raise ValueError('暂存计划摘要不符')
+            base_resolved = folder.resolve()
+            for entry in list(items) + list(gallery):
+                raw = entry.get('stage')
+                if not isinstance(raw, str):
+                    raise ValueError('暂存路径无效')
+                stage_path = Path(raw)
+                if not stage_path.is_file():
+                    raise ValueError('暂存文件缺失：' + entry.get('path', '?'))
+                try:
+                    stage_path.resolve().relative_to(base_resolved)
+                except ValueError:
+                    raise ValueError('暂存文件路径越界')
+                if _sha(stage_path.read_bytes()) != entry.get('new'):
+                    raise ValueError('暂存文件摘要不符：' + entry.get('path', '?'))
+        except Exception as exc:
+            self.clear()
+            raise ValueError(f'上次暂存已损坏并自动清理：{exc}；请重新检查')
+        scan['expires'] = time.monotonic() + TTL
+        try:
+            remote = self.device_factory(scan['serial'])
+        except Exception as exc:
+            # Emulator just isn't running yet: keep the staged files for a later retry.
+            if self.temp is not None:
+                self.temp.release()
+                self.temp = None
+            raise ValueError('模拟器未就绪或无法连接，上次暂存已保留：' + str(exc))
+        try:
+            if remote.serial != scan['serial']:
+                raise ValueError('实例已变化')
+            remote.check(scan['hashes'])
+            _, history, ledger_id, history_id, installed = _baseline(self.root)
+            if (ledger_id, history_id) != (scan['ledger'], scan['history']):
+                raise ValueError('本地台账或历史清单已变化')
+        except Exception as exc:
+            self.clear()
+            raise ValueError(f'上次暂存已失效并自动清理：{exc}；请重新检查')
+        token = secrets.token_hex(32)
+        credential = approval.build_credential(**self._intent(scan, plan_id, items),
+                                               secret=token, now=int(time.time()), ttl=TTL)
+        self.scan = dict(scan, rows=[])
+        self.review = dict(id=plan_id, nonce=nonce, scan=scan, items=items, gallery=gallery,
+                           credential=credential, expires=time.monotonic() + TTL)
+        result = dict(meta.get('result') or {})
+        result.update(plan_id=plan_id, token=token, resumed=True,
+                      view_rows=meta.get('view_rows') or [])
+        return result
+
+    def discard(self, plan_id=None):
+        if (plan_id is not None and self.review and self.review.get('id') == plan_id):
+            files, size = _dir_stats(self.temp.path) if self.temp else (0, 0)
+            self.clear()
+            return dict(removed=[plan_id], files=files, bytes=size)
+        return discard_stage(plan_id, base=self.stage_base, root=self.root)
 
     def apply(self, plan_id, token, confirm):
         import mumu_publish

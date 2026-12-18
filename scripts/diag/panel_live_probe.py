@@ -119,6 +119,14 @@ def main():
                str(pg.ev("document.getElementById('liveTitle').textContent")))
         pp.chk('弹窗里「检查更新」主按钮可见', vis(pg, '#liveCheck') is True, str(vis(pg, '#liveCheck')))
         pp.chk('弹窗里「模拟器地址」输入可见', vis(pg, '#liveSerial') is True, str(vis(pg, '#liveSerial')))
+        # 2026-12-18：中断恢复/旧备份管理入口必须在场（无残留时横幅隐藏但节点存在）
+        pp.chk('实时更新含暂存恢复/中断提示/继续合成最近批次节点',
+               all(bool(pg.ev(f"!!document.getElementById({json.dumps(i)})"))
+                   for i in ('liveRecover', 'liveInterrupted', 'liveResume', 'liveDiscard',
+                             'liveComposeRecent', 'liveRecoverTx')),
+               str([pg.ev(f"!!document.getElementById({json.dumps(i)})")
+                    for i in ('liveRecover', 'liveInterrupted', 'liveResume', 'liveDiscard',
+                              'liveComposeRecent', 'liveRecoverTx')]))
         pg.shot('live_open.png')
         pg.ev("document.getElementById('liveClose').click()")
         time.sleep(0.4)

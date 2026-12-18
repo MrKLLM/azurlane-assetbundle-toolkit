@@ -35,6 +35,7 @@ import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 
 sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -1226,6 +1227,7 @@ class H(BaseHTTPRequestHandler):
         if HERE not in sys.path:
             sys.path.insert(0, HERE)
         from mumu_strict_inventory import _unique_object
+        import mumu_live
         from mumu_live import LiveUpdate
         import mumu_publish
         try:
@@ -1236,6 +1238,7 @@ class H(BaseHTTPRequestHandler):
             action = body.pop('action')
             allowed = {'check': {'serial', 'prefix', 'changed', 'scope'}, 'stage': {'scan_id', 'selected', 'skip_pixels'},
                        'apply': {'plan_id', 'token', 'confirm'}, 'rollback': {'plan_id', 'confirm'},
+                       'resume': {'plan_id'}, 'discard': {'plan_id'}, 'scope': {'plan_id'},
                        'status': set(), 'cancel': set()}
             if not set(body) <= allowed[action]:
                 raise ValueError
@@ -1251,8 +1254,17 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {'busy': True, 'progress': getattr(_live_update, 'progress', ''),
                                         'meter': getattr(_live_update, 'meter', {})})
             try:
-                return self._send(200, {'busy': False, 'latest': mumu_publish.latest(Path(ROOT)),
-                                        'committed': mumu_publish.committed(Path(ROOT)),
+                latest = mumu_publish.latest(Path(ROOT))
+                committed = mumu_publish.committed(Path(ROOT))
+                try:
+                    recoverable = mumu_live.recoverable_stages(
+                        base=getattr(_live_update, 'stage_base', None), root=Path(ROOT))[:1]
+                except Exception:
+                    recoverable = []
+                return self._send(200, {'busy': False, 'latest': latest,
+                                        'committed': committed,
+                                        'interrupted': bool(latest and committed != latest),
+                                        'recoverable': recoverable,
                                         'batches': mumu_publish.batches(Path(ROOT))})
             except ValueError as exc:
                 return self._send(409, {'error': str(exc)})
@@ -1265,6 +1277,8 @@ class H(BaseHTTPRequestHandler):
             if action == 'cancel':
                 _live_update.clear()
                 result = {'cancelled': True}
+            elif action == 'discard':
+                result = _live_update.discard(body.get('plan_id'))
             elif action == 'rollback':
                 pid = body['plan_id']
                 if (not isinstance(pid, str) or not re.fullmatch('[0-9a-f]{64}', pid)
@@ -1272,6 +1286,15 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError('仅可撤销最后一个批次，确认码必须匹配')
                 _live_update.clear()
                 result = _live_update.rollback(pid)
+            elif action == 'scope':
+                pid = body['plan_id']
+                if (not isinstance(pid, str) or not re.fullmatch('[0-9a-f]{64}', pid)
+                        or pid != mumu_publish.committed(Path(ROOT))):
+                    raise ValueError('仅可为最近一次已完成的换入批次生成合成范围')
+                scoped = _scope_from_batch(pid)
+                if not scoped.get('ok'):
+                    raise ValueError(scoped.get('error') or '生成合成范围失败')
+                result = dict(scoped, plan_id=pid)
             else:
                 result = getattr(_live_update, action)(**body)
                 if action == 'check':
@@ -1626,27 +1649,45 @@ _CLEAN_TARGETS = [
     {'key': 'pipeline_logs', 'label': '旧运行日志 .diag/pipeline/run_*.log',
      'desc': '保留最近 20 份，其余清掉', 'safe': True},
     {'key': 'mumu_stage', 'label': '实时更新拉包暂存 %TEMP%\\mumu-stage-*',
-     'desc': '实时更新下载/解包用的系统临时目录；放弃或重启后的残留，可直接清。清后要重新检查→挑选→下载核验',
+     'desc': '实时更新下载/解包用的系统临时目录；可恢复的暂存默认保留 24 小时，放弃或重启后的残留可直接清。清后要重新检查→挑选→下载核验',
      'safe': True},
-    {'key': 'old_bak', 'label': '换入备份 Output/_OLD_bak',
-     'desc': '每次换入前的整批备份。⚠️ 清了就没有"一键回到换入前"；确认画廊显示正常再清。需手输 DELETE',
+    {'key': 'live_updates_old', 'label': '实时更新旧批次备份 .diag/live-updates/backups',
+     'desc': '自动回收超过 72 小时的旧备份；手动清理可立即回收全部非最新旧批次（最新 1 批、全部 plan/state 与日志保留，旧批次回收后仅历史、不可回滚）。需手输 DELETE',
+     'safe': False},
+    {'key': 'old_bak', 'label': '旧成品快照 Output/_OLD_bak（归档原件永久保留）',
+     'desc': '换入/重跑前的旧成品快照；old_local_only_*.zip 及其 manifest 受保护不删。删后不影响当前画廊展示，但失去对应整箱旧成品。需手输 DELETE',
      'safe': False},
 ]
-# 只读的「受保护」说明项：不算清理目标、没有清理按钮，专门回答「这坨占用为什么清不了」。
-# ⚠️ .diag/live-updates 是**已换入批次的事务栈**（发布清单 + 原件备份 + 正反向日志；WF-85 明令
-#    不得清理）：published_hashes 靠它给出「已发布基线」，latest/rollback 靠它撤销上一批。
-#    清了会让已换入的包失去回滚点，后续更新也会被本地差异保护拦住——它不是未换入的暂存区。
+# `.diag/live-updates` 的 plan.json/state.json/正反向日志是**发布基线**（published_hashes 依赖），
+# 不可清；旧批次的 backups/ 只是可回收的旧版本备份，由 live_updates_old 目标按保留策略回收。
 _CLEAN_PROTECTED = [
-    {'key': 'live_updates', 'label': '实时更新事务 .diag/live-updates',
-     'desc': '已换入批次的回滚备份与发布基线（承重目录，不可清理；清了无法撤销批次，后续更新也会丢失已发布基线）'},
+    {'key': 'live_updates', 'label': '实时更新事务基线与最新回滚点 .diag/live-updates',
+     'desc': 'plan.state 记录、正反向日志与最新 1 批回滚备份（承重目录，不可清理；旧批次备份由上方可回收项管理）'},
+    {'key': 'old_archive', 'label': '本地独有旧源包归档 Output/_OLD_bak/old_local_only_*',
+     'desc': '旧版本地独有源包归档 zip 及 manifest（重建旧皮肤可能引用，永久保留不可清理）'},
 ]
+_OLD_BAK_PROTECTED = frozenset({'old_local_only_20261215.zip', 'old_local_only_20261215.manifest.json'})
+_OLD_BAK_RETENTION_DAYS = 14
+_LIVE_BACKUP_GRACE = 72 * 3600
 _CLEAN = {'running': None, 'last': None}
 _KEEP_LOGS = 20
 
 
+def _old_bak_child(root, name):
+    if (not isinstance(name, str) or not name or name in ('.', '..')
+            or os.path.basename(name) != name or name in _OLD_BAK_PROTECTED):
+        return None
+    base = os.path.join(root, 'Output', '_OLD_bak')
+    path = os.path.join(base, name)
+    return path if os.path.exists(path) else None
+
+
 def _clean_paths(key):
-    """把 target key 解析成**具体路径清单**。只认上表白名单里的 key。"""
+    """把 target key 解析成**具体路径清单**。只认上表白名单里的 key（及 old_bak:<子项>）。"""
     root = ROOT
+    if key.startswith('old_bak:'):
+        child = _old_bak_child(root, key.split(':', 1)[1])
+        return [child] if child else None
     spec = next((t for t in _CLEAN_TARGETS if t['key'] == key), None)
     if not spec:
         return None
@@ -1670,7 +1711,14 @@ def _clean_paths(key):
     elif key == 'mumu_stage':
         paths += sorted(glob.glob(os.path.join(tempfile.gettempdir(), 'mumu-stage-*')))
     elif key == 'old_bak':
-        paths.append(os.path.join(root, 'Output', '_OLD_bak'))
+        base = os.path.join(root, 'Output', '_OLD_bak')
+        if os.path.isdir(base):
+            for e in sorted(os.scandir(base), key=lambda e: e.name):
+                if e.name in _OLD_BAK_PROTECTED:
+                    continue
+                paths.append(e.path)
+    elif key == 'live_updates_old':
+        return None  # 特殊回收目标：由 cleanup_run 调 mumu_publish.prune_old_backups
     return paths
 
 
@@ -1691,14 +1739,65 @@ def _measure_paths(paths):
     return n, b
 
 
+def _old_bak_report(root, now=None):
+    """旧成品快照逐项盘点：归档原件标 protected；返回可回收合计 + 明细。"""
+    base = os.path.join(root, 'Output', '_OLD_bak')
+    if not os.path.isdir(base):
+        return 0, 0, []
+    now = time.time() if now is None else now
+    items = []
+    rn = rb = 0
+    for e in os.scandir(base):
+        try:
+            st = e.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        name = e.name
+        protected = name in _OLD_BAK_PROTECTED
+        is_dir = e.is_dir(follow_symlinks=False)
+        if is_dir:
+            n, b = _measure_paths([e.path])
+        elif e.is_file(follow_symlinks=False):
+            n, b = 1, st.st_size
+        else:
+            continue
+        pinned = is_dir and os.path.exists(os.path.join(e.path, '.keep'))
+        if not protected:
+            rn += n
+            rb += b
+        items.append(dict(name=name, kind='protected' if protected else ('dir' if is_dir else 'file'),
+                          files=n, bytes=b, protected=protected, pinned=pinned,
+                          at=time.strftime('%Y-%m-%d %H:%M', time.localtime(st.st_mtime)),
+                          age_days=round(max(0.0, (now - st.st_mtime) / 86400), 1),
+                          clean_key=None if protected else ('old_bak:' + name)))
+    items.sort(key=lambda x: (bool(x['protected']), -x['bytes'], x['name']))
+    return rn, rb, items
+
+
 def _clean_size(key):
+    not_bak = key.startswith('old_bak:')
+    if not_bak:
+        p = _old_bak_child(ROOT, key.split(':', 1)[1])
+        return _measure_paths([p]) if p else (0, 0)
     return _measure_paths(_clean_paths(key) or [])
 
 
 def _protected_size(key):
-    """只读说明项的占用（当前只有 live-updates 事务栈）。"""
+    """只读说明项的占用。"""
     if key == 'live_updates':
-        return _measure_paths([os.path.join(ROOT, '.diag', 'live-updates')])
+        live_dir = os.path.join(ROOT, '.diag', 'live-updates')
+        total_n, total_b = _measure_paths([live_dir])
+        try:
+            import mumu_publish
+            rep = mumu_publish.retention_report(Path(ROOT), grace_seconds=0)
+            return (max(0, total_n - int(rep.get('files', 0))),
+                    max(0, total_b - int(rep.get('bytes', 0))))
+        except Exception:
+            return total_n, total_b
+    if key == 'old_archive':
+        base = os.path.join(ROOT, 'Output', '_OLD_bak')
+        return _measure_paths([os.path.join(base, n) for n in sorted(_OLD_BAK_PROTECTED)
+                               if os.path.exists(os.path.join(base, n))])
     return 0, 0
 
 
@@ -1706,15 +1805,41 @@ def cleanup_list(fresh=False):
     """清理中心账单：各目标的大小（缓存 5 分钟；2026-12-18 实测 old_bak 74k 文件时冷算 ~77s）+ 上一次清理的结果。"""
     now = time.time()
     if fresh or not _CLEAN.get('sizes') or now - _CLEAN.get('sizes_at', 0) > 300:
+        import mumu_publish
+        live_dir = os.path.join(ROOT, '.diag', 'live-updates')
+        live_total = _measure_paths([live_dir])
+        try:
+            live_rep = mumu_publish.retention_report(Path(ROOT), grace_seconds=0)
+        except Exception as exc:
+            live_rep = dict(blocked=f'{type(exc).__name__}: {exc}', entries=[], files=0, bytes=0)
+        ob_n, ob_b, ob_items = _old_bak_report(ROOT, now)
         out = []
         for t in _CLEAN_TARGETS:
-            n, b = _clean_size(t['key'])
-            out.append({'key': t['key'], 'label': t['label'], 'desc': t['desc'],
-                        'safe': t['safe'], 'files': n, 'bytes': b})
+            key = t['key']
+            row = {'key': key, 'label': t['label'], 'desc': t['desc'],
+                   'safe': t['safe']}
+            if key == 'live_updates_old':
+                row.update(files=int(live_rep.get('files', 0)),
+                           bytes=int(live_rep.get('bytes', 0)),
+                           blocked=live_rep.get('blocked', ''),
+                           entries=[{'name': f"#{e['seq']} · {e['at']} · {e['phase']}",
+                                     'files': e['files'], 'bytes': e['bytes']}
+                                    for e in live_rep.get('entries', [])])
+            elif key == 'old_bak':
+                row.update(files=ob_n, bytes=ob_b, items=ob_items)
+            else:
+                n, b = _clean_size(key)
+                row.update(files=n, bytes=b)
+            out.append(row)
         prot = []
         for t in _CLEAN_PROTECTED:
-            n, b = _protected_size(t['key'])
-            prot.append({'key': t['key'], 'label': t['label'], 'desc': t['desc'],
+            key = t['key']
+            if key == 'live_updates':
+                n = max(0, live_total[0] - int(live_rep.get('files', 0)))
+                b = max(0, live_total[1] - int(live_rep.get('bytes', 0)))
+            else:
+                n, b = _protected_size(key)
+            prot.append({'key': key, 'label': t['label'], 'desc': t['desc'],
                          'files': n, 'bytes': b})
         _CLEAN['sizes'] = out
         _CLEAN['protected'] = prot
@@ -1728,6 +1853,10 @@ def cleanup_run(key, confirm):
     if not _writes_allowed():
         return None, _writes_blocked()['error']
     spec = next((t for t in _CLEAN_TARGETS if t['key'] == key), None)
+    if spec is None and isinstance(key, str) and key.startswith('old_bak:'):
+        name = key.split(':', 1)[1]
+        if _old_bak_child(ROOT, name):
+            spec = {'key': key, 'label': f'旧成品快照 {name}', 'safe': False}
     if not spec:
         return None, '未知的清理目标（白名单拒绝）'
     if _CLEAN.get('running'):
@@ -1736,35 +1865,63 @@ def cleanup_run(key, confirm):
         live = globals().get('_live_update')
         if _preview_lock.locked() or (live is not None and getattr(live, 'review', None)):
             return None, '实时更新有一批正在暂存/等待确认：先在实时更新里放弃或完成那一批，再清暂存'
+    if key == 'live_updates_old' and _preview_lock.locked():
+        return None, '实时更新正在运行：等当前检查/换入结束再回收旧备份'
     if not spec['safe'] and confirm != 'DELETE':
         return None, '这一项要手动输入 DELETE 才会执行（不可恢复）'
-    paths = _clean_paths(key) or []
-    if not paths:
-        return None, '没有可删的东西（可能已经清过了）'
+    if key == 'live_updates_old':
+        paths = []
+        special = True
+    else:
+        paths = _clean_paths(key) or []
+        special = False
+        if not paths:
+            return None, '没有可删的东西（可能已经清过了）'
 
     def work():
         n = b = 0
         errs = []
         import shutil
-        for p in paths:
-            try:
-                if os.path.isdir(p):
-                    for d, _, fs in os.walk(p):
-                        for f in fs:
-                            try:
-                                b += os.path.getsize(os.path.join(d, f))
-                                n += 1
-                            except OSError:
-                                pass
-                    shutil.rmtree(p, ignore_errors=True)
-                    if os.path.isdir(p):
-                        errs.append(f'{os.path.basename(p)}: 没删干净')
-                elif os.path.isfile(p):
-                    b += os.path.getsize(p)
-                    n += 1
-                    os.remove(p)
-            except Exception as e:
-                errs.append(f'{os.path.basename(p)}: {type(e).__name__}')
+        try:
+            if special:
+                import mumu_publish
+                rep = mumu_publish.prune_old_backups(Path(ROOT), keep_latest=1,
+                                                     grace_seconds=0,
+                                                     dry_run=False)
+                n, b = int(rep.get('files', 0)), int(rep.get('bytes', 0))
+                if rep.get('blocked'):
+                    errs.append(rep['blocked'])
+            else:
+                for p in paths:
+                    try:
+                        if key == 'mumu_stage':
+                            import mumu_live
+                            fs, bs = _measure_paths([p])
+                            if mumu_live.remove_stage_dir(p):
+                                n += fs
+                                b += bs
+                            else:
+                                errs.append(f'{os.path.basename(p)}: 正在使用中，已跳过')
+                            continue
+                        if os.path.isdir(p):
+                            for d, _, fs in os.walk(p):
+                                for f in fs:
+                                    try:
+                                        b += os.path.getsize(os.path.join(d, f))
+                                        n += 1
+                                    except OSError:
+                                        pass
+                            shutil.rmtree(p, ignore_errors=True)
+                            if os.path.isdir(p):
+                                errs.append(f'{os.path.basename(p)}: 没删干净')
+                        elif os.path.isfile(p):
+                            b += os.path.getsize(p)
+                            n += 1
+                            os.remove(p)
+                    except Exception as e:
+                        errs.append(f'{os.path.basename(p)}: {type(e).__name__}')
+        except Exception as e:
+            errs.append(f'{type(e).__name__}: {e}')
         _DISK['state'] = 'idle'          # 盘点缓存作废，下次重新算
         _CLEAN['sizes'] = None           # 清理账单的尺寸也作废
         _CLEAN['last'] = {'key': key, 'label': spec['label'],
@@ -1775,6 +1932,96 @@ def cleanup_run(key, confirm):
     _CLEAN['running'] = key
     threading.Thread(target=work, daemon=True).start()
     return {'started': key}, None
+
+
+def _old_bak_auto_prune(days=_OLD_BAK_RETENTION_DAYS, dry_run=False, now=None):
+    """旧成品快照超过保留天数（默认 14 天）自动回收；受保护归档与带 .keep 的目录跳过。"""
+    base = os.path.join(ROOT, 'Output', '_OLD_bak')
+    if not os.path.isdir(base):
+        return dict(entries=[], files=0, bytes=0, dry_run=dry_run)
+    now = time.time() if now is None else now
+    entries = []
+    for e in os.scandir(base):
+        if e.name in _OLD_BAK_PROTECTED:
+            continue
+        try:
+            mtime = e.stat(follow_symlinks=False).st_mtime
+        except OSError:
+            continue
+        if now - mtime < days * 86400:
+            continue
+        if e.is_dir(follow_symlinks=False) and os.path.exists(os.path.join(e.path, '.keep')):
+            continue
+        n, b = _measure_paths([e.path])
+        entries.append(dict(name=e.name, path=e.path, files=n, bytes=b,
+                            at=time.strftime('%Y-%m-%d %H:%M', time.localtime(mtime))))
+    if not dry_run and entries:
+        import shutil
+        for entry in entries:
+            p = entry['path']
+            try:
+                if os.path.isdir(p):
+                    shutil.rmtree(p)
+                elif os.path.exists(p):
+                    os.remove(p)
+            except OSError:
+                entry['error'] = '删除失败'
+        done = [e for e in entries if 'error' not in e]
+        events = [dict(at=time.strftime('%Y-%m-%d %H:%M'), name=e['name'],
+                       files=e['files'], bytes=e['bytes'], reason=f'超过 {days} 天')
+                  for e in done]
+        if events:
+            _append_diag_ledger('.diag/old-bak-pruned.json', events)
+        entries = done
+        _CLEAN['sizes'] = None
+    return dict(entries=entries, files=sum(e['files'] for e in entries),
+                bytes=sum(e['bytes'] for e in entries), dry_run=dry_run)
+
+
+def _append_diag_ledger(rel, events):
+    path = os.path.join(ROOT, rel)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        doc = {}
+        if os.path.exists(path):
+            try:
+                with open(path, encoding='utf-8') as fh:
+                    doc = json.load(fh)
+            except Exception:
+                doc = {}
+        if not (isinstance(doc, dict) and doc.get('schema') == 1
+                and isinstance(doc.get('events'), list)):
+            doc = dict(schema=1, events=[])
+        doc['events'] = list(doc['events']) + list(events)
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh, ensure_ascii=False, separators=(',', ':'))
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def _auto_maintain():
+    """面板启动自动维护：清扫过期/未完成暂存 + 回收 72h 外旧批次备份 + 14 天外旧成品快照。"""
+    out = {}
+    try:
+        import mumu_live
+        out['stages'] = mumu_live.sweep_stage_dirs(base=tempfile.gettempdir(), root=Path(ROOT))
+    except Exception as exc:
+        out['stages_error'] = f'{type(exc).__name__}: {exc}'
+    try:
+        import mumu_publish
+        out['live_backups'] = mumu_publish.prune_old_backups(
+            Path(ROOT), keep_latest=1, grace_seconds=_LIVE_BACKUP_GRACE, dry_run=False)
+    except Exception as exc:
+        out['live_backups_error'] = f'{type(exc).__name__}: {exc}'
+    try:
+        out['old_bak'] = _old_bak_auto_prune()
+    except Exception as exc:
+        out['old_bak_error'] = f'{type(exc).__name__}: {exc}'
+    return out
 
 
 def skin_table_gap():
@@ -2125,6 +2372,35 @@ def main():
     except Exception as e:
         print(f'[错误] 读不到 update_pipeline 的阶段清单：{e}')
         return 1
+
+    try:
+        maint = _auto_maintain()
+        if maint.get('stages', {}).get('removed') or maint.get('stages', {}).get('bytes'):
+            print(f"  启动清扫暂存：{maint['stages'].get('removed', 0)} 个目录 / "
+                  f"{maint['stages'].get('bytes', 0) / (1 << 20):.1f} MiB")
+        lb = maint.get('live_backups') or {}
+        if lb.get('bytes') or lb.get('blocked'):
+            extra = f"（{lb['blocked']}）" if lb.get('blocked') else ''
+            print(f"  自动回收旧批次备份：{len(lb.get('entries', []))} 批 / "
+                  f"{lb.get('bytes', 0) / (1 << 20):.1f} MiB{extra}")
+        ob = maint.get('old_bak') or {}
+        if ob.get('entries'):
+            print(f"  自动回收过期旧成品快照：{len(ob['entries'])} 项 / "
+                  f"{ob.get('bytes', 0) / (1 << 20):.1f} MiB")
+        for err_key in ('stages_error', 'live_backups_error', 'old_bak_error'):
+            if maint.get(err_key):
+                print(f'  [警告] 自动维护未完成：{maint[err_key]}')
+    except Exception as e:
+        print(f'  [警告] 启动自动维护未完成：{type(e).__name__}: {e}')
+
+    def _maintenance_loop():
+        while True:
+            time.sleep(6 * 3600)
+            try:
+                _auto_maintain()
+            except Exception:
+                pass
+    threading.Thread(target=_maintenance_loop, daemon=True).start()
 
     url = f'http://127.0.0.1:{a.port}/'
     print('=' * 60)

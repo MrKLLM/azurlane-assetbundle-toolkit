@@ -340,6 +340,9 @@ body.legacy .pane:hover::before{opacity:1}
 .crow .v{text-align:right;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;
          display:flex;gap:10px;align-items:center}
 .crow .v i{font-style:normal;font-size:10.5px;color:var(--dim)}
+.csub{margin:8px 0 2px 10px;padding-left:9px;border-left:2px solid var(--line)}
+.crow.sub{padding:5px 0;gap:8px}
+.crow.sub b{font-size:11.5px;font-weight:500}
 .cconfirm{display:flex;gap:8px;align-items:center;margin-top:8px;
           padding:8px 10px;background:var(--card);border:1px solid var(--rule)}
 .cconfirm input{flex:1;min-width:0;background:var(--paper);color:var(--ink);
@@ -1872,6 +1875,11 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
 #liveBox .lv-main{letter-spacing:.08em}
 #liveBox #liveHistory{font:400 11px/1.7 var(--font-mono)!important;letter-spacing:.02em}
 #liveLanding .eyebrow span{letter-spacing:.2em!important}
+.lv-notice{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:16px clamp(24px,4vw,58px) 0;padding:11px 14px;border-left:3px solid var(--teal);background:var(--paper-2,#f4efe4);font:400 12px/1.65 var(--font-ui);color:var(--ink-2)}
+.lv-notice b{display:block;color:var(--ink);font-weight:600}
+.lv-notice.warn{border-left-color:var(--accent)}
+.lv-notice-actions{display:flex;gap:13px;flex:none;align-items:center}
+.lv-notice .lv-link{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){#liveBox *{scroll-behavior:auto!important}}
 </style></head><body>
 <dialog id="liveBox" data-view="start" aria-labelledby="liveTitle">
@@ -1881,6 +1889,14 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
     <div class="lv-tools"><button id="liveTheme" aria-label="切换昼夜配色" title="切换昼夜配色" data-icon="moon"></button><button id="liveClose" aria-label="关闭" title="关闭 · Esc" data-icon="close"></button></div>
   </div>
   <div id="liveOptions" class="lv-scroll">
+    <div id="liveRecover" class="lv-notice" hidden>
+      <div><b>上次已下载，等待换入</b><span id="liveRecoverText"></span></div>
+      <div class="lv-notice-actions"><button id="liveResume" class="lv-link">继续这批</button><button id="liveDiscard" class="lv-link">丢弃暂存</button></div>
+    </div>
+    <div id="liveInterrupted" class="lv-notice warn" hidden>
+      <div><b>上次换入 / 回滚中断</b><span>正式目录可能停在中间现场，先恢复中断批次再继续更新。</span></div>
+      <div class="lv-notice-actions"><button id="liveRecoverTx" class="lv-link">恢复中断批次</button></div>
+    </div>
     <div class="lv-landing">
       <div class="lv-intro"><small>01　/　连接模拟器</small><h3>看看游戏里<br>有哪些新内容<span>。</span></h3>
         <p>等游戏更新完成，保持 MuMu 开启。先核对清单，再按内容挑选，确认前不改本地资产。</p>
@@ -1938,7 +1954,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
     <button id="liveStage" class="lv-main" disabled>下载并核验 <i data-icon="arrow"></i></button>
   </footer>
   <footer id="liveReview" hidden><button id="liveCancel">放弃暂存</button><span id="liveInstruction"></span><input id="liveCode" maxlength="8" aria-label="批次码" autocomplete="off" placeholder="8 位批次码"><button id="liveApply" class="lv-main" disabled>确认正式更新</button></footer>
-  <section id="liveHistory" hidden><i data-icon="history"></i><span id="liveLast"></span><a id="liveGallery" target="_blank" rel="noopener">打开增量画廊 ↗</a><a id="liveReport" target="_blank" rel="noopener">报告</a><a id="liveBatchesLink" target="_blank" rel="noopener" href="/live-gallery/">全部批次 ↗</a><select id="liveBatch" hidden aria-label="查看历史批次"></select><div class="lv-spacer"></div><button id="liveUndo" class="lv-link"></button></section>
+  <section id="liveHistory" hidden><i data-icon="history"></i><span id="liveLast"></span><a id="liveGallery" target="_blank" rel="noopener">打开增量画廊 ↗</a><a id="liveReport" target="_blank" rel="noopener">报告</a><a id="liveBatchesLink" target="_blank" rel="noopener" href="/live-gallery/">全部批次 ↗</a><select id="liveBatch" hidden aria-label="查看历史批次"></select><div class="lv-spacer"></div><button id="liveComposeRecent" class="lv-link" hidden title="用最近已完成批次重新写入合成范围，不重新拉包">继续合成最近批次</button><button id="liveUndo" class="lv-link"></button></section>
   <div id="livePrompt" hidden><section role="alertdialog" aria-modal="true" aria-labelledby="liveAsk"><small>请确认操作</small><h3 id="liveAsk"></h3><p id="liveReason"></p><input id="liveChallenge" aria-label="撤销批次码" maxlength="8" placeholder="8 位批次码" autocomplete="off"><div><button id="liveNo">取消</button><button id="liveYes" class="lv-main">确认</button></div></section></div>
 </dialog>
 <dialog id="assetPreview" aria-labelledby="previewTitle">
@@ -2169,7 +2185,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
     <div class="shead">
       <span class="kicker">DISK <i>·</i> 盘面管理</span>
       <h3 id="cleanTitle">清理中心</h3>
-      <p id="cleanSub">仅列出可清理项；受保护项与不可删除项见下方。</p>
+      <p id="cleanSub">仅列出可清理项；旧成品快照与旧批次备份可回收，基线、成品、源包与归档原件受保护。</p>
     </div>
     <div class="sbody">
       <div id="cleanList" class="cleanlist"><span class="inkwait"><i></i><i></i><i></i><em>盘点中…</em></span></div>
@@ -2177,8 +2193,9 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
         <div class="bk"><b>⛔ 不可删除</b></div>
         <div class="bi"><b>源包 files/AssetBundles</b>：误删后旧版本无法恢复。</div>
         <div class="bi"><b>inputs/</b>：权威输入，误删无法在本机恢复。</div>
-        <div class="bi"><b>Output 产物</b>：画廊直接引用，删除会导致对应内容缺失。</div>
-        <div class="bi"><b>实时更新事务 .diag/live-updates</b>：已换入批次的回滚备份与发布基线，清了无法撤销批次、后续更新也会丢失已发布基线。</div>
+        <div class="bi"><b>Output 当前产物</b>：画廊直接引用，删除会导致对应内容缺失（_OLD_bak 旧快照与归档原件除外）。</div>
+        <div class="bi"><b>实时更新事务基线与最新回滚点 .diag/live-updates</b>：plan/state 记录、正反向日志与最新 1 批回滚备份不可清理；旧批次备份按保留策略回收（回收后仅历史、不可回滚）。</div>
+        <div class="bi"><b>本地独有旧源包归档 Output/_OLD_bak/old_local_only_*</b>：旧版本地独有源包 zip 与 manifest，重建旧皮肤可能引用，永久保留。</div>
         <div class="bi"><b>解析缓存与阶段进度</b>：删除后需要重新解析、重跑。</div>
       </div>
     </div>
@@ -4596,9 +4613,23 @@ function gb2(b){ return b>=1073741824 ? (b/1073741824).toFixed(2)+' GB' : (b/104
 function renderClean(j){
   const rows=(j.targets||[]).map(t=>{
     const has=t.files>0;
-    const btn=has?`<button class="mini ghost" data-clean="${t.key}" data-safe="${t.safe?1:0}">清理</button>`
+    const btn=has?`<button class="mini ghost" data-clean="${esc(t.key)}" data-safe="${t.safe?1:0}">清理</button>`
                  :'<span class="dim">已清空</span>';
-    return `<div class="crow"><div><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span></div>`+
+    let extra='';
+    if(t.items&&t.items.length){
+      extra='<div class="csub">'+t.items.map(it=>{
+        const action=it.protected?'<span class="dim">受保护</span>':
+          (it.clean_key?`<button class="mini ghost" data-clean="${esc(it.clean_key)}" data-safe="0">清理</button>`:'');
+        return `<div class="crow sub"><div><b>${esc(it.name)}</b><span class="dim">${esc(it.at)} · ${it.age_days} 天前`+
+          (it.pinned?' · 已标记保留':'')+(it.protected?' · 永久保留':'')+`</span></div>`+
+          `<div class="v"><i>${gb2(it.bytes)} · ${it.files.toLocaleString()} 文件</i>${action}</div></div>`;
+      }).join('')+'</div>';
+    }else if(t.entries&&t.entries.length){
+      extra='<div class="csub">'+t.entries.map(it=>`<div class="crow sub"><div><b>${esc(it.name)}</b></div>`+
+        `<div class="v"><i>${gb2(it.bytes)} · ${it.files.toLocaleString()} 文件</i></div></div>`).join('')+'</div>';
+    }
+    const blocked=t.blocked?`<span class="dim">⚠️ ${esc(t.blocked)}</span>`:'';
+    return `<div class="crow"><div><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span>${blocked}${extra}</div>`+
            `<div class="v"><i>${gb2(t.bytes)} · ${t.files.toLocaleString()} 文件</i>${btn}</div></div>`;
   }).join('');
   const prot=(j.protected||[]).map(t=>
@@ -4617,7 +4648,7 @@ function armClean(btn){
   const c=document.createElement('div'); c.className='cconfirm';
   c.innerHTML= safe
     ? `<span class="dim">真的删（不可恢复）：</span><button class="mini" data-go>确认清理</button>`
-    : `<span class="dim">换入备份，输入 DELETE 才执行：</span><input maxlength="8" placeholder="DELETE"><button class="mini" data-go disabled>确认清理</button>`;
+    : `<span class="dim">此操作不可恢复，输入 DELETE 才执行：</span><input maxlength="8" placeholder="DELETE"><button class="mini" data-go disabled>确认清理</button>`;
   btn.after(c); btn.disabled=true;
   const inp=c.querySelector('input');
   if(inp) inp.oninput=()=>{ c.querySelector('[data-go]').disabled = inp.value.trim()!=='DELETE'; };
@@ -4743,7 +4774,7 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
   const fmt=n=>n.toLocaleString('zh-CN'), size=b=>b>=1048576?(b/1048576).toFixed(2)+' MiB':b>=1024?(b/1024).toFixed(1)+' KiB':b+' B';
   const norm=s=>String(s??'').normalize('NFKC').toLowerCase().replaceAll('\\','/');
   const sum=rows=>rows.reduce((v,r)=>v+r.size,0);
-  let scan=null,review=null,latest=null,changed=false,busy=false,phase='start',rows=[],filtered=[],group='all',page=0,anchor=null,chosen=new Set(),expanded=new Set();
+  let scan=null,review=null,latest=null,changed=false,busy=false,phase='start',rows=[],filtered=[],group='all',page=0,anchor=null,chosen=new Set(),expanded=new Set(),recoverable=null,interrupted=false;
   const inReview=()=>phase==='review';
   const show=(id,on)=>{el(id).hidden=!on;};
   function message(s=''){el('Status').textContent=s;show('Status',!!s);}
@@ -4769,21 +4800,56 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     el('Last').textContent=(id===latest?'最近批次 ':'历史批次 ')+id.slice(0,8);
   }
   el('Batch').onchange=()=>showBatch(el('Batch').value);
+  function renderNotice(){
+    show('Interrupted',interrupted&&!!latest);
+    if(recoverable){
+      el('RecoverText').textContent=' · '+recoverable.saved_at+' · '+recoverable.count+' 包 · '+size(recoverable.bytes)+(recoverable.changed?' · 复核改动':'')+'（保留 24 小时）';
+      show('Recover',true);
+    } else show('Recover',false);
+  }
   async function history(){
     const j=await request('status');if(j.busy)return;
-    latest=j.latest;show('History',!!latest&&['start','done'].includes(phase));
-    if(!latest)return;
+    latest=j.latest;interrupted=!!j.interrupted;
+    recoverable=(j.recoverable&&j.recoverable[0])||null;
+    renderNotice();
+    show('History',!!latest&&['start','done'].includes(phase));
+    if(!latest){show('ComposeRecent',false);show('Interrupted',false);return;}
     const ok=j.committed===latest;
-    show('Gallery',ok);show('Report',ok);
     const list=(j.batches||[]);
+    const cur=list.find(b=>b.id===latest);
+    const pruned=!!(ok&&cur&&cur.pruned);
+    show('Gallery',ok);show('Report',ok);
     if(list.length){
-      el('Batch').replaceChildren(...list.map(b=>new Option((b.id===latest?'最新 · ':'')+b.at.slice(5,16)+' · '+b.count+' 包'+(b.replaced?'（替换 '+b.replaced+'）':''),b.id)));
+      el('Batch').replaceChildren(...list.map(b=>new Option((b.id===latest?'最新 · ':'')+b.at.slice(5,16)+' · '+b.count+' 包'+(b.replaced?'（替换 '+b.replaced+'）':'')+(b.pruned?' · 仅历史':''),b.id)));
       show('Batch',true);el('Batch').value=list.some(b=>b.id===latest)?latest:list[0].id;
     }else show('Batch',false);
     show('BatchesLink',!!list.length);
     showBatch(el('Batch').value||latest);
-    el('Undo').textContent=ok?'撤销上次更新':'恢复中断批次';
+    show('ComposeRecent',ok);
+    el('Undo').textContent=ok?(pruned?'旧备份已回收，仅历史':'撤销上次更新'):'恢复中断批次';
+    el('Undo').disabled=ok&&pruned;
+    el('Undo').title=pruned?'该批次的回滚备份已按保留策略回收，只能查看历史记录':'';
   }
+  el('RecoverTx').onclick=()=>{if(latest)el('Undo').click();};
+  el('Resume').onclick=async()=>{
+    if(!recoverable||busy)return;
+    const rec=recoverable;
+    await run('继续上次暂存',2,async()=>{
+      review=await request('resume',{plan_id:rec.plan_id});
+      rows=makeRows(review.view_rows||[]);chosen.clear();
+      el('Source').textContent=(review.serial||'')+' · 继续上次已下载暂存';
+      finishReview(review);
+    });
+  };
+  el('Discard').onclick=async()=>{
+    if(!recoverable||busy)return;
+    const rec=recoverable;
+    if(!await ask('丢弃上次已下载的暂存？','删除 '+rec.count+' 个包的暂存文件，正式目录没有变化。下次需要重新下载。','丢弃暂存'))return;
+    await run('丢弃旧暂存',2,async()=>{
+      await request('discard',{plan_id:rec.plan_id});
+      recoverable=null;renderNotice();view('start',0);
+    });
+  };
   $('#bLive').onclick=()=>{theme();if(!box.open)box.showModal();history().catch(()=>show('History',false));};
   function ask(title,reason,yes,challenge=''){
     return new Promise(resolve=>{
@@ -5004,7 +5070,9 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
   el('Check').onclick=async()=>{
     const prefix=changed?el('Prefix').value.trim():'';
     if(changed&&!prefix){message('请先填写要复核的路径前缀，例如 paintingface/。');el('Prefix').focus();return;}
+    if(recoverable&&!await ask('重新检查并丢弃上次暂存？','上次已下载 '+recoverable.count+' 个包还没换入。重新检查会先丢弃这批暂存，之后需要重新下载。','丢弃并重新检查'))return;
     await run('检查更新',0,async()=>{
+      if(recoverable){await request('discard',{plan_id:recoverable.plan_id});recoverable=null;renderNotice();}
       scan=await request('check',{serial:el('Serial').value.trim(),prefix,changed,scope:changed?el('Delta').value:'all'});
       rows=makeRows(scan.rows);chosen.clear();const c=scan.counts;
       el('Source').textContent=scan.serial+' · '+(changed?'复核 '+prefix+' · '+el('Delta').selectedOptions[0].text:'普通新增');
@@ -5014,6 +5082,18 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     });
   };
   const OUTCOMES={'content-identical':'内容一致（重建）','texture-pixels-only':'仅纹理像素微差','texture-dims-changed':'纹理尺寸变化','structure-changed':'结构变化','other-content-changed':'内容变化','raw-content-changed':'配置源包（原样替换）','same-decoded-partial':'部分对象未判定','error':'比较失败','unsupported':'未支持的对象类型'};
+  function finishReview(reviewData){
+    const skipped=new Map(reviewData.skipped||[]);
+    if(reviewData.changed){
+      const ocs=Object.values(reviewData.outcomes||{}),cnt=k=>ocs.filter(x=>x===k).length;
+      el('Counts').textContent='通过 '+reviewData.paths.length+'　跳过 '+skipped.size+'　结构/内容 '+(cnt('structure-changed')+cnt('other-content-changed')+cnt('texture-dims-changed'))+' · 仅像素微差 '+cnt('texture-pixels-only')+' · 内容一致 '+cnt('content-identical')+'（替换前自动备份）';
+    }else el('Counts').textContent='通过 '+reviewData.paths.length+'　跳过 '+skipped.size+'　画廊文件 '+(reviewData.gallery_count||0)+'　仅新增';
+    el('Code').value='';el('Apply').disabled=true;
+    const ok=!!reviewData.paths.length;show('Code',ok);show('Apply',ok);
+    el('Cancel').textContent=ok?'放弃暂存':'返回';
+    el('Instruction').innerHTML=ok?'输入批次码 <b>'+esc(reviewData.plan_id.slice(0,8))+'</b> 确认'+(reviewData.changed?'替换 ':'新增 ')+reviewData.paths.length+' 个包（30 分钟内有效）':'没有可安全安装的资产，展开行查看原因。';
+    view('review',3);prepare();
+  }
   el('Stage').onclick=async()=>{
     if(!chosen.size||el('Stage').disabled)return;
     const outside=chosen.size-filtered.filter(r=>chosen.has(r.i)).length;
@@ -5026,15 +5106,7 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
         const r=rows[i],oc=review.outcomes?.[r.path];
         return {...r,skipped:skipped.has(r.path),outcome:skipped.get(r.path)||(oc?(OUTCOMES[oc]||oc):'可安装'),outcomeKey:oc,detail:details.get(r.path),thumb:review.thumbs?.[r.path]};
       }));
-      if(review.changed){
-        const ocs=Object.values(review.outcomes||{}),cnt=k=>ocs.filter(x=>x===k).length;
-        el('Counts').textContent='通过 '+review.paths.length+'　跳过 '+skipped.size+'　结构/内容 '+(cnt('structure-changed')+cnt('other-content-changed')+cnt('texture-dims-changed'))+' · 仅像素微差 '+cnt('texture-pixels-only')+' · 内容一致 '+cnt('content-identical')+'（替换前自动备份）';
-      }else el('Counts').textContent='通过 '+review.paths.length+'　跳过 '+skipped.size+'　画廊文件 '+(review.gallery_count||0)+'　仅新增';
-      el('Code').value='';el('Apply').disabled=true;
-      const ok=!!review.paths.length;show('Code',ok);show('Apply',ok);
-      el('Cancel').textContent=ok?'放弃暂存':'返回';
-      el('Instruction').innerHTML=ok?'输入批次码 <b>'+esc(review.plan_id.slice(0,8))+'</b> 确认'+(review.changed?'替换 ':'新增 ')+review.paths.length+' 个包（30 分钟内有效）':'没有可安全安装的资产，展开行查看原因。';
-      view('review',3);prepare();
+      finishReview(review);
     });
   };
   el('Code').oninput=()=>el('Apply').disabled=el('Code').value.trim()!==review?.plan_id?.slice(0,8);
@@ -5055,16 +5127,21 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     });
   };
   el('Undo').onclick=async()=>{
+    if(el('Undo').disabled||!latest)return;
     const plan_id=latest,code=plan_id.slice(0,8);
-    if(!await ask('恢复上一次更新前的状态？','将恢复旧文件并移走本批新增。输入 '+code+' 确认。','确认恢复',code))return;
+    const ok=latest&&code&&!el('Undo').textContent.includes('仅历史');
+    if(!await ask(ok?'恢复上一次更新前的状态？':'恢复中断的批次？','将按事务日志恢复旧文件并移走本批新增。输入 '+code+' 确认。',ok?'确认恢复':'恢复中断批次',code))return;
     await run('恢复旧文件',3,async()=>{await request('rollback',{plan_id,confirm:code});done('已撤销本批更新','原有文件已恢复，本批新增已移走。');});
   };
   /* 2026-12-17 拆闸后：换入完成即可一键接着合成。只跑「写临时区/只读」的阶段，
      停在改前|改后对照图；换入正式目录仍要你在主控制台看图后签字。 */
   const COMPOSE_STAGES=['deps','meta','paintings','spine','live2d','review'];
-  el('Compose').onclick=async()=>{
-    if(!await ask('接着合成这批资产？','用刚换入的源包生成范围，自动合成到「改前|改后对照图」。不会写入正式目录。','开始合成'))return;
+  async function launchCompose(withScope){
     try{
+      if(withScope){
+        if(!latest)throw Error('没有已完成的换入批次');
+        await request('scope',{plan_id:latest});
+      }
       const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({stages:COMPOSE_STAGES})});
       const j=await r.json();
@@ -5073,6 +5150,15 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
       if(typeof showReceipt==='function')showReceipt('已提交合成：跑到对照图就停，正式目录未动。','run');
       if(typeof apiState==='function')apiState(true);
     }catch(e){message('没能启动合成：'+(e.message||e));}
+  }
+  el('Compose').onclick=async()=>{
+    if(!await ask('接着合成这批资产？','用刚换入的源包生成范围，自动合成到「改前|改后对照图」。不会写入正式目录。','开始合成'))return;
+    await launchCompose(false);
+  };
+  el('ComposeRecent').onclick=async()=>{
+    if(!latest||interrupted)return;
+    if(!await ask('接着合成最近批次？','用最近已完成批次重新写入合成范围，自动合成到「改前|改后对照图」。不重新拉包、不会写入正式目录。','开始合成'))return;
+    await launchCompose(true);
   };
   view('start',0);
 })();

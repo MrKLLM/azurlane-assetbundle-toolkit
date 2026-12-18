@@ -8,15 +8,19 @@
 ⑤ 策略不可用时仍然 fail closed。
 """
 import contextlib
+import hashlib
 import io
+import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import mock_open, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import mumu_publish
 import mumu_sync as sync
 import update_pipeline as pipeline
 import pipeline_panel as panel
@@ -82,13 +86,112 @@ class LegacySafetyGuardTests(unittest.TestCase):
         self.assertTrue(panel._writes_allowed())
         self.assertEqual({x['key'] for x in panel._CLEAN_TARGETS},
                          {'chrome_profiles', 'panel_paper', 'ui_shots', 'pipeline_logs',
-                          'mumu_stage', 'old_bak'})
-        self.assertTrue(panel._clean_paths('old_bak')[0].endswith('Output\\_OLD_bak'))
-        # 承重目录 .diag/live-updates 只作为只读说明项，绝不进清理白名单（WF-85）
+                          'mumu_stage', 'live_updates_old', 'old_bak'})
+        protected = {x['key'] for x in panel._CLEAN_PROTECTED}
+        self.assertIn('live_updates', protected)
+        self.assertIn('old_archive', protected)
+        # 承重目录 .diag/live-updates 本身不可清；旧批次备份由专用安全目标按保留策略回收
         self.assertNotIn('live_updates', {x['key'] for x in panel._CLEAN_TARGETS})
-        self.assertIn('live_updates', {x['key'] for x in panel._CLEAN_PROTECTED})
         self.assertEqual(panel._clean_paths('live_updates'), None)
+        self.assertEqual(panel._clean_paths('live_updates_old'), None)
         self.assertEqual(panel.cleanup_run('nope', 'DELETE')[1], '未知的清理目标（白名单拒绝）')
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / 'Output' / '_OLD_bak'
+            base.mkdir(parents=True)
+            (base / 'old_local_only_20261215.zip').write_bytes(b'zip')
+            (base / 'old_local_only_20261215.manifest.json').write_text('{}', encoding='utf-8')
+            (base / 'snapshot').mkdir()
+            (base / 'snapshot' / 'a').write_bytes(b'a')
+            with patch.object(panel, 'ROOT', tmp):
+                paths = panel._clean_paths('old_bak')
+                self.assertEqual([Path(p).name for p in paths], ['snapshot'])
+                self.assertIsNone(panel._clean_paths('old_bak:old_local_only_20261215.zip'))
+                self.assertIsNone(panel._clean_paths('old_bak:old_local_only_20261215.manifest.json'))
+                self.assertIsNone(panel._clean_paths('old_bak:../escape'))
+                self.assertIsNotNone(panel._clean_paths('old_bak:snapshot'))
+                code, err = panel.cleanup_run('old_bak:old_local_only_20261215.zip', 'DELETE')
+                self.assertIsNone(code)
+                self.assertIn('白名单', err)
+                n, b, items = panel._old_bak_report(tmp)
+                self.assertEqual((n, b), (1, 1))
+                self.assertTrue(any(it['protected'] and it['name'].endswith('.zip') for it in items))
+                self.assertTrue(any(it['name'] == 'snapshot' and not it['protected'] for it in items))
+
+    def test_old_bak_auto_prune_respects_protection_keep_and_days(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / 'Output' / '_OLD_bak'
+            base.mkdir(parents=True)
+            old_time = time.time() - 30 * 86400
+            for name in ('old_local_only_20261215.zip', 'old_local_only_20261215.manifest.json'):
+                p = base / name
+                p.write_bytes(b'keep')
+                os.utime(p, (old_time, old_time))
+            stale = base / 'stale_snapshot'
+            stale.mkdir()
+            (stale / 'a').write_bytes(b'old')
+            os.utime(stale / 'a', (old_time, old_time))
+            os.utime(stale, (old_time, old_time))
+            pinned = base / 'pinned_snapshot'
+            pinned.mkdir()
+            (pinned / '.keep').write_text('keep', encoding='utf-8')
+            (pinned / 'a').write_bytes(b'pinned')
+            os.utime(pinned, (old_time, old_time))
+            fresh = base / 'fresh_snapshot'
+            fresh.mkdir()
+            (fresh / 'a').write_bytes(b'fresh')
+            with patch.object(panel, 'ROOT', tmp):
+                dry = panel._old_bak_auto_prune(days=14, dry_run=True)
+                self.assertEqual([e['name'] for e in dry['entries']], ['stale_snapshot'])
+                self.assertTrue(stale.exists())
+                done = panel._old_bak_auto_prune(days=14, dry_run=False)
+                self.assertEqual(done['files'], 1)
+                self.assertFalse(stale.exists())
+                self.assertTrue((base / 'old_local_only_20261215.zip').exists())
+                self.assertTrue((base / 'old_local_only_20261215.manifest.json').exists())
+                self.assertTrue(pinned.exists())
+                self.assertTrue(fresh.exists())
+                self.assertTrue((Path(tmp) / '.diag' / 'old-bak-pruned.json').exists())
+
+    def test_cleanup_run_live_backups_keeps_latest_and_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ab = root / 'files' / 'AssetBundles'
+            ab.mkdir(parents=True)
+            (ab / 'old').write_bytes(b'old')
+            hashes = lambda b: hashlib.sha256(b).hexdigest()
+            pid1, pid2 = 'a' * 64, 'b' * 64
+            s1 = root / 's1.bin'
+            s1.write_bytes(b'new1')
+            mumu_publish.publish(root, pid1, [dict(path='AssetBundles/old', stage=str(s1),
+                                                   old=hashes(b'old'), new=hashes(b'new1'))])
+            s2 = root / 's2.bin'
+            s2.write_bytes(b'new2')
+            mumu_publish.publish(root, pid2, [dict(path='AssetBundles/old', stage=str(s2),
+                                                   old=hashes(b'new1'), new=hashes(b'new2'))])
+            saved_clean = dict(panel._CLEAN)
+            try:
+                with patch.object(panel, 'ROOT', tmp):
+                    started, err = panel.cleanup_run('live_updates_old', 'DELETE')
+                    self.assertEqual(err, None)
+                    self.assertEqual(started, {'started': 'live_updates_old'})
+                    for _ in range(100):
+                        if panel._CLEAN.get('running') is None:
+                            break
+                        time.sleep(0.05)
+                    self.assertIsNone(panel._CLEAN.get('running'))
+                    last = panel._CLEAN.get('last') or {}
+                    self.assertEqual(last.get('key'), 'live_updates_old')
+                    self.assertEqual(last.get('errors'), [])
+                    self.assertGreater(last.get('bytes', 0), 0)
+                base = root / '.diag/live-updates'
+                self.assertFalse((base / pid1 / 'backups').exists())
+                self.assertTrue((base / pid1 / 'plan.json').exists())
+                self.assertTrue((base / pid1 / 'state.json').exists())
+                self.assertTrue((base / pid2 / 'backups').exists())
+                self.assertEqual(mumu_publish.committed(root), pid2)
+            finally:
+                panel._CLEAN.clear()
+                panel._CLEAN.update(saved_clean)
 
     def test_panel_starts_job_when_policy_allows(self):
         with patch.object(panel, 'running_job', return_value=None), \

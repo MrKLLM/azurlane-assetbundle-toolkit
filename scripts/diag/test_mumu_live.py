@@ -68,7 +68,9 @@ class LiveTests(unittest.TestCase):
         self.book.parent.mkdir()
         self.book.write_text('{"schema":1,"pruned":{"AssetBundles/props/pruned":[500,"",""]}}')
         self.device = FakeDevice()
-        self.manager = live.LiveUpdate(self.root, lambda _: self.device)
+        self.stage_root = self.root / 'stagebase'
+        self.stage_root.mkdir()
+        self.manager = live.LiveUpdate(self.root, lambda _: self.device, stage_base=self.stage_root)
         self.addCleanup(self.manager.clear)
         self.enterContext(patch.object(panel, 'ROOT', str(self.root)))
         self.enterContext(patch.object(panel, '_live_update', self.manager))
@@ -271,6 +273,107 @@ class LiveTests(unittest.TestCase):
             dev.command = lambda *args: raw
             with self.assertRaises(ValueError):
                 dev.snapshot()
+
+    def forget_process(self):
+        """Simulate the panel process dying: release the OS lock, keep staged files."""
+        if self.manager.temp:
+            self.manager.temp.release()
+            self.manager.temp = None
+        self.manager.review = self.manager.scan = None
+
+    def make_restarted(self, factory=None):
+        mgr = live.LiveUpdate(self.root, factory or (lambda _: self.device), stage_base=self.stage_root)
+        self.addCleanup(mgr.clear)
+        self.enterContext(patch.object(panel, '_live_update', mgr))
+        return mgr
+
+    def test_stage_resumes_after_restart_and_becomes_installable(self):
+        review = self.stage()
+        self.forget_process()
+        restarted = self.make_restarted()
+        recs = live.recoverable_stages(base=self.stage_root, root=self.root)
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(recs[0]['plan_id'], review['plan_id'])
+        status = self.post('status')
+        self.assertEqual(status['recoverable'][0]['plan_id'], review['plan_id'])
+        resumed = self.post('resume', plan_id=review['plan_id'])
+        self.assertEqual(resumed['plan_id'], review['plan_id'])
+        self.assertEqual(resumed['paths'], review['paths'])
+        self.assertEqual(len(resumed['view_rows']), len(review['paths']) + len(review['skipped']))
+        self.assertTrue(resumed['resumed'])
+        self.assertEqual(resumed['token'] != review['token'], True)
+        self.assertEqual(restarted.review['id'], review['plan_id'])
+        self.install(resumed)
+        self.assertEqual((self.ab / 'props/new').read_bytes(), b'new')
+        self.assertEqual(live.recoverable_stages(base=self.stage_root, root=self.root), [])
+
+    def test_resume_rejects_changed_device_and_cleans(self):
+        review = self.stage()
+        self.forget_process()
+        self.device.version = '2'
+        self.make_restarted()
+        result = self.post('resume', plan_id=review['plan_id'], expected=422)
+        self.assertIn('自动清理', result['error'])
+        self.assertEqual(live.recoverable_stages(base=self.stage_root, root=self.root), [])
+
+    def test_resume_keeps_stage_when_device_offline(self):
+        review = self.stage()
+        self.forget_process()
+        def offline(_):
+            raise ValueError('emulator offline')
+        self.make_restarted(offline)
+        result = self.post('resume', plan_id=review['plan_id'], expected=422)
+        self.assertIn('已保留', result['error'])
+        self.assertEqual(len(live.recoverable_stages(base=self.stage_root, root=self.root)), 1)
+
+    def test_resume_corrupt_stage_auto_cleans(self):
+        review = self.stage()
+        Path(self.manager.review['items'][0]['stage']).write_bytes(b'bad')
+        self.forget_process()
+        self.make_restarted()
+        result = self.post('resume', plan_id=review['plan_id'], expected=422)
+        self.assertIn('已损坏并自动清理', result['error'])
+        self.assertEqual(live.recoverable_stages(base=self.stage_root, root=self.root), [])
+
+    def test_discard_recoverable_stage(self):
+        review = self.stage()
+        self.forget_process()
+        self.make_restarted()
+        self.assertEqual(len(live.recoverable_stages(base=self.stage_root, root=self.root)), 1)
+        result = self.post('discard', plan_id=review['plan_id'])
+        self.assertEqual(len(result['removed']), 1)
+        self.assertGreater(result['bytes'], 0)
+        self.assertEqual(live.recoverable_stages(base=self.stage_root, root=self.root), [])
+
+    def test_sweep_removes_incomplete_and_expired(self):
+        review = self.stage()
+        self.forget_process()
+        junk = self.stage_root / 'mumu-stage-junk'
+        junk.mkdir()
+        (junk / '0').write_bytes(b'partial')
+        (junk / live.STAGE_META).write_text(json.dumps(
+            {'version': 1, 'state': 'downloading', 'root': str(self.root)}), encoding='utf-8')
+        res = live.sweep_stage_dirs(base=self.stage_root, root=self.root)
+        self.assertEqual(res['removed'], 1)
+        self.assertEqual(res['kept'], 1)
+        self.assertEqual(len(live.recoverable_stages(base=self.stage_root, root=self.root)), 1)
+        meta_path = next(self.stage_root.glob('mumu-stage-*/' + live.STAGE_META))
+        meta = json.loads(meta_path.read_text(encoding='utf-8'))
+        meta['saved_at'] = 0
+        meta_path.write_text(json.dumps(meta), encoding='utf-8')
+        res = live.sweep_stage_dirs(base=self.stage_root, root=self.root)
+        self.assertEqual(res['removed'], 1)
+        self.assertEqual(res['kept'], 0)
+        self.assertEqual(live.recoverable_stages(base=self.stage_root, root=self.root), [])
+
+    def test_scope_only_for_committed_latest(self):
+        review = self.stage()
+        with patch.object(panel, '_scope_from_batch', return_value={'ok': True, 'paths': 1, 'stems': 1}) as scoped:
+            self.install(review)
+            result = self.post('scope', plan_id=review['plan_id'])
+            self.assertTrue(result['ok'])
+            self.assertEqual(scoped.call_count, 2)
+        self.post('scope', plan_id='f' * 64, expected=422)
 
 
 if __name__ == '__main__':

@@ -6140,12 +6140,12 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 ### WF-85: MuMu 实时更新、按批确认和逆序撤销（2026-12-14）
 
-**判据**：游戏更新结束后保持模拟器运行，停止并行写入，重启「启动资产更新控制台.bat」，从 127.0.0.1 的面板顶部点击「实时更新」（不是旧流水线的拉包，也不是「差异预览」）。单实例自动识别，多个实例按提示填 MuMu 的实际回环地址。不需要提供镜像或手选 CSV。检查更新 → 选择路径 → 下载并核验 → 复核路径、跳过原因及增量数量 → 输入显示的 8 位批次码确认正式更新。暂存 30 分钟有效，服务重启、放弃、重新检查均不复用原批次。阶段耗时取决于磁盘和设备；请勿中途关闭窗口。
+**判据**：游戏更新结束后保持模拟器运行，停止并行写入，重启「启动资产更新控制台.bat」，从 127.0.0.1 的面板顶部点击「实时更新」（不是旧流水线的拉包，也不是「差异预览」）。单实例自动识别，多个实例按提示填 MuMu 的实际回环地址。不需要提供镜像或手选 CSV。检查更新 → 选择路径 → 下载并核验 → 复核路径、跳过原因及增量数量 → 输入显示的 8 位批次码确认正式更新。暂存 30 分钟内有效；已下载待确认的暂存可在服务重启后 24 小时内继续或丢弃（§262 / WF-93），放弃、重新检查或过期不复用。
 
 - 默认普通新增：缺失先按归档意图、历史清单与已发布基线分流，排除 dorm3d 和本地缺失的 char/island/ui。已归档但重新出现在实盘的保守排除。已有包复核须给前缀（如 paintingface/），不按 1 KiB 容差跳过。与历史或最近提交基线不符的本地修改受保护。只替换已证明支持的纹理、文本或音频变化，不能证明内容相同的复杂对象不自动覆盖。单批 ≤500 项 / 512 MiB，单包 ≤128 MiB，暂存产物 ≤2 GiB；范围很大时按前缀拆批。
 - 来源：管理器返回的本机实例，8 份设备清单原字节摘要、独立 find 路径集合和终止符、每包长度与 MD5、所选源包 SHA-256 再读；确认前复验设备、清单、台账、已提交基线与暂存签名。清单本身不是签字。只允许同源请求，服务端绑定本批源包和画廊路径、摘要、实例及一次性令牌。批次码用于人工复核，不是用户身份认证。旧范围及旧 sync --apply 仍拒绝。
 - 目标：项目 files/AssetBundles/ 与 Output/gallery_v2/asset_updates/<批次>/。面板打开本批增量画廊及报告；PNG / 文本 / 多轨 WAV 按数字路径落地，模型布局等无独立预览的新增 Unity 源包只安装原件。**不自动重建旧主画廊的整套立绘、Spine、Live2D、配置及角色索引**。发布后的新基线由已提交事务叠加，不伪造本地历史清单。
-- **承重目录 .diag/live-updates/ 不得清理**：持久保存发布清单、原件备份及正反向日志，跨重启可在同一界面「撤销批次」，按后进先出恢复旧文件并撤销本批新增。备份损坏、文件归属不明、第三方变更或异常断电时保留现场，先处理「恢复中断批次」，勿手删日志或强行启动下一批。要求用户独占工作树，进程锁不是跨程序文件系统事务。
+- **承重目录 .diag/live-updates/ 不得整体清理**：持久保存发布清单、原件备份及正反向日志，跨重启可在同一界面「撤销批次」，按后进先出恢复旧文件并撤销本批新增。2026-12-18 调整：旧批次 `backups/` 可按 WF-93/§262 保留策略回收（回收后旧批次仅历史不可回滚），`plan.json`、`state.json`、`forward/`、`reverse/` 与最新 1 批备份仍禁删。备份损坏、文件归属不明、第三方变更或异常断电时保留现场，先处理「恢复中断批次」，勿手删日志或强行启动下一批。要求用户独占工作树，进程锁不是跨程序文件系统事务。
 
 **踩坑记录**：MuMu 单开时 info 返回单对象，不能按多开映射取第一个设备；不能依赖之前已连接的地址。只看按钮提示不足以证明成功，须回读画廊实际内容并验证撤销。切勿把已签字过期的旧增量列表接回生产。
 
@@ -6267,3 +6267,30 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **踩坑记录**：① `.diag/live-updates` 不是暂存区（交接单误写）；stage 在 `%TEMP%\mumu-stage-*`，live-updates 是 49 个已换入事务（46 committed + 3 undone）——删了会丢已发布基线 `published_hashes` 与 rollback，别加清理按钮。② `cleanup_list(fresh=True)` 冷缓存实测 ~77 s（old_bak 74k 文件 26.79 GB），legacy paper probe 的 45 s 等待不够，已调到 120 s。③ 「不可删除」块补 live-updates 说明，但真正防误删靠白名单里没有它。④ `Start-Process` 起的验证面板验证完要 `Stop-Process`；`/api/cleanup` 首算慢，别拿短 Timeout 反复轮询。
 
 **涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`scripts/diag/panel_paper_probe.py`、`docs/TROUBLESHOOTING.md §261`、`PROJECT_STATUS.md`。
+
+### WF-93: 实时更新暂存中断恢复 + 旧备份分级回收 + 旧成品快照管理（2026-12-18）
+
+**判据**：
+- 实时更新弹窗打开时，若 `%TEMP%\mumu-stage-*` 存在完整且未过期的 `stage.json`（state=ready，24h 内、属于当前仓库根、无进程持有 `stage.lock`），顶部显示「上次已下载，等待换入 · 时间 · 包数 · 大小」并提供「继续这批 / 丢弃暂存」；继续后进入复核页，重新签发一次性 token，确认换入后照常清掉暂存。
+- 上次换入/回滚未完成（`latest != committed`）时显示「上次换入 / 回滚中断」横幅，可一键走既有 `rollback` 恢复；已完成批次的旧备份被回收时「撤销」禁用并提示仅历史。最近已完成批次另有「继续合成最近批次」（写范围清单后跑 `COMPOSE_STAGES`，不重新拉包）。
+- 启动清扫只删除「无锁且未完成或超过 24h」的暂存目录；多个可恢复目录只保留最新一个；正在被进程持有的目录绝不删。`resume` 时文件缺/摘要不符/计划摘要不符/设备清单或本地台账变化 → 自动删除并报错；模拟器未启动 → 保留暂存不删，稍后可再继续。
+- `.diag/live-updates`：自动回收仅处理超过 72h 且非最新的已提交/已撤销批次 `backups/`；手动清理中心 `live_updates_old`（输入 DELETE）可立即回收全部非最新批次备份；两者都保留全部 `plan.json`/`state.json`/正反向日志和最新 1 个已提交批次备份，被回收批次写 `backups-pruned.json`，`rollback` 明确拒绝、`batches()` 返回 `pruned=true`、`published_hashes()` 不变。存在中断事务（publishing/undo）时拒绝回收。
+- `Output/_OLD_bak` 在清理中心逐项列出（时间/大小/文件数/年龄）；`old_local_only_20261215.zip` 与 `.manifest.json` 永久受保护（`old_archive` 只读项）；其余旧快照可整项或单按钮（`old_bak:<name>`，需 DELETE）回收；超过 14 天且无 `.keep` 的未保护快照由自动维护回收并记 `.diag/old-bak-pruned.json`。
+- 面板启动执行一次自动维护，之后每 6 小时一次：暂存清扫、72h 外 live 旧备份回收、14 天外旧成品快照回收；都带锁/保护名单，异常只打印警告不阻塞服务。
+
+**做法**：
+- `mumu_live.py`：暂存目录不再用 `TemporaryDirectory`，改为 `mumu-stage-*` + `stage.lock`（Windows msvcrt / POSIX flock 非阻塞排他锁）+ 原子 `stage.json`（不写一次性 token）。ready meta 存 scan 摘要、nonce、plan_id、items/gallery、结果与 `view_rows`（含目录描述字段）；`resume()` 校验 plan_id、文件在暂存目录内且 sha256 匹配、`_context` 设备清单与 ledger/history，再重建 credential；`sweep_stage_dirs/recoverable_stages/discard_stage/remove_stage_dir` 统一按锁判断是否活跃。
+- `mumu_publish.py`：`prune_old_backups(root, keep_latest=1, grace_seconds=..., dry_run=...)` 用 publish 锁，遍历 committed+undone 批次，跳过最新 committed、已标记、宽限内；实际回收删 `backups/` 后写 `backups-pruned.json` 并追加 `.diag/live-updates-pruned.json`；`rollback()` 先查该 marker。
+- `pipeline_panel.py`：`/api/live-update` 新增 `resume/discard/scope` 动作；`status` 返回 `recoverable/interrupted` 与每个批次的 `pruned`；`cleanup_list` 合并 `retention_report(grace=0)`（手动可立即回收）和 `_old_bak_report()` 明细；`cleanup_run` 支持 `live_updates_old` 特殊分支（DELETE）与 `old_bak:<子项>` 动态白名单（校验直接子项且非受保护）。
+- `panel_page.html`：`#liveRecover/#liveInterrupted` 横幅、`#liveResume/#liveDiscard/#liveRecoverTx`、`#liveComposeRecent`；清理中心渲染 `old_bak` 子项和 `live_updates_old` 批次清单，确认框统一文案「输入 DELETE 才执行」。
+
+**踩坑记录**：
+1. 12-18 09:40 实测 12-15 的 24 批备份 age 约 60–63h，仍在 72h 宽限内，所以「自动回收」当时为 0 批；手动清理中心用 `grace_seconds=0` 可立即回收非最新旧批次（47 批 / 1652 文件 / 5.68 GiB），不要误以为没实现。
+2. `pipeline_panel.py` 原来只在个别函数里局部 `from pathlib import Path`，`cleanup_list` 新增 `Path(ROOT)` 触发 `NameError` 且旧单测覆盖不到；已补顶层 import，并用真实 `cleanup_list(fresh=True)` 与浏览器验证清理弹窗（冷算约 23s，旧_bak 删后已快）。
+3. Windows 下必须先释放 `stage.lock` 再 `rmtree`；`resume` 遇模拟器未启动不能删暂存（否则用户关模拟器就丢批次），只有「本地文件/计划/设备清单已变化」才自动清理。
+4. 已执行用户确认的旧成品快照回收：`old_bak` 74,218 文件 / 25.02 GiB 删除，`last.errors=[]`，`_OLD_bak` 仅剩 `old_local_only_20261215.zip`（1.77 GiB）与 manifest；随后 `deploy_gallery.py --check` 15/15 同 inode，`Output/gallery_v2` 11,772 文件仍在。
+5. `.diag/live-updates` 不能整体当暂存删；`cleanup_run('live_updates',…)` 仍按未知目标拒绝，只有 `live_updates_old` 走保留策略。
+
+**验证**：`test_mumu_live.py` 20、`test_mumu_publish.py` 17、`test_mumu_safety_guard.py` 19 全过；`check_page_js.py` 3449 行 JS 通过；`panel_live_probe.py` 全绿（新增 6 个恢复/中断/合成节点断言）；清理中心浏览器加载实测显示 `live_updates_old` 5.68 GiB / 47 批、`old_bak` 子项与受保护归档 1.77 GiB。
+
+**涉及文件**：`scripts/mumu_live.py`、`scripts/mumu_publish.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_live.py`、`scripts/diag/test_mumu_publish.py`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`docs/TROUBLESHOOTING.md §262`、`PROJECT_STATUS.md`。
