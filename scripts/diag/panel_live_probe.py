@@ -127,6 +127,31 @@ def main():
                vis(pg, '#mainNow') is True and vis(pg, '#liveLanding') is False,
                f"mainNow={vis(pg, '#mainNow')} liveLanding={vis(pg, '#liveLanding')}")
 
+        # ── C2. 顶栏精简 + 盘面管理上顶栏（2026-12-18） ──────────────
+        pp.chk('顶栏「盘面管理」#bClean 可见', vis(pg, '#bClean') is True, str(vis(pg, '#bClean')))
+        pp.chk('顶栏「更多」#bMore 可见', vis(pg, '#bMore') is True, str(vis(pg, '#bMore')))
+        pp.chk('低频入口默认收在「更多」里（自检/差异预览/背景标注不可见）',
+               all(vis(pg, s) is False for s in ('#bSelf', '#bPreview', '#bBgLabel')),
+               str([vis(pg, s) for s in ('#bSelf', '#bPreview', '#bBgLabel')]))
+        pg.ev("document.getElementById('bMore').click()")
+        time.sleep(0.25)
+        pp.chk('点「更多」展开后自检/差异预览/背景标注可见',
+               all(vis(pg, s) is True for s in ('#bSelf', '#bPreview', '#bBgLabel')),
+               str([vis(pg, s) for s in ('#bSelf', '#bPreview', '#bBgLabel')]))
+        pg.ev("setMore(false)")
+        time.sleep(0.15)
+        pp.chk('收起后「更多」菜单隐藏', vis(pg, '#moreMenu') is False, str(vis(pg, '#moreMenu')))
+        pg.ev("document.getElementById('bClean').click()")
+        time.sleep(0.35)
+        pp.chk('点顶栏「盘面管理」打开清理中心 #cleanmodal',
+               bool(pg.ev("document.getElementById('cleanmodal').classList.contains('on')")),
+               str(pg.ev("document.getElementById('cleanmodal').classList.contains('on')")))
+        pg.shot('clean_open.png')
+        pg.ev("closeClean()")
+        time.sleep(0.25)
+        pp.chk('清理中心能收起',
+               not bool(pg.ev("document.getElementById('cleanmodal').classList.contains('on')")))
+
         # ── D. 异常 ──────────────────────────────────────────────────
         pp.chk('全程无 JS 异常', not pg.exc, '; '.join(str(x) for x in pg.exc[:3]))
     finally:

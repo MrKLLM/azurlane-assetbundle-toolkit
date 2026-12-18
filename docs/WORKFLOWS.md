@@ -6251,3 +6251,19 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 6. 编辑工具对这组硬链文件是原地写，`deploy_gallery.py --check` 仍 15/15 同 inode；若用别的工具整文件写回，按 AGENTS 收尾顺序 deploy→commit→relink→check 补链。
 
 **涉及文件**：`gallery_src/theme.css`、`gallery_src/index.html`、`gallery_src/backgrounds.html`、`gallery_src/bgm_chart.css`、`gallery_src/cg_export.html`、`scripts/panel_page.html`、`docs/WORKFLOWS.md`、`docs/TROUBLESHOOTING.md §257`、`PROJECT_STATUS.md`；探针：`scripts/diag/gallery_page_shots.py`、`bg_page_probe.py`、`bgm_page_probe.py`、`panel_live_probe.py`、`gallery_fold_probe.py`、`favorites_probe.py`。
+
+### WF-92: 控制台顶栏精简 + 盘面管理上主界面；清理中心补「拉包暂存」并区分承重事务（2026-12-18）
+
+**判据**：
+- 顶栏 `.act` 主栏只留常用入口：`bBg 背景`、`bLive 实时更新`、`bClean 盘面管理`、`bDetail 细节`、`bGallery 资产画廊`、`bSea 夜读`，外加 `bMore 更多 ▾` 下拉（`bBgLabel 背景标注` / `bPreview 差异预览` / `bNew 新一轮` / `bSelf 自检`）+ kbd + `bHelp 怎么用`；`#bClean` 不再出现在细节抽屉（抽屉只留 `bDisk/bScan`）。旧 id 全保留：下拉项用 `hidden` 藏，`document.getElementById(id).click()` 仍触发（旧断言照旧通过）；`#moreDot` 镜像 `setBgBadge` 数字。
+- `panel_live_probe.py --port 8790` **29 条全绿**（原 21 条 + 新增 8 条：#bClean 可见 / #bMore 可见 / 低频三项默认不可见 / 点 #bMore 后可见 / 收起隐藏 / 点 #bClean 开 #cleanmodal / 能收起）。
+- 清理中心：`GET /api/cleanup` 的 `targets` 6 项（chrome_profiles / panel_paper / ui_shots / pipeline_logs / **mumu_stage** / old_bak）+ `protected` 1 项（**live_updates**，只读无按钮）；`#cleanList .crow` = 7 行且 `crow.prot` 含「不可清理」。`test_mumu_safety_guard.py` 17 tests OK，并断言 `live_updates` 不在 `_CLEAN_TARGETS`、`_clean_paths('live_updates') is None`。
+
+**做法**：
+- `panel_page.html`：`<button id="bClean">` 从细节抽屉「盘面与清单」头移到顶栏 `bLive` 之后；`body.oldflow-off` 隐藏名单去掉 `#bClean`；`bBgLabel/bPreview/bNew/bSelf` 收进 `<div class="more" id="moreWrap">` 的 `#moreMenu`（`role=menu`，`hidden`）；CSS `.act .more/.moremenu` 用纸本 token（`--paper-3/--ink/--accent-l`），`header .act .moremenu button` 用 `!important` 盖过 `header .act button` 的 margin/border；JS `setMore(open)` 绑 `#bMore`、菜单项、`document` 外部点击、Esc。
+- `pipeline_panel.py`：`import tempfile`；`_CLEAN_TARGETS` 增 `mumu_stage`；新增 `_CLEAN_PROTECTED`（`live_updates`，说明承重不可清理）；抽出 `_measure_paths()` 供 `_clean_size/_protected_size` 共用（顺手修旧 isfile 覆盖计数）；`cleanup_list()` 同缓存返回 `protected`；`cleanup_run()` 对 `mumu_stage` 加「实时更新正在暂存/待确认」闸并让 rmtree 残留报 `errors`。
+- 执行「推倒重来」：走真实 API `POST /api/cleanup/run`，清 821 文件 / 1.12 GB，`last.errors=[]`；**`.diag/live-updates` 不清**（真身见 §261 / WF-85）。
+
+**踩坑记录**：① `.diag/live-updates` 不是暂存区（交接单误写）；stage 在 `%TEMP%\mumu-stage-*`，live-updates 是 49 个已换入事务（46 committed + 3 undone）——删了会丢已发布基线 `published_hashes` 与 rollback，别加清理按钮。② `cleanup_list(fresh=True)` 冷缓存实测 ~77 s（old_bak 74k 文件 26.79 GB），legacy paper probe 的 45 s 等待不够，已调到 120 s。③ 「不可删除」块补 live-updates 说明，但真正防误删靠白名单里没有它。④ `Start-Process` 起的验证面板验证完要 `Stop-Process`；`/api/cleanup` 首算慢，别拿短 Timeout 反复轮询。
+
+**涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`scripts/diag/panel_paper_probe.py`、`docs/TROUBLESHOOTING.md §261`、`PROJECT_STATUS.md`。

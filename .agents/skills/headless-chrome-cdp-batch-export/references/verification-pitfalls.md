@@ -854,3 +854,18 @@
 - **判据**：新增控件前用 `document.querySelectorAll("[id]")` 或正则统计重复；探针报错时不要只 grep 源码，先取 `getElementById(id).outerHTML` 与 `Array.from(document.querySelectorAll("select")).map(s=>s.id)`。`el()` 短 ID 助手尤其容易撞既有元素（`Range`、`All` 都已有主）。
 - **排查顺序**：确认元素在 DOM → 看 `outerHTML` 是否被别的代码覆盖 → 再查请求参数/后端；本次先怀疑时序、最后才发现 ID 冲突，多花一轮。
 - **回归脚本**：把新交互（范围选择、跳过开关、判定标签、批次历史切换、批次码闸门）做成离线 mock 后端 + 无头 Chrome 的真实点击链；断言请求体字段与 DOM 标签同时成立，避免只验“按钮在”。
+
+### 控件收进下拉菜单 + 慢接口冷缓存：探针分两层断言、等待上限按实测（2026-12-18）
+
+- **`.click()` 不等于「可见可点」**：把低频按钮（如 `bSelf/bPreview/bBgLabel`）用 `hidden` 收进「更多」下拉后，
+  `document.getElementById(id).click()` 仍会派发 click 事件（旧脚本级探针照旧能过），但 `offsetParent===null`、
+  `getBoundingClientRect()` 全 0；真实鼠标 `Input.dispatchMouseEvent`/`click_at` 需要先点开 `#bMore`。
+  验收要分两层：① 默认收起时 `vis(这些id)===false`、主栏按钮（如 `#bClean/#bLive`）可见；
+  ② 点 `#bMore` 后 `vis(这三个)===true`，再点外部/Esc 收回。别只测 `.click()` 就宣称布局没坏。
+- **同屏同义入口去重**：控件从抽屉搬到顶栏后，抽屉里的旧按钮要删掉（或只留不同职责的 `bDisk/bScan`），
+  否则弹层/抽屉打开时同屏两个入口——用户的原始诉求就是「不该收起来」，不是「两处都有」。
+- **慢接口冷缓存会把探针等待上限耗光**：`GET /api/cleanup` 冷缓存实测 ~77 s（74k 文件，磁盘 walk 占大头），
+  旧探针 30×1.5 s=45 s 轮询直接判「0 行」假红。加/改这类重型接口后先单独计时，把探针等待上限按实测×1.5 以上设；
+  真要确认清理成功，走真实 `POST /api/cleanup/run` 后查目标目录是否存在 + 返回 `last.errors`，别只信 UI 文案。
+- **清理白名单与承重保护分开**：可删 target 才进白名单（前端才有按钮）；承重事务目录（回滚备份/发布基线）作为
+  **只读 protected 行** 展示占用并写「不可清理」，且要有单测断言它不在白名单、`_clean_paths` 返回 None。

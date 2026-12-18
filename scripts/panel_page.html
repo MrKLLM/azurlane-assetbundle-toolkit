@@ -709,6 +709,23 @@ header .kbd{
   color:var(--ink-3)!important;
 }
 header .kbd b{color:var(--ink-2)!important;font-weight:600}
+/* 顶栏「更多」：低频入口收进下拉，主栏只留常用项（盘面管理紧跟实时更新）。 */
+.act .more{position:relative;display:flex;align-items:center}
+.act .moremenu{
+  position:absolute;top:calc(100% + 9px);right:0;z-index:60;min-width:132px;
+  display:flex;flex-direction:column;padding:4px 0;
+  background:var(--paper-3)!important;border:1px solid var(--ink)!important;
+  box-shadow:0 12px 30px -20px rgba(24,21,17,.55);
+}
+.act .moremenu[hidden]{display:none!important}
+header .act .moremenu button{
+  display:block!important;width:100%;margin:0!important;padding:8px 16px!important;
+  text-align:left;border:0!important;border-radius:0!important;
+  font:400 10.5px/1.5 var(--font-mono)!important;letter-spacing:.06em;
+  color:var(--ink-2)!important;background:none!important;transform:none!important;
+}
+header .act .moremenu button:hover{color:var(--accent)!important;background:var(--accent-l)!important}
+.act .moremenu .bgdot{margin-left:4px}
 
 /* ── 主屏：一句话 + 一个行动 ─────────────────────────────────────── */
 .now{
@@ -1833,7 +1850,7 @@ body.calm #liveBox,body.calm #liveBox *,body.calm #liveBox::backdrop{animation:n
 #liveLanding{display:none!important}
 body.oldflow-off #mainNow,body.oldflow-off #runline,body.oldflow-off #stepsbar,body.oldflow-off .kbd{display:none!important}
 body.oldflow-off #liveLanding{display:flex!important}
-body.oldflow-off #bNew,body.oldflow-off #bBgLabel,body.oldflow-off #bClean,body.oldflow-off #bScan{display:none!important}
+body.oldflow-off #bNew,body.oldflow-off #bBgLabel,body.oldflow-off #bScan{display:none!important}
 
 /* ══ 2026-12-17 · 与画廊三页对齐的细节收口 ══════════════════════════════
    纸/墨/朱砂/衬线这套语言本身保留（它现在是全套 UI 的母语）；
@@ -1975,14 +1992,20 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
   </div>
   <div class="act">
     <button id="bBg" class="ghost" title="B：背景（航路版画 / 海图 / 墨迹 / 素纸 / 自定义图片）" aria-expanded="false">背景</button>
-    <button id="bBgLabel" class="ghost" title="新背景图人工标注：有角色 / 无角色（只列场景背景）">背景标注<b id="bgLabelN" class="bgdot" hidden></b></button>
     <button id="bLive" class="ghost" aria-haspopup="dialog" style="font-weight:bold!important;color:var(--accent)!important">实时更新</button>
-    <button id="bPreview" class="ghost" aria-haspopup="dialog">差异预览</button>
-    <button id="bNew" class="ghost" title="归档本轮记录并回到第 1 步；不动 Output">新一轮</button>
-    <button id="bSelf" class="ghost" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
+    <button id="bClean" class="ghost" aria-haspopup="dialog" title="盘面管理 · 清理中心：磁盘占用一目了然，可清理项在这里清">盘面管理</button>
     <button id="bDetail" class="ghost" title="D：展开证据（全部阶段 / 日志 / 对照表 / 指纹）">细节</button>
     <button id="bGallery" class="ghost" title="打开资产画廊（8777）；没起会自动拉起">资产画廊</button>
     <button id="bSea" class="ghost" title="S：夜读模式 开/关">夜读 · 关</button>
+    <div class="more" id="moreWrap">
+      <button id="bMore" class="ghost" aria-haspopup="menu" aria-expanded="false" title="更多：背景标注 / 差异预览 / 新一轮 / 自检">更多<b id="moreDot" class="bgdot" hidden></b> ▾</button>
+      <div class="moremenu" id="moreMenu" role="menu" hidden>
+        <button id="bBgLabel" class="ghost" role="menuitem" title="新背景图人工标注：有角色 / 无角色（只列场景背景）">背景标注<b id="bgLabelN" class="bgdot" hidden></b></button>
+        <button id="bPreview" class="ghost" role="menuitem" aria-haspopup="dialog">差异预览</button>
+        <button id="bNew" class="ghost" role="menuitem" title="归档本轮记录并回到第 1 步；不动 Output">新一轮</button>
+        <button id="bSelf" class="ghost" role="menuitem" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
+      </div>
+    </div>
     <span class="kbd" title="1-5 切步骤 · R 跑当前这一步 · D 细节 · B 背景 · P 只看计划 · H 帮助 · Esc 关闭 · S 夜读 · M 动效从简">
       <b>1-5</b> 步骤 · <b>R</b> 跑 · <b>D</b> 细节 · <b>B</b> 背景</span>
     <button id="bHelp" class="help">怎么用</button>
@@ -2110,7 +2133,6 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
       <div class="pane">
         <div class="ph">盘面与清单 <span class="dim" style="font-size:11px">盘面=目录占用 · 清单=源包索引</span>
           <span style="display:flex;gap:6px;align-items:center">
-            <button id="bClean" class="mini ghost" title="打开清理中心：能删什么、不能删什么">盘面管理</button>
             <button id="bDisk" class="mini ghost" title="重新统计四个目录的大小与文件数（约 1 分钟）">重算盘面</button>
             <button id="bScan" class="mini ghost" title="重建源包清单（约 40 秒；不动阶段进度）">重建清单</button></span></div>
         <div id="disk" class="diskbox"><span class="dim">打开「细节」时自动盘点一次…</span></div>
@@ -2147,7 +2169,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
     <div class="shead">
       <span class="kicker">DISK <i>·</i> 盘面管理</span>
       <h3 id="cleanTitle">清理中心</h3>
-      <p id="cleanSub">仅列出可清理项；不可删除项见下方。</p>
+      <p id="cleanSub">仅列出可清理项；受保护项与不可删除项见下方。</p>
     </div>
     <div class="sbody">
       <div id="cleanList" class="cleanlist"><span class="inkwait"><i></i><i></i><i></i><em>盘点中…</em></span></div>
@@ -2156,6 +2178,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
         <div class="bi"><b>源包 files/AssetBundles</b>：误删后旧版本无法恢复。</div>
         <div class="bi"><b>inputs/</b>：权威输入，误删无法在本机恢复。</div>
         <div class="bi"><b>Output 产物</b>：画廊直接引用，删除会导致对应内容缺失。</div>
+        <div class="bi"><b>实时更新事务 .diag/live-updates</b>：已换入批次的回滚备份与发布基线，清了无法撤销批次、后续更新也会丢失已发布基线。</div>
         <div class="bi"><b>解析缓存与阶段进度</b>：删除后需要重新解析、重跑。</div>
       </div>
     </div>
@@ -4212,6 +4235,17 @@ function closeClean(){ $('#cleanmodal').classList.remove('on');
 $('#bClean').onclick=openClean;
 $$('#cleanmodal [data-cclose]').forEach(e=>e.onclick=closeClean);
 
+/* 顶栏「更多」：点开才显示低频入口；点菜单项 / 外部 / Esc 收起。
+   id 全部保留（bBgLabel/bPreview/bNew/bSelf），探针直接 .click() 照旧能触发。 */
+function setMore(open){
+  const m=$('#moreMenu'), b=$('#bMore'); if(!m||!b) return;
+  m.hidden=!open; b.setAttribute('aria-expanded', open?'true':'false');
+  const w=$('#moreWrap'); if(w) w.classList.toggle('open', !!open);
+}
+$('#bMore').onclick=e=>{ e.stopPropagation(); setMore($('#moreMenu').hidden); };
+$$('#moreMenu button').forEach(b=>b.addEventListener('click',()=>setMore(false)));
+document.addEventListener('click',e=>{ if(!e.target.closest('#moreWrap')) setMore(false); });
+
 /* ── 新一轮：归档本轮状态，回到第 1 步 ─────────────────────────────────
    以前界面会永久停在"这次更新已经换完了"，因为 pipeline_state.json 与 runs.json
    是持久化的；重启控制台也不会清。这里给它一个显式出口，且只动 .diag 下的状态。 */
@@ -4258,8 +4292,9 @@ $('#newGo').onclick=async()=>{
 let GL={data:null,picks:{},busy:false,busyText:'',pub:null,pubTimer:null};
 var BGBUSY=false, BGBADGE_ONCE=false;
 function setBgBadge(n){
-  const b=$('#bgLabelN'), v=Number(n)||0;
+  const b=$('#bgLabelN'), d=$('#moreDot'), v=Number(n)||0;
   if(b){ b.textContent=v||''; b.hidden=!v; }
+  if(d){ d.textContent=v||''; d.hidden=!v; }
   const btn=$('#bBgLabel');
   if(btn) btn.title=v?('有 '+v+' 张新背景待判：点开逐张标有/无角色'):'新背景图人工标注：有角色 / 无角色（只列场景背景）';
 }
@@ -4566,10 +4601,13 @@ function renderClean(j){
     return `<div class="crow"><div><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span></div>`+
            `<div class="v"><i>${gb2(t.bytes)} · ${t.files.toLocaleString()} 文件</i>${btn}</div></div>`;
   }).join('');
+  const prot=(j.protected||[]).map(t=>
+    `<div class="crow prot"><div><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span></div>`+
+    `<div class="v"><i>${gb2(t.bytes)} · ${t.files.toLocaleString()} 文件</i><span class="dim">不可清理</span></div></div>`).join('');
   const last=j.last?`<div class="crow"><div><b>上一次清理</b><span class="dim">${esc(j.last.at)} · ${esc(j.last.label)}`+
     (j.last.errors&&j.last.errors.length?` · ⚠️ ${j.last.errors.length} 项没删掉`:'')+
     `</span></div><div class="v"><i>${gb2(j.last.bytes)} · ${j.last.files.toLocaleString()} 文件</i></div></div>`:'';
-  $('#cleanList').innerHTML=rows+last;
+  $('#cleanList').innerHTML=rows+prot+last;
   $$('#cleanList [data-clean]').forEach(b=>b.onclick=()=>armClean(b));
 }
 function armClean(btn){
@@ -5124,6 +5162,7 @@ document.addEventListener('keydown',e=>{
   if(t && t.matches && t.matches('input,textarea,select')) return;
   const k=(e.key||'').toLowerCase();
   if(k==='escape'){
+    if($('#moreMenu')&&!$('#moreMenu').hidden){ setMore(false); return; }
     if($('#bglabelmodal')&&$('#bglabelmodal').classList.contains('on')){ closeBgLabel(); return; }
     if($('#newmodal')&&$('#newmodal').classList.contains('on')){ closeNew(); return; }
     if($('#signmodal')&&$('#signmodal').classList.contains('on')){ closeSign(); return; }

@@ -81,8 +81,13 @@ class LegacySafetyGuardTests(unittest.TestCase):
     def test_panel_write_apis_open_but_cleanup_whitelist_still_enforced(self):
         self.assertTrue(panel._writes_allowed())
         self.assertEqual({x['key'] for x in panel._CLEAN_TARGETS},
-                         {'chrome_profiles', 'panel_paper', 'ui_shots', 'pipeline_logs', 'old_bak'})
+                         {'chrome_profiles', 'panel_paper', 'ui_shots', 'pipeline_logs',
+                          'mumu_stage', 'old_bak'})
         self.assertTrue(panel._clean_paths('old_bak')[0].endswith('Output\\_OLD_bak'))
+        # 承重目录 .diag/live-updates 只作为只读说明项，绝不进清理白名单（WF-85）
+        self.assertNotIn('live_updates', {x['key'] for x in panel._CLEAN_TARGETS})
+        self.assertIn('live_updates', {x['key'] for x in panel._CLEAN_PROTECTED})
+        self.assertEqual(panel._clean_paths('live_updates'), None)
         self.assertEqual(panel.cleanup_run('nope', 'DELETE')[1], '未知的清理目标（白名单拒绝）')
 
     def test_panel_starts_job_when_policy_allows(self):

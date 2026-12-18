@@ -13593,3 +13593,21 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **验证**：`panel_live_probe.py` 16 条全绿（含互斥判据）；`check_page_js.py` 页面内嵌 JS 语法全过；截图 `.diag/panel_live/main_now.png` 确认首屏干净。面板须重启才加载新页面（静态文件按请求读盘，改完刷新即可，但进程内 `importlib.reload(update_pipeline)` 不影响 HTML）。
 
 **教训**：给"隐藏某元素"的规则加 `!important` 之前，先确认该元素所在类有没有带 `!important` 的 `display` 声明；凡是要靠"改一个布尔开关切换两套布局"的页面，必须有一条断言"两套布局不得同时可见"，否则开关一侧的失效会一直藏着。。
+
+## §261 交接单把 `.diag/live-updates` 误认成「未换入的 202 个候选暂存」；真正的暂存是 `%TEMP%\mumu-stage-*`（2026-12-18）
+
+**症状/背景**：12-18 交接单把 6.8 GB「拉包暂存」拆成 `.diag/live-updates/`（5.7 GB）与 `%TEMP%\mumu-stage-*`（1.1 GB），称前者是「上次 stage 未 apply 的批次（含 plan.json）」，并提议按用户「接着换入 / 推倒重来」决定能不能清。用户选了「推倒重来」。
+
+**核对代码后的真身（已排除的假设）**：
+- `mumu_live.LiveUpdate.stage()` 建的是 `tempfile.TemporaryDirectory(prefix='mumu-stage-', dir=tempfile.gettempdir())`；**未换入的 202 个候选（821 文件 / 1.12 GB）全在系统临时目录里**（`mumu-stage-mw95432t`），面板重启/被杀后成为孤儿。
+- `.diag/live-updates/<plan>/` 由 `mumu_publish.publish()` 在**确认换入时**写入，是已换入批次的事务栈：`plan.json` + `state.json` + 原件备份 `backups/` + 正反向日志。本机实测 49 个目录（committed 46 / undone 3，1807 文件 / 5.68 GiB）。
+- 它被 `mumu_publish.published_hashes()` 读作「已发布基线」，被 `latest()/rollback()` 读作撤销上一批的唯一依据，`batches()` 靠它列历史；`WF-85` 明写**承重目录 `.diag/live-updates/` 不得清理**。删掉会让 `mumu_live._baseline()` 的 `installed={}`：经实时更新换过的本地文件不再匹配归档/历史 → 被「本地差异保护」跳过，且上一批再也撤不回来。⇒ **否掉「它是暂存、可以清」**。
+
+**修法**：
+1. `scripts/pipeline_panel.py`：`_CLEAN_TARGETS` 只新增 `mumu_stage`（`glob(os.path.join(tempfile.gettempdir(),'mumu-stage-*'))`，`safe=True`）；新增 `_CLEAN_PROTECTED` 只读项 `live_updates`（只展示 5.68 GiB / 「不可清理」+ 原因，**不进清理白名单**，`cleanup_run('live_updates',…)` 仍按未知目标拒绝）。`cleanup_list()` 返回 `protected`；`cleanup_run('mumu_stage')` 在 `_preview_lock` 已锁或 `_live_update.review` 存在时拒绝；`shutil.rmtree` 后目录仍在则把「没删干净」记进 `errors`。
+2. `scripts/panel_page.html`：清理弹窗渲染 `protected` 行；「不可删除」块补 `实时更新事务 .diag/live-updates` 一条。
+3. 按用户「推倒重来」：走真实面板 API `POST /api/cleanup/run {target:"mumu_stage", confirm:"DELETE"}` 清掉 821 文件 / 1.12 GB（3 秒内目录消失，`last.errors=[]`）；`.diag/live-updates/` 原样保留 49 目录 / 5.68 GiB。
+
+**踩坑**：`cleanup_list(fresh=True)` 冷缓存实测 **77 s**（`old_bak` 74,220 文件 / 26.79 GB 的 walk 占大头，`live_updates` 1,807 文件可忽略）；`panel_paper_probe.py` legacy 的清理账单轮询上限 30×1.5 s=45 s 因此判红 3 条，已把上限提到 60×2.0 s（重跑：`清理账单列出可清理目标 — 7` / `DELETE — 看账单各行说明` 转绿）；该探针其余 10 条红是 12-17 改版后的既有历史红。`start_panel` 起的临时面板不会自己停，验证完记得 `Stop-Process`；本次确认 `py.exe -3`（Python311）的 `os.unlink` 是 built-in，无 WorkBuddy 垫片。
+
+**涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/test_mumu_safety_guard.py`、`scripts/diag/panel_live_probe.py`、`scripts/diag/panel_paper_probe.py`、`docs/WORKFLOWS.md WF-92`、`PROJECT_STATUS.md`、`docs/archive/HANDOFF_20261218_盘面管理与本地占用.md`、`%TEMP%\mumu-stage-*`。

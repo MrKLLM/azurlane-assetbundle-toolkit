@@ -30,6 +30,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -1624,9 +1625,20 @@ _CLEAN_TARGETS = [
      'desc': '同上（含 uishots 旧目录）', 'safe': True},
     {'key': 'pipeline_logs', 'label': '旧运行日志 .diag/pipeline/run_*.log',
      'desc': '保留最近 20 份，其余清掉', 'safe': True},
+    {'key': 'mumu_stage', 'label': '实时更新拉包暂存 %TEMP%\\mumu-stage-*',
+     'desc': '实时更新下载/解包用的系统临时目录；放弃或重启后的残留，可直接清。清后要重新检查→挑选→下载核验',
+     'safe': True},
     {'key': 'old_bak', 'label': '换入备份 Output/_OLD_bak',
      'desc': '每次换入前的整批备份。⚠️ 清了就没有"一键回到换入前"；确认画廊显示正常再清。需手输 DELETE',
      'safe': False},
+]
+# 只读的「受保护」说明项：不算清理目标、没有清理按钮，专门回答「这坨占用为什么清不了」。
+# ⚠️ .diag/live-updates 是**已换入批次的事务栈**（发布清单 + 原件备份 + 正反向日志；WF-85 明令
+#    不得清理）：published_hashes 靠它给出「已发布基线」，latest/rollback 靠它撤销上一批。
+#    清了会让已换入的包失去回滚点，后续更新也会被本地差异保护拦住——它不是未换入的暂存区。
+_CLEAN_PROTECTED = [
+    {'key': 'live_updates', 'label': '实时更新事务 .diag/live-updates',
+     'desc': '已换入批次的回滚备份与发布基线（承重目录，不可清理；清了无法撤销批次，后续更新也会丢失已发布基线）'},
 ]
 _CLEAN = {'running': None, 'last': None}
 _KEEP_LOGS = 20
@@ -1655,14 +1667,16 @@ def _clean_paths(key):
         logs = sorted(p for p in
                       glob.glob(os.path.join(root, '.diag', 'pipeline', 'run_*.log')))
         paths = logs[:-_KEEP_LOGS] if len(logs) > _KEEP_LOGS else []
+    elif key == 'mumu_stage':
+        paths += sorted(glob.glob(os.path.join(tempfile.gettempdir(), 'mumu-stage-*')))
     elif key == 'old_bak':
         paths.append(os.path.join(root, 'Output', '_OLD_bak'))
     return paths
 
 
-def _clean_size(key):
+def _measure_paths(paths):
     n = b = 0
-    for p in (_clean_paths(key) or []):
+    for p in paths:
         if os.path.isdir(p):
             for d, _, fs in os.walk(p):
                 for f in fs:
@@ -1672,12 +1686,24 @@ def _clean_size(key):
                     except OSError:
                         pass
         elif os.path.isfile(p):
-            n, b = 1, os.path.getsize(p)
+            n += 1
+            b += os.path.getsize(p)
     return n, b
 
 
+def _clean_size(key):
+    return _measure_paths(_clean_paths(key) or [])
+
+
+def _protected_size(key):
+    """只读说明项的占用（当前只有 live-updates 事务栈）。"""
+    if key == 'live_updates':
+        return _measure_paths([os.path.join(ROOT, '.diag', 'live-updates')])
+    return 0, 0
+
+
 def cleanup_list(fresh=False):
-    """清理中心账单：各目标的大小（缓存 5 分钟，walk 几万文件实测 12~16s）+ 上一次清理的结果。"""
+    """清理中心账单：各目标的大小（缓存 5 分钟；2026-12-18 实测 old_bak 74k 文件时冷算 ~77s）+ 上一次清理的结果。"""
     now = time.time()
     if fresh or not _CLEAN.get('sizes') or now - _CLEAN.get('sizes_at', 0) > 300:
         out = []
@@ -1685,10 +1711,16 @@ def cleanup_list(fresh=False):
             n, b = _clean_size(t['key'])
             out.append({'key': t['key'], 'label': t['label'], 'desc': t['desc'],
                         'safe': t['safe'], 'files': n, 'bytes': b})
+        prot = []
+        for t in _CLEAN_PROTECTED:
+            n, b = _protected_size(t['key'])
+            prot.append({'key': t['key'], 'label': t['label'], 'desc': t['desc'],
+                         'files': n, 'bytes': b})
         _CLEAN['sizes'] = out
+        _CLEAN['protected'] = prot
         _CLEAN['sizes_at'] = now
-    return {'targets': _CLEAN['sizes'], 'last': _CLEAN.get('last'),
-            'running': _CLEAN.get('running')}
+    return {'targets': _CLEAN['sizes'], 'protected': _CLEAN.get('protected') or [],
+            'last': _CLEAN.get('last'), 'running': _CLEAN.get('running')}
 
 
 def cleanup_run(key, confirm):
@@ -1700,8 +1732,12 @@ def cleanup_run(key, confirm):
         return None, '未知的清理目标（白名单拒绝）'
     if _CLEAN.get('running'):
         return None, '上一次清理还没跑完，等一下'
+    if key == 'mumu_stage':
+        live = globals().get('_live_update')
+        if _preview_lock.locked() or (live is not None and getattr(live, 'review', None)):
+            return None, '实时更新有一批正在暂存/等待确认：先在实时更新里放弃或完成那一批，再清暂存'
     if not spec['safe'] and confirm != 'DELETE':
-        return None, '这一项要手动输入 DELETE 才会执行（删的是换入备份，不可恢复）'
+        return None, '这一项要手动输入 DELETE 才会执行（不可恢复）'
     paths = _clean_paths(key) or []
     if not paths:
         return None, '没有可删的东西（可能已经清过了）'
@@ -1721,6 +1757,8 @@ def cleanup_run(key, confirm):
                             except OSError:
                                 pass
                     shutil.rmtree(p, ignore_errors=True)
+                    if os.path.isdir(p):
+                        errs.append(f'{os.path.basename(p)}: 没删干净')
                 elif os.path.isfile(p):
                     b += os.path.getsize(p)
                     n += 1

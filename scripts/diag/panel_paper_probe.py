@@ -1234,13 +1234,13 @@ def main():
                        "return s.width>300 && s.top>=0 && s.height>300})()")),
             str(pg.ev("JSON.stringify((()=>{const s=document.querySelector('#cleanmodal .sheet')"
                       ".getBoundingClientRect();return [s.width,s.top,s.height]})())")))
-        # 账单尺寸是冷缓存慢算（实测首算 ~15s），探针轮询等它出来
+        # 账单尺寸是冷缓存慢算（2026-12-18 实测 old_bak 74k 文件时首算 ~77s），轮询等它出来
         rows = 0
-        for _ in range(30):
+        for _ in range(60):
             rows = pg.ev("document.querySelectorAll('#cleanList .crow').length") or 0
             if rows >= 4:
                 break
-            time.sleep(1.5)
+            time.sleep(2.0)
         chk('清理账单列出可清理目标', rows >= 4, str(rows))
         blocked = pg.ev("document.querySelector('#cleanmodal .blocked').textContent") or ''
         chk('禁止区点名源包并说明误删后果',
