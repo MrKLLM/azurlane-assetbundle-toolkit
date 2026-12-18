@@ -331,12 +331,15 @@ def unresolved_audit(old, new, expect_unresolved):
     """
     old_un = {k for k, v in old.items() if v.get('source') == 'unresolved'}
     new_un = {k for k, v in new.items() if v.get('source') == 'unresolved'}
-    kept = {k for k in new_un if k in old}
+    kept = new_un & old_un
     added_cg = {k for k in new_un if k not in old
                 and str(k).lower().startswith('cg_')
                 and (new.get(k) or {}).get('category') == 'story'}
     bad = new_un - kept - added_cg
-    ok = len(kept) == expect_unresolved and kept == old_un and not bad
+    # 容忍旧表已吸收以往放行的独立 CG 无源（旧集 3→4 后下一轮不能反咬自己）；
+    # 但旧无源至少要保留 expect_unresolved 条（默认 3 条历史基线），旧有源条目
+    # 退化成无源仍落在 bad 里。
+    ok = len(kept) >= expect_unresolved and not bad
     return ok, kept, added_cg, bad, old_un, new_un
 
 
@@ -523,10 +526,11 @@ def main():
     ok4, kept_un, cg_un, bad_un, old_un, new_un = unresolved_audit(old, new, a.expect_unresolved)
     un = sorted(new_un)
     print('4) 仍无源 %d 个（旧无源保留 %d/%d，新独立 CG %d，异常新增 %d）: %s'
-          % (len(un), len(kept_un), a.expect_unresolved, len(cg_un), len(bad_un), un))
+          % (len(un), len(kept_un), len(old_un), len(cg_un), len(bad_un), un))
     if not ok4:
-        if len(kept_un) != a.expect_unresolved or kept_un != old_un:
-            print('   ! 旧无源集合变化：期望保留 %s，实际保留 %s' % (sorted(old_un), sorted(kept_un)))
+        if len(kept_un) < a.expect_unresolved:
+            print('   ! 旧无源保留不足：至少 %d 条，实际保留 %d 条（旧表无源 %d）'
+                  % (a.expect_unresolved, len(kept_un), len(old_un)))
         if bad_un:
             print('   ! 非独立 CG 的新增无源：%s' % ', '.join(sorted(bad_un)))
         fails.append('无源数量不符')

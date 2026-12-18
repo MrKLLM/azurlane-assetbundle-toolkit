@@ -308,6 +308,9 @@ CASES7 = [
                 'ship_a': {'source': 'unresolved', 'category': 'story'}}, 3), False),
     ('反向：旧无源条目少了一个（期望 3 但只保留 2）必须拦',
      (_UN_OLD, {k: v for k, v in _UN_OLD.items() if k != 'unknown'}, 3), False),
+    ('正向：旧表已包含上一轮放行的 cg_* 无源（旧集 3→4）后再次跑闸门必须绿',
+     ({**_UN_OLD, 'cg_x_1': {'source': 'unresolved', 'category': 'story'}},
+      {**_UN_OLD, 'cg_x_1': {'source': 'unresolved', 'category': 'story'}}, 3), True),
 ]
 
 check('unresolved_audit', CASES7, call_unres)

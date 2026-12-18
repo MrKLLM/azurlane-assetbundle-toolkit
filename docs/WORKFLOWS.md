@@ -6321,7 +6321,7 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **判据**：
 - 实时更新「普通新增」只把「设备有、本地无」的文件列入 plan；`dependencies`、`sharecfgdata/*`、`scripts32|64` 这些已有但变化的配置源必须走「复核已有包」（`changed=True` + `scope='different'`，分别用前缀 `dependencies`、`sharecfgdata/`、`scripts`）。
 - 检查是否漏拉的硬证据：本地与设备 `dependencies` 大小/sha256 不同（本轮 6,672,690 vs 6,717,550；`030f9e53…` vs `bd8ef9e2…`）；新 painting prefab 的外链 CAB 在旧 `Output/dependency_manifest.json` 查不到 → 全部「没有可绘制部件」。
-- meta 的新增无源数是配置表是否更新的探针：本轮更新依赖后新船 26 条无源；配置表发布后只有 `cg_kongxiang_1`（`cg_*` 独立剧情 CG，1920×1080，配置零引用）允许新增无源，普通新增无源仍红。
+- meta 的新增无源数是配置表是否更新的探针：本轮更新依赖后新船 26 条无源；配置表发布后只有 `cg_kongxiang_1`（`cg_*` 独立剧情 CG，1920×1080，配置零引用）允许新增无源，普通新增无源仍红。换入后旧表会带着 4 条无源，下一轮必须仍绿（判据：旧无源保留数 ≥ 历史基线 3；旧有源退化或非 `cg_*` 新增无源才红；不能要求旧无源数恒为 3）。
 - 新批次含新 Live2D 时，`spine`/`live2d` 必须先于 `derive` 跑；否则 `derive` 的 Live2D 换入会因临时区缺目录判红。新 Spine 的正式换入与 CG 导出在 `cg` 阶段。
 - 标准顺序：复核配置源 → `cfg.decrypt/cfg.lua/cfg.disk/cfg.publish` → `deps` → `meta` → `bg` → `paintings` → `spine` → `live2d` → `review` → `swap-in` → `derive` → `cg` → `labels` → `regress`。
 
@@ -6332,4 +6332,4 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 
 **涉及文件**：`scripts/mumu_live.py`、`scripts/update_pipeline.py`、`scripts/diag/ship_meta_authority_diff.py`、`scripts/diag/test_meta_gate_proofs.py`、`docs/TROUBLESHOOTING.md §264`、`PROJECT_STATUS.md`。
 
-**验证**：dependencies 更新后 manifest 92037 条、40 个新立绘 stem 均有源；meta 闸门绿（新增 40，无源 3+1）；paintings 40/40；review 两表；swap-in 40 张；spine 7 / live2d 3 / CG 7；`deploy_gallery --check` 15/15 同 inode；`wf16_regression --skip hit_verify` 全绿；`test_meta_gate_proofs.py` 59/59。
+**验证**：dependencies 更新后 manifest 92037 条、40 个新立绘 stem 均有源；meta 闸门绿（新增 40，无源 3+1）；paintings 40/40；review 两表；swap-in 40 张；spine 7 / live2d 3 / CG 7；`deploy_gallery --check` 15/15 同 inode；`wf16_regression --skip hit_verify` 全绿；`test_meta_gate_proofs.py` 60/60（含「旧集 3→4 后再次跑闸门必须绿」）。

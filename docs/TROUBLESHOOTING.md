@@ -13678,7 +13678,7 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 1. 走 `LiveUpdate.check(changed=True, prefix=…, scope='different') → stage → apply` 复核三类配置源：`dependencies`（1 包，事务 `a999eac5`）；`sharecfgdata/`（25 候选，应用 24，事务 `bd5b6b44`）；`scripts`（`scripts32`/`scripts64` 2 包，事务 `2b04196c`）。
 2. `--only cfg.decrypt,cfg.lua,cfg.disk,cfg.publish --approve cfg.publish`：scripts 逐文件复验一致；lua_json 789 张；32 张表；**皮肤行 2907→2929（+22）**；发布 5 张表，`check_inputs` 绿。
 3. `--only deps --approve deps`：依赖表 91,410 → 92,037（**+627，丢失 0**）。
-4. `ship_meta_authority_diff.unresolved_audit`：旧无源集合必须原样保留；仅放行**新增**的 `cg_*` 且 `category=story` 独立剧情 CG；其余新增无源（如新船撞上旧配置表）和旧有源退化仍判红。`test_meta_gate_proofs.py` 新增 5 组正反例，全量 59/59 通过。
+4. `ship_meta_authority_diff.unresolved_audit`：旧无源集合保留数必须 ≥ `expect_unresolved`（默认 3 的历史基线）；仅放行**新增**的 `cg_*` 且 `category=story` 独立剧情 CG；其余新增无源（如新船撞上旧配置表）和旧有源退化仍判红。首版误写成「无源集合必须恰为 3 且与旧表逐字相等」，15:55 换入后旧表已吸收 `cg_kongxiang_1` 变成 4 条，16:10 用户点「再跑一次」时 meta 被自己设的闸门反咬（`run_161040.log`，期望新增 ≤0、闸门红·无源数量不符）；已改为 `kept = new_un ∩ old_un`、`len(kept) >= expect_unresolved`、`bad = 旧有源退化 ∪ 非 cg_* 新增无源`，补「旧集 3→4 后再次跑必须绿」回归，`test_meta_gate_proofs.py` 60/60；meta 复跑绿。
 5. 依次重跑：meta 绿（新增 40，旧无源 3 + 新独立 CG 1）→ paintings 40/40 → review 两张对照表（新增 40 张=21 组/10 皮肤，0 变更，4531 张逐字节相同；旧表归档 `.diag/pipeline/archive/sheets_20261218_154346`）→ swap-in 40 张全为新增（备份目录 `Output/_OLD_bak/pipeline_20261218_1545` 无旧文件）→ spine 7 皮肤（255 目录）→ live2d 3 模型（索引 276）→ derive（台词表重建，index 闸门绿，deploy 15/15 同 inode）→ cg（Spine 7 换入 + 7 张 CG）→ labels（bg_meta 1951 条，新增 2 词根均自动识别）→ regress（WF-16 五件全绿）。
 6. 面板 9 阶段快捷链漏了 spine/live2d 时：`st_derive` 先按 affected scope 把新 Live2D 从临时区换入正式区，直接红「Live2D 换入失败：aerbien_5/kongxiang_2/nuomandi_2 临时区缺目录」；补跑 `spine,live2d` 后通过。Spine 的正式换入 + CG 由 `cg` 阶段做。
 
