@@ -13685,3 +13685,18 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **防复发**：游戏更新后，只要普通新增批次含新船/新立绘/新 Spine/Live2D，就先按 WF-95 用「复核已有包」同步 `dependencies`、`sharecfgdata/`、`scripts` 三类配置源，再走 cfg→deps→meta→内容阶段；不要用「CAB 名兜底」替代 dependencies（会掩盖配置源陈旧，meta/名称仍缺）。本轮未改面板做自动提示，仍是显式操作件。
 
 **涉及文件**：`scripts/diag/ship_meta_authority_diff.py`、`scripts/diag/test_meta_gate_proofs.py`、`inputs/gamecfg/MANIFEST.json`、`docs/WORKFLOWS.md WF-95`、`PROJECT_STATUS.md`；运行产物 `Output/…` 与 `.diag/live-updates/a999eac5… / bd5b6b44… / 2b04196c…`。
+
+## §265 audio 阶段因 `cg_kongxiang_1` 报 1 处新增降级 no-row（2026-12-18）
+
+**现象**：16:29 再点「重新导出」（9 阶段）跑到 `audio` 判红：`[FAIL] 1 处新增降级（名字见上）`；`check_degradation.py` 明列新增 `- cg_kongxiang_1`，no-row 存量 198 / 新增 1 / 已消除 0（基线 197）。
+
+**根因**：`extract_cv_voice.gallery_keys()` 把本轮新入画廊的独立剧情 CG `cg_kongxiang_1` 当作皮肤 key；它在 `ship_skin_template` 无行、`ship_skin_words` 无词行、无语音包 ⇒ 归 `no-row`。这并非新船语音数据形状变化：`cg_kongxiang_1` 是 1920×1080 RGBA、配置表零引用的独立剧情 CG（`ship_meta` 为 unresolved/story），本就不需要配音。
+
+**修法**：
+1. 核实 `cg_kongxiang_1` 为独立剧情 CG（1920×1080、unresolved/story、皮肤表/台词表均无行、依赖表无 skin 引用）；确认无需配音。
+2. `check_degradation.py --selftest` 全绿；再 `check_degradation.py --write` 收紧基线：`ledger/degradation.json` 仅新增 1 行 `cg_kongxiang_1`（borrow-pack 5 / no-row 197→198 / tier 0 / unknown 0），已消除 0。
+3. 复跑 `check_degradation.py` → `[OK] 无新增降级`；`--only audio,bgm,cg --approve audio bgm cg`：audio 909 包全部复用已解包、0 失败；bgm 待解码 7 首已处理；cg 7/7；之后重跑 `derive,labels,regress` 同步 `skin_voice/ship_words` 与索引。
+
+**踩坑**：不要把 `no-row` 放宽成忽略 `cg_*` 或全部 `source=unresolved`（会吞掉配置表陈旧的新船真缺行）；这是人工核语义后的单条基线收紧，下一轮基线已含 198 条，新的 no-row 仍会红。
+
+**涉及文件**：`ledger/degradation.json`、`docs/WORKFLOWS.md WF-96`、`PROJECT_STATUS.md`。

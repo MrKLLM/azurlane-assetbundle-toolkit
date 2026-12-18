@@ -6333,3 +6333,18 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **涉及文件**：`scripts/mumu_live.py`、`scripts/update_pipeline.py`、`scripts/diag/ship_meta_authority_diff.py`、`scripts/diag/test_meta_gate_proofs.py`、`docs/TROUBLESHOOTING.md §264`、`PROJECT_STATUS.md`。
 
 **验证**：dependencies 更新后 manifest 92037 条、40 个新立绘 stem 均有源；meta 闸门绿（新增 40，无源 3+1）；paintings 40/40；review 两表；swap-in 40 张；spine 7 / live2d 3 / CG 7；`deploy_gallery --check` 15/15 同 inode；`wf16_regression --skip hit_verify` 全绿；`test_meta_gate_proofs.py` 60/60（含「旧集 3→4 后再次跑闸门必须绿」）。
+
+### WF-96: 新独立剧情 CG 触发语音降级台账 no-row 新增（2026-12-18）
+
+**判据**：
+- `check_degradation.py` 判红且新增只有 `cg_*` 剧情图时，先核实三件事：`ship_meta` 为 `unresolved` 且 `category=story`、`ship_skin_template` / `ship_skin_words` 均无行、图是整幅 CG（本轮 1920×1080）且配置/依赖表零引用。
+- 只有确认「无需配音、非舰船皮肤」才允许 `check_degradation.py --write` 收紧基线（先 `--selftest`）；写入后 diff 必须只有该名字一行（本轮 no-row 197→198，已消除 0），再 `--only audio,bgm,cg --approve audio bgm cg` 复跑；audio 重新生成 `skin_voice` 后还要重跑 `derive,labels,regress` 刷新台词表/索引。
+
+**踩坑记录**：
+1. 不要用规则忽略 `cg_*` 或所有 `unresolved` 绕过：配置表陈旧的新船也会被判 no-row，规则放宽会把真缺口一起吞掉。
+2. `check_degradation.py --write` 重写整份 `kinds`，先看「新增/已消除」两列；出现已消除项要逐条看，不能把未审存量一起收进去。
+3. `audio` 是 live 阶段且无暂存，必须带 `--approve audio` 才会真正解码；未签字只跑只读审计，不能当修复验证。
+
+**涉及文件**：`ledger/degradation.json`、`docs/TROUBLESHOOTING.md §265`、`PROJECT_STATUS.md`。
+
+**验证**：`check_degradation.py --selftest` 全绿；`--write` 后复跑 `[OK] 无新增降级`；`audio`（909 包复用、0 失败）/ `bgm`（7 首）/ `cg` 7/7 全绿；随后 `derive` / `labels` / `regress` 全绿（2 分 43 秒，`regress` 跳过全库 hit_verify；日志 `.diag/pipeline/panel/derive_labels_regress_after_audio.log`）。

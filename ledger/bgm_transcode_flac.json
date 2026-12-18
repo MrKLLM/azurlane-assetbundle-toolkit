@@ -6381,6 +6381,83 @@
    "dst_dur": 116.25,
    "dst_md5": "172297dcc9f4f22908bbca4b7eeb34d5",
    "at": "2026-12-16 22:34:13"
+  },
+  "bgm-battle-holyiris-union.wav": {
+   "src_md5": "5af15dc507a2fe87341ee7b815da5b54",
+   "src_size": 18380516,
+   "src_dur": 95.731625,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-battle-holyiris-union.flac",
+   "dst_size": 10743212,
+   "dst_dur": 95.732,
+   "dst_md5": "a43df7a6953a5de748106cf0295e1bcd",
+   "at": "2026-12-18 16:46:44"
+  },
+  "bgm-battle-holyiris.wav": {
+   "src_md5": "0fa925f919330b85a9be7e8160c24886",
+   "src_size": 23063688,
+   "src_dur": 130.746281,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-battle-holyiris.flac",
+   "dst_size": 15031882,
+   "dst_dur": 130.746,
+   "dst_md5": "c52ae06f646d062efaec15eeee6829dc",
+   "at": "2026-12-18 16:46:44"
+  },
+  "bgm-story-normandy-pv.wav": {
+   "src_md5": "a827f6b51c8650ba7e5cfa22a9b58d1e",
+   "src_size": 9876040,
+   "src_dur": 51.437479,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-normandy-pv.flac",
+   "dst_size": 5013032,
+   "dst_dur": 51.437,
+   "dst_md5": "bc020e26c83f90d41866247c3397dafa",
+   "at": "2026-12-18 16:46:45"
+  },
+  "bgm-story-normandy-richang-pv.wav": {
+   "src_md5": "8f42d8fc28d7d41ea40c36640b9eabfd",
+   "src_size": 10723556,
+   "src_dur": 55.851625,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-normandy-richang-pv.flac",
+   "dst_size": 6779183,
+   "dst_dur": 55.852,
+   "dst_md5": "f1b1ae84f9ebcc7806a2f51fe0ac2560",
+   "at": "2026-12-18 16:46:46"
+  },
+  "bgm-theme-dawnproject.wav": {
+   "src_md5": "62908a5d3fee7f55961bddbf16e64317",
+   "src_size": 28961224,
+   "src_dur": 150.839479,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-dawnproject.flac",
+   "dst_size": 15882009,
+   "dst_dur": 150.839,
+   "dst_md5": "4061ede5e6b9a7df83988d28c6d735c1",
+   "at": "2026-12-18 16:46:47"
+  },
+  "bgm-theme-lefantasque-dream.wav": {
+   "src_md5": "ec7aee708a8b3d7176a36808a404d66a",
+   "src_size": 17530480,
+   "src_dur": 91.304354,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-lefantasque-dream.flac",
+   "dst_size": 10248825,
+   "dst_dur": 91.304,
+   "dst_md5": "9aa092db272b6d7e2b241f6507ac51d8",
+   "at": "2026-12-18 16:46:47"
+  },
+  "bgm-theme-normandy.wav": {
+   "src_md5": "4a6dcf2a41d440fa5994500007865a45",
+   "src_size": 16659744,
+   "src_dur": 86.769271,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-theme-normandy.flac",
+   "dst_size": 9831293,
+   "dst_dur": 86.769,
+   "dst_md5": "5cb0cea432f0aace133135166d54fce2",
+   "at": "2026-12-18 16:46:48"
   }
  }
 }
