@@ -299,25 +299,20 @@ html.has-sitebg .fbar{background:color-mix(in srgb,var(--panel) 62%,transparent)
 
 /* 网格：真透明轻框卡片，只护文字底 */
 .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.card{position:relative;overflow:hidden;background:var(--card-bg);border:1px solid var(--glass-line);border-radius:16px;
-  box-shadow:none;
-  transition:transform .26s cubic-bezier(.2,.8,.2,1),border-color .22s var(--ease-ios),box-shadow .26s var(--ease-ios)}
+.card{--rx:0deg;--ry:0deg;--lift:0px;--sc:1;position:relative;overflow:hidden;
+  background:var(--card-bg);border:1px solid var(--glass-line);border-radius:16px;box-shadow:none;
+  transition:transform .16s ease-out,border-color .22s var(--ease-ios),box-shadow .24s var(--ease-ios)}
 html.has-sitebg .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.30)}
 html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-color:rgba(255,255,255,.14)}
-.card::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;
-  background:radial-gradient(260px circle at var(--mx,50%) var(--my,30%),
-    color-mix(in srgb,var(--brand) 16%,transparent),
-    color-mix(in srgb,#9B72CB 8%,transparent) 42%,transparent 72%);
-  transition:opacity .26s var(--ease-ios)}
-.card.g-hov::before,.card:hover::before{opacity:1}
-.card::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;
-  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.30) 48%,transparent 66%);
-  transform:translateX(-125%) skewX(-18deg);opacity:0;transition:none}
-.card:hover::after{opacity:1;transform:translateX(145%) skewX(-18deg);
-  transition:transform .68s cubic-bezier(.2,.75,.2,1),opacity .2s}
-.card:hover{transform:translateY(-4px) scale(1.012);border-color:color-mix(in srgb,var(--brand) 58%,var(--glass-line));
-  box-shadow:0 16px 32px -12px color-mix(in srgb,var(--brand) 26%,rgba(0,0,0,.18))}
-.card:active{transform:translateY(-1px) scale(.985);transition-duration:.1s}
+/* 彻底移除悬停辉光与斜扫光，改为轻柔 3D 视角倾斜（静止态保持 0 transform） */
+.card::before,.card::after{content:none!important;display:none!important}
+.card:hover,.card:focus-visible{--lift:-4px;--sc:1.012;z-index:4;
+  transform:perspective(820px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)) scale(var(--sc));
+  border-color:color-mix(in srgb,var(--txt) 18%,var(--glass-line));
+  box-shadow:0 16px 30px -16px rgba(0,0,0,.22)}
+.card:active{--lift:-1px;--sc:.985;
+  transform:perspective(820px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)) scale(var(--sc));
+  transition-duration:.1s}
 .card .ph{background:transparent!important}
 .card .ph img{transition:transform .34s cubic-bezier(.2,.8,.2,1)}
 .card:hover .ph img{transform:scale(1.05)}

@@ -596,27 +596,18 @@ main{padding:16px 24px 40px}
 html.has-sitebg .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.32)}
 [data-theme=dark] html.has-sitebg .card,
 html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-color:rgba(255,255,255,.14)}
-/* 指针追踪柔光（仅悬停那一张显示，静止零开销） */
-.card::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;
-  background:radial-gradient(240px circle at var(--mx,50%) var(--my,30%),
-    color-mix(in srgb,var(--brand) 16%,transparent),
-    color-mix(in srgb,#9B72CB 8%,transparent) 42%,transparent 72%);
-  transition:opacity .26s var(--ease-ios)}
-.card.g-hov::before,.card:hover::before{opacity:1}
-/* 斜向抛光玻璃扫光（悬停时轻轻掠过一次） */
-.card::after{content:'';display:block;position:absolute;inset:0;pointer-events:none;z-index:3;
-  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.34) 48%,transparent 66%);
-  transform:translateX(-125%) skewX(-18deg);opacity:0;transition:none}
-[data-theme=dark] .card::after{
-  background:linear-gradient(115deg,transparent 30%,rgba(168,199,250,.22) 48%,transparent 66%)}
-.card:hover::after{opacity:1;transform:translateX(145%) skewX(-18deg);
-  transition:transform .68s cubic-bezier(.2,.75,.2,1),opacity .2s}
-/* 悬停：轻盈弹起 + 细腻 Gemini 蓝描边与柔和层次影（静止态严禁挂 transform） */
-.card:hover,.card:focus-visible{transform:translateY(-5px) scale(1.012);z-index:4}
-.card:hover{border-color:color-mix(in srgb,var(--brand) 58%,var(--glass-line));
-  background:color-mix(in srgb,var(--panel) 18%,transparent);
-  box-shadow:0 16px 32px -12px color-mix(in srgb,var(--brand) 28%,rgba(0,0,0,.18))}
-.card:active{transform:translateY(-1px) scale(.985);transition-duration:.1s}
+/* 彻底移除卡片悬停辉光与斜向扫光，改为随视角轻柔 3D 倾斜（静止态保持 0 transform） */
+.card{--rx:0deg;--ry:0deg;--lift:0px;--sc:1;transform-style:preserve-3d;
+  transition:transform .16s ease-out,border-color .22s var(--ease-ios),box-shadow .24s var(--ease-ios),background .2s var(--ease-ios)}
+.card::before,.card::after{content:none!important;display:none!important}
+.card:hover,.card:focus-visible{--lift:-4px;--sc:1.012;z-index:4;
+  transform:perspective(820px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)) scale(var(--sc))}
+.card:hover{border-color:color-mix(in srgb,var(--txt) 18%,var(--glass-line));
+  background:color-mix(in srgb,var(--panel) 16%,transparent);
+  box-shadow:0 16px 30px -16px rgba(0,0,0,.22)}
+.card:active{--lift:-1px;--sc:.985;
+  transform:perspective(820px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift)) scale(var(--sc));
+  transition-duration:.1s}
 .card:focus-visible{border-color:var(--brand);box-shadow:0 0 0 2px var(--on-bg)}
 /* 立绘区域彻底透明，让背景立绘穿透整个卡片网格 */
 .card .thumb{background:transparent!important}
@@ -1035,6 +1026,7 @@ function tiltReset(){ if(tiltOn){
   tiltOn.style.setProperty('--rx','0deg');
   tiltOn.style.setProperty('--ry','0deg');
   tiltOn=null; tiltRect=null; } }
+window.__nativeCardTilt = true;
 mainEl.addEventListener('scroll',()=>{ tiltRect=null; },{passive:true});
 mainEl.addEventListener('mousemove',e=>{
   if(RM.matches){ tiltReset(); return; }
@@ -1042,8 +1034,8 @@ mainEl.addEventListener('mousemove',e=>{
   if(!c){ tiltReset(); return; }
   if(c!==tiltOn||!tiltRect){ tiltReset(); tiltOn=c; tiltRect=c.getBoundingClientRect(); }
   const dx=(e.clientX-tiltRect.left)/tiltRect.width-.5, dy=(e.clientY-tiltRect.top)/tiltRect.height-.5;
-  c.style.setProperty('--ry',(dx*16).toFixed(2)+'deg');
-  c.style.setProperty('--rx',(-dy*13).toFixed(2)+'deg');
+  c.style.setProperty('--ry',(dx*11).toFixed(2)+'deg');
+  c.style.setProperty('--rx',(-dy*9).toFixed(2)+'deg');
 });
 mainEl.addEventListener('mouseleave',tiltReset);
 

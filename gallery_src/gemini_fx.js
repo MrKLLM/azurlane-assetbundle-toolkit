@@ -113,33 +113,48 @@ document.addEventListener('pointerdown', (e) => {
   setTimeout(() => { if (rip.parentNode) rip.remove(); }, 700);
 }, { passive: true });
 
-/* ── 2. 指针追踪玻璃柔光（仅改当前悬停那一张 .card 的 --mx/--my） ── */
-let activeCard = null, spRaf = 0, lastEv = null;
-function flushCardGlow() {
-  spRaf = 0;
-  if (!lastEv || !activeCard) return;
-  const r = activeCard.getBoundingClientRect();
-  if (!r.width || !r.height) return;
-  const mx = ((lastEv.clientX - r.left) / r.width * 100).toFixed(1) + '%';
-  const my = ((lastEv.clientY - r.top) / r.height * 100).toFixed(1) + '%';
-  activeCard.style.setProperty('--mx', mx);
-  activeCard.style.setProperty('--my', my);
+/* ── 2. 卡片随视角轻柔 3D 倾斜（若页面已挂载 __nativeCardTilt 则自动跳过，避免重复监听） ── */
+let activeCard = null, cardRect = null, tiltRaf = 0, lastEv = null;
+function tiltReset() {
+  if (activeCard) {
+    activeCard.style.setProperty('--rx', '0deg');
+    activeCard.style.setProperty('--ry', '0deg');
+    activeCard.classList.remove('g-hov');
+    activeCard = null;
+    cardRect = null;
+  }
 }
-document.addEventListener('pointermove', (e) => {
-  const c = e.target.closest && e.target.closest('.card');
-  if (c !== activeCard) {
-    if (activeCard) activeCard.classList.remove('g-hov');
-    activeCard = c;
-    if (activeCard) activeCard.classList.add('g-hov');
-  }
-  if (activeCard && !RM.matches) {
-    lastEv = e;
-    if (!spRaf) spRaf = requestAnimationFrame(flushCardGlow);
-  }
-}, { passive: true });
-document.addEventListener('pointerleave', () => {
-  if (activeCard) { activeCard.classList.remove('g-hov'); activeCard = null; }
-});
+function flushCardTilt() {
+  tiltRaf = 0;
+  if (!lastEv || !activeCard || RM.matches) return;
+  if (!cardRect) cardRect = activeCard.getBoundingClientRect();
+  if (!cardRect.width || !cardRect.height) return;
+  const dx = (lastEv.clientX - cardRect.left) / cardRect.width - 0.5;
+  const dy = (lastEv.clientY - cardRect.top) / cardRect.height - 0.5;
+  activeCard.style.setProperty('--ry', (dx * 11).toFixed(2) + 'deg');
+  activeCard.style.setProperty('--rx', (-dy * 9).toFixed(2) + 'deg');
+}
+function mountTilt() {
+  if (window.__nativeCardTilt) return;
+  document.addEventListener('pointermove', (e) => {
+    if (window.__nativeCardTilt || RM.matches) { tiltReset(); return; }
+    const c = e.target.closest && e.target.closest('.card');
+    if (c !== activeCard) {
+      tiltReset();
+      activeCard = c;
+      if (activeCard) { activeCard.classList.add('g-hov'); cardRect = activeCard.getBoundingClientRect(); }
+    }
+    if (activeCard) {
+      lastEv = e;
+      if (!tiltRaf) tiltRaf = requestAnimationFrame(flushCardTilt);
+    }
+  }, { passive: true });
+  document.addEventListener('scroll', () => { cardRect = null; }, { passive: true, capture: true });
+  document.addEventListener('pointerleave', tiltReset);
+  window.addEventListener('blur', tiltReset);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountTilt);
+else mountTilt();
 
 /* ── 3. 收藏星爆彩蛋 ── */
 document.addEventListener('click', (e) => {
@@ -277,6 +292,7 @@ window.GeminiFx = {
   burst,
   spark: (x, y) => spawnDust(x, y, 6, 1.4),
   activeDust: () => parts.length,
-  rafActive: () => !!dustRaf
+  rafActive: () => !!dustRaf,
+  tilting: () => !!activeCard
 };
 })();
