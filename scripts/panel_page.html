@@ -2650,6 +2650,7 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
         <button id="bBgLabel" class="ghost" role="menuitem" title="新背景图人工标注：有角色 / 无角色（只列场景背景）">背景标注<b id="bgLabelN" class="bgdot" hidden></b></button>
         <button id="bPreview" class="ghost" role="menuitem" aria-haspopup="dialog">差异预览</button>
         <button id="bNew" class="ghost" role="menuitem" title="归档本轮记录并回到第 1 步；不动 Output">新一轮</button>
+        <button id="bPet" class="ghost" role="menuitem" title="打开桌宠专属设置页（全图鉴分类、换装、体型与行动模式）">桌宠设置</button>
         <button id="bSelf" class="ghost" role="menuitem" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
       </div>
     </div>
@@ -5075,6 +5076,7 @@ function setMore(open){
 }
 $('#bMore').onclick=e=>{ e.stopPropagation(); setMore($('#moreMenu').hidden); };
 $$('#moreMenu button').forEach(b=>b.addEventListener('click',()=>setMore(false)));
+const bPet=$('#bPet'); if(bPet) bPet.onclick=()=>{ if(window.HelenaPet) window.HelenaPet.openPanel(); };
 document.addEventListener('click',e=>{ if(!e.target.closest('#moreWrap')) setMore(false); });
 
 /* ── 新一轮：归档本轮状态，回到第 1 步 ─────────────────────────────────
@@ -6695,7 +6697,7 @@ window.panelState=()=>S;
   /* ── 万级 WebGL 粒子拟合「星辰大海」：划散无回弹（零果冻/零橡皮泥）、静止 0 CPU ── */
   const cv=document.getElementById('starSeaCv');
   if(!cv) return;
-  const modalSel='#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on';
+  const modalSel='#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on,#hpStudioBackdrop.on';
   const gl=cv.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,powerPreference:'high-performance'});
   let isSW=false;
   if(gl){
@@ -6966,9 +6968,10 @@ window.panelState=()=>S;
   }
 
   // 划过散开：注入尾流+径向+随机角散射，零弹簧加速度 → 绝无果冻/橡皮泥回弹
+  const MOVE_R=64, CLICK_R=92;
   function applyImpulse(cx, cy, radius, power, mvx, mvy){
     if(off()||document.querySelector(modalSel)) return;
-    const R=radius||148, R2=R*R, pwr=power||9.5;
+    const R=radius||MOVE_R, R2=R*R, pwr=power||6.0;
     const wvx=mvx||0, wvy=mvy||0;
     let hit=false;
     for(let i=0;i<N;i++){
@@ -7031,16 +7034,16 @@ window.panelState=()=>S;
   addEventListener('pointermove',e=>{
     if(e.pointerType==='touch'||off()) return;
     const now=performance.now();
-    const mvx=Math.max(-22,Math.min(22, lastPx>-900 ? (e.clientX-lastPx)*0.45 : 0));
-    const mvy=Math.max(-22,Math.min(22, lastPy>-900 ? (e.clientY-lastPy)*0.45 : 0));
-    const spd=Math.min(18, Math.hypot(e.clientX-lastPx, e.clientY-lastPy)/Math.max(8,now-lastPt)*14);
+    const mvx=Math.max(-12,Math.min(12, lastPx>-900 ? (e.clientX-lastPx)*0.30 : 0));
+    const mvy=Math.max(-12,Math.min(12, lastPy>-900 ? (e.clientY-lastPy)*0.30 : 0));
+    const spd=Math.min(12, Math.hypot(e.clientX-lastPx, e.clientY-lastPy)/Math.max(8,now-lastPt)*10);
     lastPx=e.clientX; lastPy=e.clientY; lastPt=now;
-    applyImpulse(e.clientX, e.clientY, 148, Math.max(4.5, spd*0.8), mvx, mvy);
+    applyImpulse(e.clientX, e.clientY, MOVE_R, Math.max(2.8, spd*0.52), mvx, mvy);
   },{passive:true});
   addEventListener('pointerdown',e=>{
     if(e.button!==0||off()) return;
     if(e.target.closest&&e.target.closest('input,textarea,select')) return;
-    applyImpulse(e.clientX, e.clientY, 195, 13.5, 0, 0);
+    applyImpulse(e.clientX, e.clientY, CLICK_R, 8.5, 0, 0);
   },{passive:true});
 
   new MutationObserver(()=>{ applyPalette(); drawFrame(); }).observe(document.body,{attributes:true,attributeFilter:['class']});
@@ -7054,7 +7057,9 @@ window.panelState=()=>S;
     software:()=>isSW,
     displaced:countDisplaced,
     rafActive:()=>!!raf,
-    scatter:(x,y,r,p)=>applyImpulse(x,y,r||185,p||14,0,0)
+    brushRadius:()=>MOVE_R,
+    clickRadius:()=>CLICK_R,
+    scatter:(x,y,r,p)=>applyImpulse(x,y,r||CLICK_R,p||8.5,0,0)
   };
 })();
 </script>

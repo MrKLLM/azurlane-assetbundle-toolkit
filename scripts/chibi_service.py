@@ -114,6 +114,20 @@ def list_chibis(repo_root):
         en = (bmeta.get('en') or '').strip()
         faction = (bmeta.get('faction') or '').strip()
         rarity = (bmeta.get('rarity') or '').strip()
+        ship_type = (bmeta.get('type') or '').strip()
+        if not (faction and rarity and ship_type):
+            for b in bids:
+                bm = meta.get(b)
+                if not isinstance(bm, dict):
+                    continue
+                if not faction and (bm.get('faction') or '').strip():
+                    faction = bm['faction'].strip()
+                if not rarity and (bm.get('rarity') or '').strip():
+                    rarity = bm['rarity'].strip()
+                if not ship_type and (bm.get('type') or '').strip():
+                    ship_type = bm['type'].strip()
+                if faction and rarity and ship_type:
+                    break
 
         def skin_order(x):
             if x == base:
@@ -140,6 +154,7 @@ def list_chibis(repo_root):
             'en': en,
             'faction': faction,
             'rarity': rarity,
+            'type': ship_type,
             'skins': skins,
         })
 

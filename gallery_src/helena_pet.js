@@ -1,10 +1,11 @@
 /* ══════════════════════════════════════════════════════════════════════
-   helena_pet.js — 碧蓝航线全图鉴 SD 小人网页桌宠 v2（2026-12-20）
+   helena_pet.js — 碧蓝航线全图鉴 SD 小人网页桌宠 v3（2026-12-20）
    特点：
-     · 接入 /api/chibis 与 /api/chibi/<id>.webp，支持全库 600+ 舰娘 & 2,500+ 官方换装；
+     · 接入 /api/chibis 与 /api/chibi/<id>.webp，支持全库 826 位舰娘 & 2,525 套官方换装；
+     · 专属双栏「桌宠设置页」（#hpStudio）：左侧实时预览舞台（同步体型/朝向/空中与地面模式/动作试演），
+       右侧多维分类浏览（阵营 / 舰种 / 稀有度 + 搜索 + 当前角色全套换装 + 分批展开全部 826 位，无截断）；
      · 内置海伦娜 5 套贴图零延迟兜底（离线/接口未起也照常可爱工作）；
-     · 悬停 / 打开面板立即停步，按钮绝不跑偏；右击或点「换人/空中」打开控制面板；
-     · 三种行动模式：地面漫步 / 空中漫游（全屏自由 X+Y 漂浮，放手悬空）/ 原地停驻；
+     · 悬停 / 打开设置页立即停步，按钮绝不跑偏；右击小人 / 点「⚙ 设置」/ 顶栏「更多 → 桌宠设置」均可打开；
      · 零 backdrop-filter（严守 bgm_page_probe 零玻璃红线）；
      · 严守视口边界，390px 窄屏零横向溢出；尊重 body.calm 与 prefers-reduced-motion。
    ══════════════════════════════════════════════════════════════════════ */
@@ -31,7 +32,7 @@ const DEFAULT_QUOTES = [
   '指挥官，星海航路一切正常哦。',
   '今天的风很温柔呢~',
   '要一起看看新整理好的资产吗？',
-  '随时点我「⚙」就可以换角色、换装或让我飞到空中哦！',
+  '点我「⚙ 设置」可以打开专属双栏设置页，挑全图鉴角色和换装~',
 ];
 
 const LS_CHAR = 'al.pet.char';
@@ -39,7 +40,24 @@ const LS_SKIN = 'al.pet.skin';
 const LS_MODE = 'al.pet.moveMode';
 const LS_MIN = 'al.pet.min';
 const LS_POS = 'al.pet.pos';
+const LS_SCALE = 'al.pet.scale';
+
 const RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+const FACTIONS = ['全部', '白鹰', '皇家', '重樱', '铁血', '东煌', '北方联合', '撒丁帝国', '自由鸢尾', '维希教廷', '飓风', '联动', '其他'];
+const NAMED_FACTIONS = new Set(['白鹰', '皇家', '重樱', '铁血', '东煌', '北方联合', '撒丁帝国', '自由鸢尾', '维希教廷', '飓风']);
+const TYPES = ['全部', '驱逐', '轻巡', '重巡', '战列', '战巡', '航母', '轻航', '潜艇', '风帆', '超巡', '其他'];
+const NAMED_TYPES = new Set(['驱逐', '轻巡', '重巡', '战列', '战巡', '航母', '轻航', '潜艇', '风帆', '超巡']);
+const RARITIES = ['全部', '海上传奇', '超稀有', '精锐', '稀有', '普通'];
+const RARITY_COLOR = {
+  '海上传奇': '#f472b6',
+  '超稀有': '#fbbf24',
+  '精锐': '#c084fc',
+  '稀有': '#60a5fa',
+  '普通': '#94a3b8',
+};
+const BATCH_SIZE = 120;
+const BASE_PET_W = 86;
 
 function calmMode() {
   return RM.matches || (document.body && document.body.classList.contains('calm'));
@@ -51,8 +69,35 @@ function isDarkUi() {
 function skinSrc(bid) {
   return EMBED_BY_BID[bid] || (`/api/chibi/${encodeURIComponent(bid)}.webp`);
 }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, ch => (
+    ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'
+  ));
+}
+function clampScale(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 1.0;
+  return Math.max(0.7, Math.min(1.5, Math.round(n * 20) / 20));
+}
+function matchFaction(c, f) {
+  if (f === '全部') return true;
+  const cf = (c.faction || '').trim();
+  if (f === '联动') return cf.startsWith('联动');
+  if (f === '其他') return !cf || (!NAMED_FACTIONS.has(cf) && !cf.startsWith('联动'));
+  return cf === f;
+}
+function matchType(c, t) {
+  if (t === '全部') return true;
+  const ct = (c.type || '').trim();
+  if (t === '其他') return !ct || !NAMED_TYPES.has(ct);
+  return ct === t;
+}
+function matchRarity(c, r) {
+  if (r === '全部') return true;
+  return (c.rarity || '').trim() === r;
+}
 
-/* ── 1. 注入零玻璃样式 ── */
+/* ── 1. 注入零玻璃样式（严禁 backdrop-filter） ── */
 if (!document.getElementById('helenaPetCss')) {
   const style = document.createElement('style');
   style.id = 'helenaPetCss';
@@ -66,14 +111,14 @@ if (!document.getElementById('helenaPetCss')) {
     #helenaPet.is-dragging{cursor:grabbing;z-index:62}
     #helenaPet.is-hidden{display:none!important}
     #helenaPet .hp-shadow{
-      position:absolute;left:50%;bottom:2px;width:50px;height:10px;
-      margin-left:-25px;border-radius:50%;
+      position:absolute;left:50%;bottom:2px;width:58%;height:10px;
+      transform:translateX(-50%);border-radius:50%;
       background:radial-gradient(ellipse at center,rgba(8,18,38,.34) 0%,rgba(8,18,38,0) 74%);
       pointer-events:none;transform-origin:center;
     }
-    #helenaPet .hp-body{position:relative;width:86px;transform-origin:50% 92%}
+    #helenaPet .hp-body{position:relative;width:100%;transform-origin:50% 92%}
     #helenaPet .hp-img{
-      width:86px;height:auto;display:block;pointer-events:none;
+      width:100%;height:auto;display:block;pointer-events:none;
       filter:drop-shadow(0 6px 11px rgba(8,18,38,.30));
     }
     #helenaPet .hp-radar{
@@ -90,242 +135,614 @@ if (!document.getElementById('helenaPetCss')) {
       position:absolute;bottom:calc(100% + 10px);left:50%;
       transform:translateX(-50%) translateY(6px);
       max-width:220px;width:max-content;
-      padding:6px 11px;border-radius:12px 4px 12px 12px;
-      font:500 12px/1.45 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
-      color:#0f1b33;background:#f4f8ff;border:1px solid rgba(27,77,156,.26);
-      box-shadow:0 8px 20px -8px rgba(8,18,38,.32);
-      opacity:0;pointer-events:none;
-      transition:opacity .2s ease,transform .2s cubic-bezier(.22,1,.36,1);
-      white-space:normal;word-break:break-word;z-index:5;
-    }
-    #helenaPet.hp-dark .hp-bubble{
-      color:#e6eefb;background:#0d1a33;border-color:rgba(124,196,250,.4);
-      box-shadow:0 10px 24px -8px rgba(0,0,0,.62);
+      padding:7px 11px;border-radius:14px 4px 14px 4px;
+      font:500 12px/1.45 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      color:#16233b;background:rgba(255,255,255,.97);
+      border:1px solid rgba(25,55,105,.15);
+      box-shadow:0 10px 24px rgba(10,20,40,.18);
+      opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;
     }
     #helenaPet .hp-bubble.on{opacity:1;transform:translateX(-50%) translateY(0)}
     #helenaPet .hp-bubble.align-l{left:0;transform:translateX(0) translateY(6px)}
     #helenaPet .hp-bubble.align-l.on{transform:translateX(0) translateY(0)}
     #helenaPet .hp-bubble.align-r{left:auto;right:0;transform:translateX(0) translateY(6px)}
     #helenaPet .hp-bubble.align-r.on{transform:translateX(0) translateY(0)}
+    #helenaPet.hp-dark .hp-bubble{
+      color:#edf3ff;background:rgba(14,21,38,.96);
+      border-color:rgba(148,186,245,.26);
+      box-shadow:0 12px 26px rgba(0,0,0,.44);
+    }
+
+    #helenaPet .hp-gear{
+      position:absolute;top:-26px;left:50%;transform:translateX(-50%);
+      height:24px;padding:0 10px!important;border-radius:999px!important;
+      border:1px solid rgba(25,55,105,.18)!important;
+      background:rgba(255,255,255,.97)!important;color:#1b2c48!important;
+      font:600 11px/22px "PingFang SC","Microsoft YaHei",system-ui,sans-serif!important;
+      white-space:nowrap;cursor:pointer;opacity:0;pointer-events:none;
+      box-shadow:0 4px 12px rgba(10,20,40,.18);
+      transition:opacity .16s ease,background .16s ease,border-color .16s ease;
+      display:inline-flex;align-items:center;gap:4px;
+    }
+    #helenaPet .hp-gear::after{display:none!important}
+    #helenaPet:hover .hp-gear,
+    #helenaPet:focus-within .hp-gear,
+    #helenaPet.panel-open .hp-gear{opacity:1;pointer-events:auto}
+    #helenaPet.hp-dark .hp-gear{
+      background:rgba(15,23,42,.96)!important;color:#dbeafe!important;
+      border-color:rgba(148,186,245,.32)!important;
+    }
 
     #helenaPet .hp-emo{
-      position:absolute;left:50%;top:8px;pointer-events:none;
-      font:700 13px/1 system-ui,sans-serif;z-index:6;
-      animation:hpEmoFloat 1.15s ease-out forwards;
+      position:absolute;left:50%;top:14px;font-size:15px;font-weight:700;
+      pointer-events:none;animation:hpEmoFloat 1.15s ease-out forwards;
+      text-shadow:0 2px 6px rgba(0,0,0,.22);
     }
     @keyframes hpEmoFloat{
-      0%{opacity:0;transform:translate(-50%,6px) scale(.7)}
-      20%{opacity:1}
-      100%{opacity:0;transform:translate(calc(-50% + var(--ex,10px)),-34px) scale(1.12)}
+      0%{opacity:0;transform:translate(-50%,0) scale(.6)}
+      20%{opacity:1;transform:translate(calc(-50% + var(--ex,0px)),-14px) scale(1)}
+      100%{opacity:0;transform:translate(calc(-50% + var(--ex,0px)),-46px) scale(.85)}
     }
 
-    /* 常驻微弱触发器：点击即开稳定控制面板，悬停立刻清晰且停步不跑偏 */
-    #helenaPet .hp-gear{
-      position:absolute;top:-6px;right:-14px;z-index:8;
-      display:inline-flex;align-items:center;gap:3px;
-      padding:3px 7px;border-radius:999px;
-      font:600 11px/1.2 "Microsoft YaHei UI",system-ui,sans-serif;
-      color:#12284d;background:#f4f8ff;border:1px solid rgba(27,77,156,.32);
-      box-shadow:0 4px 10px rgba(8,18,38,.2);
-      cursor:pointer;opacity:.72;transition:opacity .16s ease,transform .16s ease,background .16s ease;
+    /* ── 专属双栏桌宠设置页（零 backdrop-filter） ── */
+    #hpStudioBackdrop{
+      position:fixed;inset:0;z-index:92;display:none;
+      align-items:center;justify-content:center;padding:14px;
+      background:rgba(15,23,42,.44);
+      box-sizing:border-box;
     }
-    #helenaPet.hp-dark .hp-gear{
-      color:#dceafe;background:#0e203e;border-color:rgba(124,196,250,.44);
-    }
-    #helenaPet:hover .hp-gear,#helenaPet .hp-gear:hover,#helenaPet.panel-open .hp-gear{
-      opacity:1;transform:scale(1.06);
-    }
-    #helenaPet .hp-gear:hover{background:#1b4d9c;color:#fff;border-color:transparent}
-    #helenaPet.hp-dark .hp-gear:hover{background:#7cc4fa;color:#06142b;border-color:transparent}
+    #hpStudioBackdrop.hp-dark{background:rgba(4,8,18,.72)}
+    #hpStudioBackdrop.on{display:flex}
 
-    /* 点击持久的控制面板（零 backdrop-filter，严格钳位在视口内） */
-    #hpPanel{
-      position:fixed;z-index:75;pointer-events:auto;
-      width:min(316px, calc(100vw - 20px));
-      max-height:min(460px, calc(100vh - 28px));
-      display:none;flex-direction:column;gap:10px;
-      padding:13px 14px;
-      border-radius:16px 6px 16px 6px;
-      color:#0f1b33;background:#f5f9ff;
-      border:1px solid rgba(27,77,156,.28);
-      box-shadow:0 18px 42px -12px rgba(8,18,38,.38);
-      font:400 12px/1.4 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
-      overflow-y:auto;
+    #hpStudio{
+      width:min(1040px,calc(100vw - 28px));
+      height:min(680px,calc(100vh - 32px));
+      display:grid;grid-template-columns:316px minmax(0,1fr);
+      border-radius:20px 6px 20px 6px;overflow:hidden;
+      background:#f8fafd;color:#152238;
+      border:1px solid rgba(25,55,105,.16);
+      box-shadow:0 24px 64px rgba(8,18,38,.30);
+      font:500 12px/1.45 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      box-sizing:border-box;
     }
-    #hpPanel.hp-dark{
-      color:#e6eefb;background:#0b152a;
-      border-color:rgba(124,196,250,.36);
-      box-shadow:0 22px 52px -12px rgba(0,0,0,.74);
+    #hpStudioBackdrop.hp-dark #hpStudio{
+      background:#0b1222;color:#e7effc;
+      border-color:rgba(148,186,245,.24);
+      box-shadow:0 28px 72px rgba(0,0,0,.64);
     }
-    #hpPanel.on{display:flex}
-    #hpPanel .hpp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(27,77,156,.14)}
-    #hpPanel.hp-dark .hpp-hd{border-bottom-color:rgba(124,196,250,.18)}
-    #hpPanel .hpp-title{font:700 13px/1.2 "Microsoft YaHei UI",system-ui,sans-serif}
-    #hpPanel .hpp-sub{font-size:11px;opacity:.72;margin-left:5px}
-    #hpPanel .hpp-x{
-      padding:2px 7px;border-radius:8px;border:1px solid rgba(27,77,156,.22);
-      background:transparent;color:inherit;cursor:pointer;font-size:12px;
+    #hpStudio button{font-family:inherit;box-sizing:border-box;min-height:0!important}
+    #hpStudio button::after{display:none!important}
+    #hpStudio *{box-sizing:border-box}
+
+    /* 左侧实时预览栏 */
+    #hpsLeft{
+      display:flex;flex-direction:column;gap:12px;
+      padding:16px 16px 14px;min-height:0;overflow-y:auto;
+      background:linear-gradient(180deg,#eef3fa 0%,#f7f9fd 100%);
+      border-right:1px solid rgba(25,55,105,.12);
     }
-    #hpPanel .hpp-x:hover{background:rgba(27,77,156,.12)}
-    #hpPanel .hpp-sec{display:flex;flex-direction:column;gap:6px}
-    #hpPanel .hpp-lbl{font:600 11px/1 "Microsoft YaHei UI",system-ui,sans-serif;opacity:.76;letter-spacing:.04em}
-    #hpPanel .hpp-row{display:flex;flex-wrap:wrap;gap:5px}
-    #hpPanel .hpp-btn{
-      padding:4px 9px;border-radius:999px;font-size:11.5px;line-height:1.25;
-      border:1px solid rgba(27,77,156,.22);background:#ffffff;color:#12284d;
-      cursor:pointer;transition:background .14s,color .14s,border-color .14s;
+    #hpStudioBackdrop.hp-dark #hpsLeft{
+      background:linear-gradient(180deg,#0f1830 0%,#0b1222 100%);
+      border-right-color:rgba(148,186,245,.16);
     }
-    #hpPanel.hp-dark .hpp-btn{
-      border-color:rgba(124,196,250,.28);background:#122242;color:#dceafe;
+    .hps-eyebrow{
+      font:700 10px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+      letter-spacing:.2em;color:#4f79c7;text-transform:uppercase;
     }
-    #hpPanel .hpp-btn:hover{border-color:#1b4d9c;background:#e4eefc}
-    #hpPanel.hp-dark .hpp-btn:hover{border-color:#7cc4fa;background:#1a325c}
-    #hpPanel .hpp-btn.on{
-      background:#1b4d9c!important;color:#fff!important;border-color:#1b4d9c!important;font-weight:600!important;
+    #hpStudioBackdrop.hp-dark .hps-eyebrow{color:#7cc4fa}
+    .hps-title-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px}
+    #hpsName{font-size:20px;font-weight:700;letter-spacing:.01em;line-height:1.2}
+    #hpsSkinLabel{
+      font-size:11px;font-weight:600;color:#4b6488;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;
     }
-    #hpPanel.hp-dark .hpp-btn.on{
-      background:#7cc4fa!important;color:#06142b!important;border-color:#7cc4fa!important;font-weight:600!important;
+    #hpStudioBackdrop.hp-dark #hpsSkinLabel{color:#9ab2d6}
+    #hpsMeta{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+    .hps-chip{
+      padding:2px 8px;border-radius:999px;font-size:10px;font-weight:600;
+      background:rgba(37,99,235,.09);color:#254e96;
+      border:1px solid rgba(37,99,235,.16);
     }
-    #hpPanel .hpp-search{
-      width:100%;padding:6px 10px;border-radius:10px;font-size:12px;
-      border:1px solid rgba(27,77,156,.26);background:#fff;color:#0f1b33;outline:none;
+    #hpStudioBackdrop.hp-dark .hps-chip{
+      background:rgba(124,196,250,.12);color:#bae6fd;
+      border-color:rgba(124,196,250,.22);
     }
-    #hpPanel.hp-dark .hpp-search{
-      border-color:rgba(124,196,250,.32);background:#0f1e3a;color:#e6eefb;
+    .hps-chip.rar{display:inline-flex;align-items:center;gap:4px}
+    .hps-chip .dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+
+    /* 实时星海舞台 */
+    #hpsStage{
+      position:relative;height:224px;flex-shrink:0;overflow:hidden;
+      border-radius:14px 4px 14px 4px;
+      border:1px solid rgba(25,55,105,.16);
+      background:
+        radial-gradient(circle at 22% 24%,rgba(125,180,255,.35) 0%,transparent 48%),
+        radial-gradient(circle at 78% 72%,rgba(244,114,182,.22) 0%,transparent 44%),
+        linear-gradient(180deg,#dbeafe 0%,#eff6ff 66%,#e2e8f0 100%);
     }
-    #hpPanel .hpp-search:focus{border-color:#1b4d9c}
-    #hpPanel.hp-dark .hpp-search:focus{border-color:#7cc4fa}
-    #hpPanel .hpp-chars{
-      display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:5px;
-      max-height:142px;overflow-y:auto;padding-right:2px;
+    #hpStudioBackdrop.hp-dark #hpsStage{
+      border-color:rgba(148,186,245,.24);
+      background:
+        radial-gradient(circle at 24% 22%,rgba(56,189,248,.24) 0%,transparent 48%),
+        radial-gradient(circle at 78% 28%,rgba(167,139,250,.20) 0%,transparent 44%),
+        radial-gradient(circle at 50% 88%,rgba(30,64,175,.34) 0%,transparent 52%),
+        linear-gradient(180deg,#060c1b 0%,#0b1730 68%,#10203e 100%);
     }
-    #hpPanel .hpp-char{
-      padding:5px 6px;border-radius:10px 4px 10px 4px;text-align:left;
-      border:1px solid rgba(27,77,156,.18);background:#fff;color:#12284d;
-      cursor:pointer;font-size:11px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    #hpsStage::before{
+      content:'';position:absolute;inset:0;pointer-events:none;opacity:.65;
+      background-image:
+        radial-gradient(1.5px 1.5px at 14% 22%,rgba(255,255,255,.95),transparent 100%),
+        radial-gradient(1px 1px at 28% 58%,rgba(186,230,253,.9),transparent 100%),
+        radial-gradient(1.5px 1.5px at 42% 16%,rgba(255,255,255,.85),transparent 100%),
+        radial-gradient(1px 1px at 63% 34%,rgba(224,242,254,.9),transparent 100%),
+        radial-gradient(1.8px 1.8px at 78% 18%,rgba(255,255,255,.92),transparent 100%),
+        radial-gradient(1px 1px at 88% 52%,rgba(196,181,253,.88),transparent 100%),
+        radial-gradient(1.2px 1.2px at 19% 76%,rgba(186,230,253,.75),transparent 100%),
+        radial-gradient(1px 1px at 72% 72%,rgba(255,255,255,.8),transparent 100%);
     }
-    #hpPanel.hp-dark .hpp-char{
-      border-color:rgba(124,196,250,.24);background:#101f3d;color:#dceafe;
+    #hpsStageBadge{
+      position:absolute;top:9px;left:10px;z-index:2;
+      padding:2px 8px;border-radius:999px;
+      font:600 10px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;
+      color:#1e3a5f;background:rgba(255,255,255,.82);
+      border:1px solid rgba(30,58,95,.14);
     }
-    #hpPanel .hpp-char.on{background:#1b4d9c!important;color:#fff!important;border-color:#1b4d9c!important;font-weight:600!important}
-    #hpPanel.hp-dark .hpp-char.on{background:#7cc4fa!important;color:#06142b!important;border-color:#7cc4fa!important;font-weight:600!important}
-    #hpPanel .hpp-char small{opacity:.68;font-size:10px;margin-left:2px}
-    #hpPanel .hpp-skins{max-height:84px;overflow-y:auto}
+    #hpStudioBackdrop.hp-dark #hpsStageBadge{
+      color:#dbeafe;background:rgba(10,18,36,.82);
+      border-color:rgba(148,186,245,.22);
+    }
+    #hpsScaleBadge{
+      position:absolute;top:9px;right:10px;z-index:2;
+      padding:2px 7px;border-radius:999px;
+      font:600 10px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;
+      color:#1e3a5f;background:rgba(255,255,255,.82);
+      border:1px solid rgba(30,58,95,.14);
+    }
+    #hpStudioBackdrop.hp-dark #hpsScaleBadge{
+      color:#bae6fd;background:rgba(10,18,36,.82);
+      border-color:rgba(148,186,245,.22);
+    }
+    #hpsFloor{
+      position:absolute;left:18px;right:18px;bottom:24px;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(37,99,235,.42),transparent);
+      transition:opacity .25s ease;
+    }
+    #hpStudioBackdrop.hp-dark #hpsFloor{
+      background:linear-gradient(90deg,transparent,rgba(124,196,250,.48),transparent);
+    }
+    #hpsStage[data-mode="sky"] #hpsFloor{opacity:.12}
+    #hpsActorWrap{
+      position:absolute;left:0;right:0;bottom:24px;
+      display:flex;align-items:flex-end;justify-content:center;
+      transition:bottom .35s cubic-bezier(.22,1,.36,1);
+      pointer-events:none;
+    }
+    #hpsStage[data-mode="sky"] #hpsActorWrap{bottom:58px}
+    #hpsShadow{
+      position:absolute;left:50%;bottom:19px;width:72px;height:12px;
+      margin-left:-36px;border-radius:50%;
+      background:radial-gradient(ellipse at center,rgba(8,18,38,.36) 0%,transparent 74%);
+      transition:transform .35s ease,opacity .35s ease;
+    }
+    #hpsStage[data-mode="sky"] #hpsShadow{transform:scale(.55);opacity:.26}
+    #hpsActor{
+      position:relative;transform-origin:50% 90%;
+      transition:transform .16s ease;
+    }
+    #hpsImg{
+      display:block;width:86px;height:auto;max-height:158px;object-fit:contain;
+      filter:drop-shadow(0 8px 14px rgba(8,18,38,.32));
+    }
+    #hpsRadar{
+      position:absolute;left:50%;top:50%;width:20px;height:20px;
+      margin:-10px 0 0 -10px;border-radius:50%;
+      border:1.5px solid rgba(125,211,252,.92);
+      box-shadow:0 0 12px rgba(56,189,248,.5);
+      opacity:0;transform:scale(.4);pointer-events:none;
+    }
+    #hpsRadar.go{animation:hpRadarPing 1.2s cubic-bezier(.16,.84,.44,1) forwards}
+    #hpsStage .hps-emo{
+      position:absolute;left:50%;top:22px;font-size:16px;font-weight:700;
+      pointer-events:none;animation:hpEmoFloat 1.15s ease-out forwards;
+      text-shadow:0 2px 6px rgba(0,0,0,.22);
+    }
+    @keyframes hpsWalkBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+    @keyframes hpsSkyFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-11px) rotate(3deg)}}
+    @keyframes hpsIdleBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.03)}}
+    @keyframes hpsHop{0%,100%{transform:translateY(0)}30%{transform:translateY(-22px)}60%{transform:translateY(0)}80%{transform:translateY(-14px)}}
+    @keyframes hpsDoze{0%,100%{transform:rotate(-5deg) scaleY(.95)}50%{transform:rotate(-8deg) scaleY(.92)}}
+    #hpsStage[data-mode="ground"] #hpsActorWrap.anim-idle{animation:hpsWalkBob 1.35s ease-in-out infinite}
+    #hpsStage[data-mode="sky"] #hpsActorWrap.anim-idle{animation:hpsSkyFloat 2.8s ease-in-out infinite}
+    #hpsStage[data-mode="pin"] #hpsActorWrap.anim-idle{animation:hpsIdleBreath 2.4s ease-in-out infinite}
+    #hpsActorWrap.anim-hop{animation:hpsHop .82s ease-out 1}
+    #hpsActorWrap.anim-doze{animation:hpsDoze 1.8s ease-in-out infinite}
+    body.calm #hpsActorWrap, body.calm #hpsStage[data-mode] #hpsActorWrap.anim-idle{animation:none!important}
+    @media (prefers-reduced-motion: reduce){
+      #hpsActorWrap, #hpsStage[data-mode] #hpsActorWrap.anim-idle{animation:none!important}
+    }
+
+    /* 左侧控制块 */
+    .hps-sec{display:flex;flex-direction:column;gap:6px}
+    .hps-lbl{
+      display:flex;align-items:center;justify-content:space-between;
+      font-size:11px;font-weight:600;color:#475f82;
+    }
+    #hpStudioBackdrop.hp-dark .hps-lbl{color:#8fa6c8}
+    .hps-row{display:flex;flex-wrap:wrap;gap:6px}
+    .hps-btn{
+      padding:5px 10px!important;border-radius:8px!important;font-size:11px!important;font-weight:600!important;
+      border:1px solid rgba(25,55,105,.18)!important;
+      background:#ffffff!important;color:#1e2f4b!important;
+      cursor:pointer;transition:background .12s ease,border-color .12s ease,color .12s ease;
+    }
+    .hps-btn:hover{border-color:#3b82f6!important;color:#1d4ed8!important}
+    #hpStudioBackdrop.hp-dark .hps-btn{
+      background:#131f37!important;color:#dbeafe!important;
+      border-color:rgba(148,186,245,.22)!important;
+    }
+    #hpStudioBackdrop.hp-dark .hps-btn:hover{border-color:#7cc4fa!important;color:#ffffff!important}
+    .hps-btn.on, #hpStudioBackdrop.hp-dark .hps-btn.on{
+      background:#1d4ed8!important;border-color:#1d4ed8!important;color:#ffffff!important;
+    }
+    #hpStudioBackdrop.hp-dark .hps-btn.on{
+      background:#7cc4fa!important;border-color:#7cc4fa!important;color:#081224!important;
+    }
+    .hps-btn-grow{flex:1;min-width:74px;text-align:center}
+    .hps-scale-row{display:flex;align-items:center;gap:8px}
+    #hpsScale{flex:1;accent-color:#2563eb;cursor:pointer}
+    #hpStudioBackdrop.hp-dark #hpsScale{accent-color:#7cc4fa}
+    #hpsScaleVal{
+      min-width:40px;text-align:right;
+      font:700 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+    }
+    .hps-foot{margin-top:auto;display:flex;gap:8px;padding-top:4px;border-top:1px solid rgba(25,55,105,.10)}
+    #hpStudioBackdrop.hp-dark .hps-foot{border-top-color:rgba(148,186,245,.14)}
+
+    /* 右侧全图鉴分类浏览器 */
+    #hpsRight{
+      display:flex;flex-direction:column;min-width:0;min-height:0;
+      padding:14px 16px 12px;gap:10px;background:#f8fafd;
+    }
+    #hpStudioBackdrop.hp-dark #hpsRight{background:#0b1222}
+    .hps-top{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+    #hpsSearch{
+      flex:1;min-width:120px;height:32px;padding:0 11px;
+      border-radius:10px;font-size:12px;outline:none;
+      border:1px solid rgba(25,55,105,.18);background:#ffffff;color:#152238;
+    }
+    #hpsSearch:focus{border-color:#2563eb}
+    #hpStudioBackdrop.hp-dark #hpsSearch{
+      background:#0f1930;color:#e7effc;border-color:rgba(148,186,245,.24);
+    }
+    #hpStudioBackdrop.hp-dark #hpsSearch:focus{border-color:#7cc4fa}
+    #hpsCount{
+      font-size:11px;font-weight:600;color:#475f82;white-space:nowrap;
+    }
+    #hpStudioBackdrop.hp-dark #hpsCount{color:#9ab2d6}
+    #hpsClose{
+      width:30px;height:30px;border-radius:9px!important;padding:0!important;
+      border:1px solid rgba(25,55,105,.18)!important;background:#fff!important;color:#334155!important;
+      cursor:pointer;font-size:14px!important;flex-shrink:0;
+      display:inline-flex;align-items:center;justify-content:center;
+    }
+    #hpStudioBackdrop.hp-dark #hpsClose{
+      background:#131f37!important;color:#dbeafe!important;border-color:rgba(148,186,245,.24)!important;
+    }
+
+    /* 三维分类筛选栏 */
+    #hpsFilters{
+      display:flex;flex-direction:column;gap:5px;
+      padding:8px 10px;border-radius:12px 4px 12px 4px;
+      background:#eef3fa;border:1px solid rgba(25,55,105,.10);
+    }
+    #hpStudioBackdrop.hp-dark #hpsFilters{
+      background:#0f182e;border-color:rgba(148,186,245,.14);
+    }
+    .hps-frow{display:flex;align-items:center;gap:6px;min-width:0}
+    .hps-flbl{
+      flex-shrink:0;width:40px;font-size:10px;font-weight:700;color:#526b8f;letter-spacing:.04em;
+    }
+    #hpStudioBackdrop.hp-dark .hps-flbl{color:#8aa2c8}
+    .hps-fchips{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+    .hps-fchip{
+      padding:2px 8px!important;border-radius:999px!important;
+      font-size:10.5px!important;font-weight:600!important;line-height:1.45!important;
+      border:1px solid rgba(25,55,105,.14)!important;
+      background:#ffffff!important;color:#2c3f5e!important;cursor:pointer;
+    }
+    .hps-fchip:hover{border-color:#3b82f6!important;color:#1d4ed8!important}
+    #hpStudioBackdrop.hp-dark .hps-fchip{
+      background:#16233d!important;color:#cbd8ec!important;border-color:rgba(148,186,245,.18)!important;
+    }
+    .hps-fchip.on{
+      background:#1d4ed8!important;border-color:#1d4ed8!important;color:#ffffff!important;
+    }
+    #hpStudioBackdrop.hp-dark .hps-fchip.on{
+      background:#7cc4fa!important;border-color:#7cc4fa!important;color:#081224!important;
+    }
+
+    /* 当前角色换装栏 */
+    #hpsSkinsWrap{
+      display:flex;align-items:flex-start;gap:8px;
+      padding:7px 10px;border-radius:10px;
+      background:#ffffff;border:1px solid rgba(25,55,105,.12);
+      max-height:78px;overflow-y:auto;flex-shrink:0;
+    }
+    #hpStudioBackdrop.hp-dark #hpsSkinsWrap{
+      background:#0e172c;border-color:rgba(148,186,245,.16);
+    }
+    #hpsSkinsLbl{
+      flex-shrink:0;font-size:10.5px;font-weight:700;color:#475f82;padding-top:4px;white-space:nowrap;
+    }
+    #hpStudioBackdrop.hp-dark #hpsSkinsLbl{color:#8fa6c8}
+    #hpsSkins{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+
+    /* 全角色网格 */
+    #hpsGridWrap{
+      flex:1;min-height:0;overflow-y:auto;padding-right:4px;
+      display:flex;flex-direction:column;gap:10px;
+    }
+    #hpsChars{
+      display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;
+      align-content:start;
+    }
+    .hps-char{
+      display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+      padding:7px 9px!important;border-radius:10px 4px 10px 4px!important;text-align:left!important;
+      border:1px solid rgba(25,55,105,.13)!important;
+      background:#ffffff!important;color:#17253e!important;cursor:pointer;
+      transition:border-color .12s ease,background .12s ease,transform .12s ease;
+      overflow:hidden;
+    }
+    .hps-char:hover{border-color:#3b82f6!important;transform:translateY(-1px)}
+    #hpStudioBackdrop.hp-dark .hps-char{
+      background:#101a31!important;color:#e7effc!important;border-color:rgba(148,186,245,.16)!important;
+    }
+    #hpStudioBackdrop.hp-dark .hps-char:hover{border-color:#7cc4fa!important}
+    .hps-char.on{
+      background:#1d4ed8!important;border-color:#1d4ed8!important;color:#ffffff!important;
+    }
+    #hpStudioBackdrop.hp-dark .hps-char.on{
+      background:#7cc4fa!important;border-color:#7cc4fa!important;color:#081224!important;
+    }
+    .hps-char-top{
+      width:100%;display:flex;align-items:center;gap:5px;min-width:0;
+      font-size:12px;font-weight:700;
+    }
+    .hps-char-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+    .hps-char-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+    .hps-char-sub{
+      width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px;
+      font-size:10px;opacity:.76;white-space:nowrap;
+    }
+    .hps-char-meta{overflow:hidden;text-overflow:ellipsis;min-width:0}
+    #hpsMoreBar{
+      display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 0 8px;
+    }
+    #hpsMoreBar[hidden]{display:none}
+    .hps-empty{
+      grid-column:1/-1;text-align:center;padding:30px 12px;opacity:.68;font-size:12px;
+    }
 
     #helenaRecall{
-      position:fixed;right:14px;bottom:12px;z-index:42;pointer-events:auto;
-      display:none;align-items:center;gap:6px;
-      padding:5px 12px;border-radius:16px 5px 16px 5px;
-      font:600 12px/1.2 "Microsoft YaHei UI",system-ui,sans-serif;
-      color:#12284d;background:#f4f8ff;border:1px solid rgba(27,77,156,.28);
-      box-shadow:0 6px 16px -6px rgba(8,18,38,.28);cursor:pointer;
+      position:fixed;right:16px;bottom:14px;z-index:41;display:none;
+      padding:6px 12px!important;border-radius:999px!important;
+      border:1px solid rgba(25,55,105,.18)!important;
+      background:rgba(255,255,255,.95)!important;color:#172740!important;
+      font:600 11.5px/1.2 "PingFang SC","Microsoft YaHei",system-ui,sans-serif!important;
+      box-shadow:0 6px 16px rgba(10,20,40,.14);cursor:pointer;
     }
-    #helenaRecall.hp-dark{color:#e6eefb;background:#0d1a33;border-color:rgba(124,196,250,.42)}
-    #helenaRecall.on{display:inline-flex}
-    #helenaRecall:hover{transform:translateY(-2px)}
+    #helenaRecall::after{display:none!important}
+    #helenaRecall.hp-dark{
+      background:rgba(14,22,40,.95)!important;color:#dbeafe!important;
+      border-color:rgba(148,186,245,.28)!important;
+    }
+    #helenaRecall.on{display:inline-flex;align-items:center;gap:5px}
 
-    @media (max-width:480px){
-      #helenaPet,#helenaPet .hp-body,#helenaPet .hp-img{width:70px}
-      #helenaPet .hp-bubble{max-width:170px;font-size:11px}
+    /* 窄屏响应（<760px 上下堆叠，390px 零横向溢出） */
+    @media (max-width:760px){
+      #hpStudioBackdrop{padding:8px}
+      #hpStudio{
+        width:calc(100vw - 16px);height:calc(100vh - 16px);
+        grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);
+        border-radius:16px 6px 16px 6px;
+      }
+      #hpsLeft{
+        border-right:0;border-bottom:1px solid rgba(25,55,105,.12);
+        padding:12px;gap:8px;max-height:44vh;
+      }
+      #hpStudioBackdrop.hp-dark #hpsLeft{border-bottom-color:rgba(148,186,245,.16)}
+      #hpsStage{height:150px}
+      #hpsImg{max-height:112px}
+      #hpsRight{padding:10px 12px}
+      .hps-top{flex-wrap:wrap}
+      #hpsCount{order:3;width:100%}
+      #hpsChars{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
     }
-    @media (prefers-reduced-motion: reduce){
-      #helenaPet .hp-radar.go,#helenaPet .hp-emo{animation:none!important;display:none}
+    @media (max-width:480px){
+      #helenaPet{max-width:110px}
     }
   `;
   document.head.appendChild(style);
 }
 
-/* ── 2. 状态与本地目录 ── */
-const FALLBACK_CHAR = {
+/* ── 2. 初始状态与目录 ── */
+const FALLBACK_CATALOG = [{
   id: 'hailunna',
   cn: '海伦娜',
-  en: 'USS Helena',
-  skins: HELENA_EMBED.map(s => ({ id: HELENA_ID_MAP[s.id] || s.id, label: s.label.replace('海伦娜·', '') === '海伦娜' ? '原皮' : s.label.replace('海伦娜·', ''), quotes: s.quotes })),
-};
-let catalog = [FALLBACK_CHAR];
+  en: 'Helena',
+  faction: '白鹰',
+  rarity: '精锐',
+  type: '轻巡',
+  skins: HELENA_EMBED.map(s => ({ id: HELENA_ID_MAP[s.id] || s.id, label: s.label })),
+}];
+
+let catalog = FALLBACK_CATALOG.slice();
+let catalogTotalSkins = FALLBACK_CATALOG[0].skins.length;
 let catalogLoaded = false;
 
 let curCharId = 'hailunna';
 let curSkinId = 'hailunna';
-let moveMode = 'ground'; // 'ground' | 'sky' | 'pin'
+let moveMode = 'ground';
+let petScale = 1.0;
 let minimized = false;
 let panelOpen = false;
-let savedPos = null;
+let previewFacing = 1; // 1 = 默认左向, -1 = 镜像右向
+let previewAct = 'idle';
+let previewActTimer = 0;
+
+let filterFaction = '全部';
+let filterType = '全部';
+let filterRarity = '全部';
+let lastFiltered = [];
+let renderedCount = 0;
 
 try {
-  const c = localStorage.getItem(LS_CHAR); if (c) curCharId = c;
-  const s = localStorage.getItem(LS_SKIN); if (s) curSkinId = s;
-  const m = localStorage.getItem(LS_MODE); if (m === 'ground' || m === 'sky' || m === 'pin') moveMode = m;
+  curCharId = localStorage.getItem(LS_CHAR) || 'hailunna';
+  curSkinId = localStorage.getItem(LS_SKIN) || 'hailunna';
+  if (HELENA_ID_MAP[curSkinId]) curSkinId = HELENA_ID_MAP[curSkinId];
+  const m = localStorage.getItem(LS_MODE);
+  if (m === 'ground' || m === 'sky' || m === 'pin') moveMode = m;
+  petScale = clampScale(localStorage.getItem(LS_SCALE) || 1.0);
   minimized = localStorage.getItem(LS_MIN) === '1';
-  const p = JSON.parse(localStorage.getItem(LS_POS) || 'null');
-  if (p && typeof p.x === 'number' && typeof p.y === 'number') savedPos = p;
 } catch (e) {}
 
-// 兼容旧版海伦娜短 id
-if (HELENA_ID_MAP[curSkinId]) curSkinId = HELENA_ID_MAP[curSkinId];
+let savedPos = null;
+try {
+  const raw = JSON.parse(localStorage.getItem(LS_POS) || 'null');
+  if (raw && Number.isFinite(raw.x) && Number.isFinite(raw.y)) savedPos = raw;
+} catch (e) {}
 
 function findChar(id) {
-  return catalog.find(c => c.id === id) || catalog[0] || FALLBACK_CHAR;
+  return catalog.find(c => c.id === id) || catalog[0];
 }
 function findSkin(ch, sid) {
-  return (ch.skins || []).find(s => s.id === sid) || (ch.skins && ch.skins[0]) || { id: ch.id, label: '原皮' };
+  return (ch.skins || []).find(s => s.id === sid) || (ch.skins && ch.skins[0]) || { id: ch.id, label: ch.cn };
+}
+function petWidth() {
+  return Math.round(BASE_PET_W * petScale);
 }
 
-/* ── 3. DOM 构造 ── */
+/* ── 3. 创建 DOM ── */
 const root = document.createElement('div');
 root.id = 'helenaPetRoot';
-root.setAttribute('aria-live', 'polite');
 
 const pet = document.createElement('div');
 pet.id = 'helenaPet';
-pet.setAttribute('role', 'region');
-pet.setAttribute('aria-label', '碧蓝航线小人桌宠');
+pet.setAttribute('aria-label', '碧蓝航线桌宠（拖动移动，点击互动，右击或点⚙打开专属设置页）');
 pet.innerHTML = `
-  <div class="hp-bubble" id="hpBubble"></div>
-  <button type="button" class="hp-gear" id="hpGearBtn" title="换角色 / 换装 / 空中漫游（或右键小人）">⚙</button>
+  <div class="hp-bubble" id="hpBubble" role="status"></div>
+  <button type="button" class="hp-gear" id="hpGearBtn" title="打开桌宠专属设置页">⚙ 设置</button>
   <div class="hp-shadow" id="hpShadow"></div>
-  <div class="hp-radar" id="hpRadar"></div>
   <div class="hp-body" id="hpBody">
-    <img class="hp-img" id="hpImg" alt="海伦娜" draggable="false" />
+    <img class="hp-img" id="hpImg" alt="桌宠小人" draggable="false" />
+    <span class="hp-radar" id="hpRadar" aria-hidden="true"></span>
   </div>
 `;
 
-const panel = document.createElement('div');
-panel.id = 'hpPanel';
-panel.setAttribute('role', 'dialog');
-panel.setAttribute('aria-label', '桌宠控制面板');
-panel.innerHTML = `
-  <div class="hpp-hd">
-    <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-      <span class="hpp-title" id="hppCurName">海伦娜</span>
-      <span class="hpp-sub" id="hppCurSkin">原皮</span>
-    </div>
-    <button type="button" class="hpp-x" id="hppClose" title="关闭面板">✕</button>
-  </div>
-  <div class="hpp-sec">
-    <div class="hpp-lbl">行动模式（拖到哪都能停 / 空中自由飞）</div>
-    <div class="hpp-row" id="hppModes">
-      <button type="button" class="hpp-btn" data-mode="ground">地面漫步</button>
-      <button type="button" class="hpp-btn" data-mode="sky">空中漫游</button>
-      <button type="button" class="hpp-btn" data-mode="pin">原地停驻</button>
-    </div>
-  </div>
-  <div class="hpp-sec">
-    <div class="hpp-lbl">当前角色服装</div>
-    <div class="hpp-row hpp-skins" id="hppSkins"></div>
-  </div>
-  <div class="hpp-sec">
-    <div class="hpp-lbl" id="hppCharCount">切换角色（海伦娜等）</div>
-    <input type="text" class="hpp-search" id="hppSearch" placeholder="搜角色名 / 拼音（例：企业 / qiye / 柴郡）" />
-    <div class="hpp-chars" id="hppChars"></div>
-  </div>
-  <div class="hpp-sec">
-    <div class="hpp-row">
-      <button type="button" class="hpp-btn" data-act="radar">雷达扫描</button>
-      <button type="button" class="hpp-btn" data-act="hop">开心跳</button>
-      <button type="button" class="hpp-btn" data-act="doze">打盹</button>
-      <button type="button" class="hpp-btn" id="hppHide" style="margin-left:auto">收起</button>
-    </div>
+const studioBackdrop = document.createElement('div');
+studioBackdrop.id = 'hpStudioBackdrop';
+studioBackdrop.setAttribute('role', 'dialog');
+studioBackdrop.setAttribute('aria-modal', 'true');
+studioBackdrop.setAttribute('aria-label', '桌宠专属设置页');
+studioBackdrop.innerHTML = `
+  <div id="hpStudio">
+    <aside id="hpsLeft">
+      <div>
+        <div class="hps-eyebrow">Chibi Studio · 实时预览</div>
+        <div class="hps-title-row">
+          <div id="hpsName">海伦娜</div>
+          <div id="hpsSkinLabel">原皮</div>
+        </div>
+        <div id="hpsMeta"></div>
+      </div>
+
+      <div id="hpsStage" data-mode="ground">
+        <span id="hpsStageBadge">地面漫步</span>
+        <span id="hpsScaleBadge">100%</span>
+        <div id="hpsFloor" aria-hidden="true"></div>
+        <div id="hpsShadow" aria-hidden="true"></div>
+        <div id="hpsActorWrap" class="anim-idle">
+          <div id="hpsActor">
+            <img id="hpsImg" alt="预览小人" draggable="false" />
+            <span id="hpsRadar" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hps-sec">
+        <div class="hps-lbl"><span>行动模式</span><span style="opacity:.7">拖到哪都能停</span></div>
+        <div class="hps-row" id="hpsModes">
+          <button type="button" class="hps-btn hps-btn-grow" data-mode="ground">地面漫步</button>
+          <button type="button" class="hps-btn hps-btn-grow" data-mode="sky">空中漫游</button>
+          <button type="button" class="hps-btn hps-btn-grow" data-mode="pin">原地停驻</button>
+        </div>
+      </div>
+
+      <div class="hps-sec">
+        <div class="hps-lbl">
+          <span>小人体型</span>
+          <button type="button" class="hps-fchip" id="hpsScaleReset" title="重置为默认 100%">重置 100%</button>
+        </div>
+        <div class="hps-scale-row">
+          <input type="range" id="hpsScale" min="0.7" max="1.5" step="0.05" value="1" aria-label="小人体型缩放" />
+          <span id="hpsScaleVal">100%</span>
+        </div>
+      </div>
+
+      <div class="hps-sec">
+        <div class="hps-lbl"><span>动作试演</span></div>
+        <div class="hps-row" id="hpsActs">
+          <button type="button" class="hps-btn" data-act="radar">雷达扫描</button>
+          <button type="button" class="hps-btn" data-act="hop">开心跳</button>
+          <button type="button" class="hps-btn" data-act="doze">打盹</button>
+          <button type="button" class="hps-btn" data-act="flip">翻转朝向</button>
+        </div>
+      </div>
+
+      <div class="hps-foot">
+        <button type="button" class="hps-btn hps-btn-grow" id="hpsResetPos">位置复位</button>
+        <button type="button" class="hps-btn hps-btn-grow" id="hpsHide">收起桌宠</button>
+      </div>
+    </aside>
+
+    <section id="hpsRight">
+      <div class="hps-top">
+        <input type="search" id="hpsSearch" placeholder="搜中文名 / 英文名 / 拼音 ID / 阵营 / 舰种（例：俾斯麦 / qiye / 潜艇）" />
+        <span id="hpsCount">显示 1 / 1 位</span>
+        <button type="button" class="hps-btn" id="hpsClear">清空筛选</button>
+        <button type="button" id="hpsClose" title="关闭设置页（Esc）">✕</button>
+      </div>
+
+      <div id="hpsFilters">
+        <div class="hps-frow">
+          <span class="hps-flbl">阵营</span>
+          <div class="hps-fchips" id="hpsFactions">${FACTIONS.map(f => `<button type="button" class="hps-fchip ${f === '全部' ? 'on' : ''}" data-faction="${f}">${f}</button>`).join('')}</div>
+        </div>
+        <div class="hps-frow">
+          <span class="hps-flbl">舰种</span>
+          <div class="hps-fchips" id="hpsTypes">${TYPES.map(t => `<button type="button" class="hps-fchip ${t === '全部' ? 'on' : ''}" data-type="${t}">${t}</button>`).join('')}</div>
+        </div>
+        <div class="hps-frow">
+          <span class="hps-flbl">稀有度</span>
+          <div class="hps-fchips" id="hpsRarities">${RARITIES.map(r => `<button type="button" class="hps-fchip ${r === '全部' ? 'on' : ''}" data-rarity="${r}">${r}</button>`).join('')}</div>
+        </div>
+      </div>
+
+      <div id="hpsSkinsWrap">
+        <span id="hpsSkinsLbl">当前服装</span>
+        <div id="hpsSkins"></div>
+      </div>
+
+      <div id="hpsGridWrap">
+        <div id="hpsChars"></div>
+        <div id="hpsMoreBar" hidden>
+          <span id="hpsMoreInfo" style="font-size:11px;opacity:.75"></span>
+          <button type="button" class="hps-btn" id="hpsShowMore">再加载 120 位</button>
+          <button type="button" class="hps-btn" id="hpsShowAll">展开全部</button>
+        </div>
+      </div>
+    </section>
   </div>
 `;
 
@@ -341,11 +758,33 @@ const imgEl = pet.querySelector('#hpImg');
 const shadowEl = pet.querySelector('#hpShadow');
 const radarEl = pet.querySelector('#hpRadar');
 
-/* ── 4. 辅助函数 ── */
+const pStage = studioBackdrop.querySelector('#hpsStage');
+const pStageBadge = studioBackdrop.querySelector('#hpsStageBadge');
+const pScaleBadge = studioBackdrop.querySelector('#hpsScaleBadge');
+const pActorWrap = studioBackdrop.querySelector('#hpsActorWrap');
+const pActor = studioBackdrop.querySelector('#hpsActor');
+const pImg = studioBackdrop.querySelector('#hpsImg');
+const pRadar = studioBackdrop.querySelector('#hpsRadar');
+const pScaleInput = studioBackdrop.querySelector('#hpsScale');
+const pScaleVal = studioBackdrop.querySelector('#hpsScaleVal');
+const pSearch = studioBackdrop.querySelector('#hpsSearch');
+const pCount = studioBackdrop.querySelector('#hpsCount');
+const pSkins = studioBackdrop.querySelector('#hpsSkins');
+const pSkinsLbl = studioBackdrop.querySelector('#hpsSkinsLbl');
+const pGridWrap = studioBackdrop.querySelector('#hpsGridWrap');
+const pChars = studioBackdrop.querySelector('#hpsChars');
+const pMoreBar = studioBackdrop.querySelector('#hpsMoreBar');
+const pMoreInfo = studioBackdrop.querySelector('#hpsMoreInfo');
+const pShowMore = studioBackdrop.querySelector('#hpsShowMore');
+const pShowAll = studioBackdrop.querySelector('#hpsShowAll');
+
+const MODE_LABEL = { ground: '地面漫步', sky: '空中漫游', pin: '原地停驻' };
+
+/* ── 4. 辅助与同步函数 ── */
 function syncTheme() {
   const dk = isDarkUi();
   pet.classList.toggle('hp-dark', dk);
-  panel.classList.toggle('hp-dark', dk);
+  studioBackdrop.classList.toggle('hp-dark', dk);
   recall.classList.toggle('hp-dark', dk);
 }
 function syncMinimized() {
@@ -376,10 +815,26 @@ function emitEmo(ch, color) {
   el.addEventListener('animationend', () => el.remove(), { once: true });
   setTimeout(() => { if (el.parentNode) el.remove(); }, 1300);
 }
+function emitPreviewEmo(ch, color) {
+  if (calmMode() || !panelOpen) return;
+  const el = document.createElement('span');
+  el.className = 'hps-emo';
+  el.textContent = ch;
+  el.style.color = color || '#7cc4fa';
+  el.style.setProperty('--ex', ((Math.random() - 0.5) * 34).toFixed(1) + 'px');
+  pStage.appendChild(el);
+  el.addEventListener('animationend', () => el.remove(), { once: true });
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 1300);
+}
 function triggerRadar() {
   radarEl.classList.remove('go');
   void radarEl.offsetWidth;
   radarEl.classList.add('go');
+  if (panelOpen) {
+    pRadar.classList.remove('go');
+    void pRadar.offsetWidth;
+    pRadar.classList.add('go');
+  }
 }
 
 function getQuotes(ch, sk) {
@@ -390,22 +845,73 @@ function getQuotes(ch, sk) {
   return DEFAULT_QUOTES;
 }
 
+function applyPetScale() {
+  const w = petWidth();
+  pet.style.width = w + 'px';
+  pImg.style.width = w + 'px';
+  pActor.style.transform = `scaleX(${previewFacing})`;
+  const pct = Math.round(petScale * 100) + '%';
+  pScaleInput.value = String(petScale);
+  pScaleVal.textContent = pct;
+  pScaleBadge.textContent = pct;
+  renderPet();
+}
+function setPetScale(v, persist) {
+  petScale = clampScale(v);
+  applyPetScale();
+  if (persist) {
+    try { localStorage.setItem(LS_SCALE, String(petScale)); } catch (e) {}
+  }
+}
+
+function setPreviewAct(kind) {
+  clearTimeout(previewActTimer);
+  previewAct = kind;
+  pActorWrap.classList.remove('anim-idle', 'anim-hop', 'anim-doze');
+  void pActorWrap.offsetWidth;
+  if (kind === 'hop') {
+    pActorWrap.classList.add('anim-hop');
+    emitPreviewEmo('♡', '#f472b6');
+    previewActTimer = setTimeout(() => setPreviewAct('idle'), 900);
+  } else if (kind === 'doze') {
+    pActorWrap.classList.add('anim-doze');
+    emitPreviewEmo('z', '#93c5fd');
+    previewActTimer = setTimeout(() => setPreviewAct('idle'), 3200);
+  } else if (kind === 'radar') {
+    pActorWrap.classList.add('anim-idle');
+    triggerRadar();
+    previewActTimer = setTimeout(() => setPreviewAct('idle'), 1600);
+  } else {
+    pActorWrap.classList.add('anim-idle');
+  }
+}
+
 function applyCharSkin(charId, skinId, sayIt) {
   const ch = findChar(charId);
   const sk = findSkin(ch, skinId);
   curCharId = ch.id;
   curSkinId = sk.id;
+  const src = skinSrc(sk.id);
+
   imgEl.alt = `${ch.cn} · ${sk.label}`;
   imgEl.onerror = () => {
     if (imgEl.src !== EMBED_BY_BID.hailunna) imgEl.src = EMBED_BY_BID.hailunna;
   };
-  imgEl.src = skinSrc(sk.id);
+  imgEl.src = src;
+
+  pImg.alt = `${ch.cn} · ${sk.label}`;
+  pImg.onerror = () => {
+    if (pImg.src !== EMBED_BY_BID.hailunna) pImg.src = EMBED_BY_BID.hailunna;
+  };
+  pImg.src = src;
+
   recall.textContent = `召回${ch.cn}`;
   try {
     localStorage.setItem(LS_CHAR, curCharId);
     localStorage.setItem(LS_SKIN, curSkinId);
   } catch (e) {}
-  refreshPanel();
+  refreshStudioHeaderAndSkins();
+  syncActiveCharCard();
   if (sayIt) {
     say(`已切换：${ch.cn}（${sk.label}）~`);
     emitEmo('✦', '#7cc4fa');
@@ -435,91 +941,167 @@ function setMoveMode(mode, sayIt) {
     st.modeUntil = performance.now() + 1800;
     if (sayIt) say('回到地面散步啦~');
   }
-  refreshPanel();
+  syncModeUI();
+}
+
+function syncModeUI() {
+  pStage.dataset.mode = moveMode;
+  pStageBadge.textContent = MODE_LABEL[moveMode] || '地面漫步';
+  studioBackdrop.querySelectorAll('#hpsModes button').forEach(b => {
+    b.classList.toggle('on', b.dataset.mode === moveMode);
+  });
 }
 
 function savePos() {
   try { localStorage.setItem(LS_POS, JSON.stringify({ x: Math.round(st.x), y: Math.round(st.y) })); } catch (e) {}
 }
 
-/* ── 5. 全图鉴目录异步拉取 ── */
+/* ── 5. 全图鉴目录异步拉取 + 多维筛选 + 分批渲染（全 826 位可浏览） ── */
 function loadCatalog() {
   if (catalogLoaded) return;
   fetch('/api/chibis').then(r => r.ok ? r.json() : null).then(data => {
     if (!data || !Array.isArray(data.chars) || !data.chars.length) return;
     catalog = data.chars;
+    catalogTotalSkins = data.total_skins || catalog.reduce((a, c) => a + (c.skins ? c.skins.length : 0), 0);
     catalogLoaded = true;
-    const lbl = panel.querySelector('#hppCharCount');
-    if (lbl) lbl.textContent = `切换角色（共 ${data.total_chars} 位 · ${data.total_skins} 套）`;
     const ch = findChar(curCharId);
     const sk = findSkin(ch, curSkinId);
     curCharId = ch.id;
     curSkinId = sk.id;
-    refreshPanel();
+    refreshStudioHeaderAndSkins();
+    renderCharList(true);
   }).catch(() => {});
 }
 
-function refreshPanel() {
+function refreshStudioHeaderAndSkins() {
   const ch = findChar(curCharId);
   const sk = findSkin(ch, curSkinId);
-  panel.querySelector('#hppCurName').textContent = ch.cn;
-  panel.querySelector('#hppCurSkin').textContent = sk.label;
-  panel.querySelectorAll('#hppModes button').forEach(b => {
-    b.classList.toggle('on', b.dataset.mode === moveMode);
-  });
-  const skinsEl = panel.querySelector('#hppSkins');
-  skinsEl.innerHTML = (ch.skins || []).map(s =>
-    `<button type="button" class="hpp-btn ${s.id === curSkinId ? 'on' : ''}" data-skin="${s.id}">${s.label}</button>`
+  studioBackdrop.querySelector('#hpsName').textContent = ch.cn;
+  studioBackdrop.querySelector('#hpsSkinLabel').textContent = sk.label;
+  const metaParts = [];
+  if (ch.faction) metaParts.push(`<span class="hps-chip">${esc(ch.faction)}</span>`);
+  if (ch.type) metaParts.push(`<span class="hps-chip">${esc(ch.type)}</span>`);
+  if (ch.rarity) {
+    const col = RARITY_COLOR[ch.rarity] || '#94a3b8';
+    metaParts.push(`<span class="hps-chip rar"><i class="dot" style="background:${col}"></i>${esc(ch.rarity)}</span>`);
+  }
+  studioBackdrop.querySelector('#hpsMeta').innerHTML = metaParts.join('');
+  syncModeUI();
+  pSkinsLbl.textContent = `当前服装 (${(ch.skins || []).length})`;
+  pSkins.innerHTML = (ch.skins || []).map(s =>
+    `<button type="button" class="hps-btn ${s.id === curSkinId ? 'on' : ''}" data-skin="${esc(s.id)}">${esc(s.label)}</button>`
   ).join('');
-  renderCharList();
 }
 
-function renderCharList() {
-  const q = (panel.querySelector('#hppSearch').value || '').trim().toLowerCase();
-  const list = q
-    ? catalog.filter(c => c.cn.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.en || '').toLowerCase().includes(q))
-    : catalog;
-  const shown = list.slice(0, 60);
-  const box = panel.querySelector('#hppChars');
-  box.innerHTML = shown.length
-    ? shown.map(c => `<button type="button" class="hpp-char ${c.id === curCharId ? 'on' : ''}" data-char="${c.id}" title="${c.cn} (${c.skins.length} 套)">${c.cn}<small>${c.skins.length}</small></button>`).join('')
-    : '<div style="grid-column:1/-1;opacity:.65;padding:6px 2px">没找到匹配的角色</div>';
+function syncActiveCharCard() {
+  pChars.querySelectorAll('.hps-char').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.char === curCharId);
+  });
 }
 
-function positionPanel() {
-  const pw = Math.min(316, window.innerWidth - 20);
-  const ph = Math.min(440, window.innerHeight - 28);
-  const pr = pet.getBoundingClientRect();
-  let left = pr.left + pr.width - pw;
-  if (left < 10) left = Math.min(window.innerWidth - pw - 10, pr.left);
-  left = Math.max(10, Math.min(window.innerWidth - pw - 10, left));
-  let top = pr.top - ph - 10;
-  if (top < 14) top = Math.min(window.innerHeight - ph - 14, Math.max(14, pr.bottom + 10));
-  panel.style.left = left.toFixed(0) + 'px';
-  panel.style.top = top.toFixed(0) + 'px';
+function syncFilterChips() {
+  studioBackdrop.querySelectorAll('#hpsFactions .hps-fchip').forEach(b => {
+    b.classList.toggle('on', b.dataset.faction === filterFaction);
+  });
+  studioBackdrop.querySelectorAll('#hpsTypes .hps-fchip').forEach(b => {
+    b.classList.toggle('on', b.dataset.type === filterType);
+  });
+  studioBackdrop.querySelectorAll('#hpsRarities .hps-fchip').forEach(b => {
+    b.classList.toggle('on', b.dataset.rarity === filterRarity);
+  });
+}
+
+function computeFiltered() {
+  const q = (pSearch.value || '').trim().toLowerCase();
+  return catalog.filter(c => {
+    if (!matchFaction(c, filterFaction)) return false;
+    if (!matchType(c, filterType)) return false;
+    if (!matchRarity(c, filterRarity)) return false;
+    if (!q) return true;
+    return (c.cn || '').toLowerCase().includes(q)
+      || (c.id || '').toLowerCase().includes(q)
+      || (c.en || '').toLowerCase().includes(q)
+      || (c.faction || '').toLowerCase().includes(q)
+      || (c.type || '').toLowerCase().includes(q);
+  });
+}
+
+function charCardHTML(c) {
+  const col = RARITY_COLOR[c.rarity] || '#94a3b8';
+  const sub = [c.faction, c.type].filter(Boolean).join(' · ') || '舰娘';
+  const skinN = (c.skins && c.skins.length) ? c.skins.length : 1;
+  return `<button type="button" class="hps-char ${c.id === curCharId ? 'on' : ''}" data-char="${esc(c.id)}" title="${esc(c.cn)}｜${esc(sub)}${c.rarity ? '｜' + esc(c.rarity) : ''}（${skinN} 套）">
+    <span class="hps-char-top"><i class="hps-char-dot" style="background:${col}"></i><span class="hps-char-nm">${esc(c.cn)}</span></span>
+    <span class="hps-char-sub"><span class="hps-char-meta">${esc(sub)}</span><span>${skinN}套</span></span>
+  </button>`;
+}
+
+function updateMoreBar() {
+  const rem = lastFiltered.length - renderedCount;
+  if (rem > 0) {
+    pMoreBar.hidden = false;
+    pMoreInfo.textContent = `已加载 ${renderedCount} / ${lastFiltered.length} 位（剩余 ${rem} 位）`;
+    pShowMore.textContent = `再加载 ${Math.min(BATCH_SIZE, rem)} 位`;
+    pShowAll.textContent = `展开全部 (${lastFiltered.length})`;
+  } else {
+    pMoreBar.hidden = true;
+  }
+}
+
+function renderCharList(reset) {
+  if (reset) {
+    lastFiltered = computeFiltered();
+    renderedCount = 0;
+    pChars.innerHTML = '';
+    pGridWrap.scrollTop = 0;
+  }
+  pCount.textContent = `显示 ${lastFiltered.length} / ${catalog.length} 位 · ${catalogTotalSkins} 套`;
+  if (!lastFiltered.length) {
+    pChars.innerHTML = '<div class="hps-empty">当前筛选下没有匹配的角色，点「清空筛选」查看全图鉴。</div>';
+    pMoreBar.hidden = true;
+    return;
+  }
+  renderMore(false);
+}
+
+function renderMore(all) {
+  if (renderedCount >= lastFiltered.length) {
+    updateMoreBar();
+    return;
+  }
+  const end = all ? lastFiltered.length : Math.min(lastFiltered.length, renderedCount + BATCH_SIZE);
+  const chunk = lastFiltered.slice(renderedCount, end).map(charCardHTML).join('');
+  pChars.insertAdjacentHTML('beforeend', chunk);
+  renderedCount = end;
+  updateMoreBar();
 }
 
 function openPanel() {
   panelOpen = true;
   pet.classList.add('panel-open');
-  panel.classList.add('on');
+  studioBackdrop.classList.add('on');
+  syncTheme();
   loadCatalog();
-  refreshPanel();
-  positionPanel();
+  refreshStudioHeaderAndSkins();
+  syncFilterChips();
+  applyPetScale();
+  renderCharList(true);
+  setPreviewAct('idle');
 }
 function closePanel() {
   panelOpen = false;
   pet.classList.remove('panel-open');
-  panel.classList.remove('on');
+  studioBackdrop.classList.remove('on');
+  clearTimeout(previewActTimer);
 }
 
 /* ── 6. 自主运动与空中自由漫游状态机 ── */
 function maxX() {
-  const w = pet.getBoundingClientRect().width || 86;
-  return Math.max(16, window.innerWidth - w - 24);
+  const w = pet.getBoundingClientRect().width || petWidth();
+  return Math.max(12, window.innerWidth - w - 22);
 }
 function maxY() {
-  return Math.max(0, window.innerHeight - 155);
+  return Math.max(0, window.innerHeight - Math.max(120, Math.round(150 * petScale)));
 }
 function baseBottom() {
   const bar = document.getElementById('bar');
@@ -616,6 +1198,7 @@ function triggerAction(kind) {
     st.mode = 'radar';
     st.modeUntil = now + 1900;
     triggerRadar();
+    if (panelOpen) setPreviewAct('radar');
     say('SG 雷达扫描完毕，星海一切正常~', 2800);
   } else if (kind === 'hop') {
     st.mode = 'hop';
@@ -623,12 +1206,18 @@ function triggerAction(kind) {
     st.hopLeft = 2;
     st.modeUntil = now + 1600;
     emitEmo('♡', '#f472b6');
+    if (panelOpen) setPreviewAct('hop');
     const qs = getQuotes(ch, sk);
     say(qs[(Math.random() * qs.length) | 0]);
   } else if (kind === 'doze') {
     st.mode = 'doze';
     st.modeUntil = now + 3800;
     st.dozeTick = now;
+    if (panelOpen) setPreviewAct('doze');
+  } else if (kind === 'flip') {
+    st.dir = st.dir < 0 ? 1 : -1;
+    previewFacing = st.dir < 0 ? 1 : -1;
+    pActor.style.transform = `scaleX(${previewFacing})`;
   }
 }
 
@@ -644,7 +1233,7 @@ function renderPet() {
   pet.style.transform = `translate3d(${st.x.toFixed(1)}px, ${(-st.y).toFixed(1)}px, 0)`;
 
   const shScale = Math.max(0.28, 1 - st.y / 220);
-  shadowEl.style.transform = `scale(${shScale.toFixed(2)})`;
+  shadowEl.style.transform = `translateX(-50%) scale(${shScale.toFixed(2)})`;
   shadowEl.style.opacity = Math.max(moveMode === 'sky' ? 0.14 : 0.24, shScale * 0.85).toFixed(2);
 }
 
@@ -676,7 +1265,6 @@ function tick(now) {
       }
     }
   } else if (st.hovered || panelOpen) {
-    // 悬停或打开面板时立即停步，绝不让按钮从鼠标下溜走
     st.phase += dt * 2.4;
     sy = 1 + Math.sin(st.phase) * 0.022;
   } else {
@@ -744,8 +1332,6 @@ function startLoop() {
 /* ── 7. 交互事件 ── */
 pet.addEventListener('pointerenter', () => { st.hovered = true; });
 pet.addEventListener('pointerleave', () => { st.hovered = false; });
-
-gearBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
 gearBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   if (panelOpen) closePanel(); else openPanel();
@@ -775,7 +1361,6 @@ pet.addEventListener('pointermove', (e) => {
   st.x = Math.max(12, Math.min(maxX(), e.clientX - st.dragOffX));
   st.y = Math.max(0, Math.min(maxY(), (window.innerHeight - e.clientY) - st.dragOffY - st.curBottom));
   st.dragSway = dx * 1.45;
-  if (panelOpen) positionPanel();
   if (st.dragMoved && !bubble.classList.contains('on')) say('哇呀、指挥官轻一点…', 1700);
 });
 
@@ -791,7 +1376,6 @@ function endDrag(e) {
       st.dropping = true;
       st.dropVy = 0;
     } else {
-      // 空中 / 原地模式：松手直接稳稳悬停在你放下的位置！
       savePos();
       if (moveMode === 'sky') pickSkyWaypoint();
     }
@@ -802,42 +1386,95 @@ function endDrag(e) {
 pet.addEventListener('pointerup', endDrag);
 pet.addEventListener('pointercancel', endDrag);
 
-// 面板事件
-panel.querySelector('#hppClose').addEventListener('click', closePanel);
-panel.querySelector('#hppHide').addEventListener('click', () => { minimized = true; syncMinimized(); });
-panel.querySelector('#hppSearch').addEventListener('input', renderCharList);
-panel.querySelector('#hppModes').addEventListener('click', (e) => {
+/* 双栏设置页事件 */
+studioBackdrop.addEventListener('click', (e) => {
+  if (e.target === studioBackdrop) closePanel();
+});
+studioBackdrop.querySelector('#hpsClose').addEventListener('click', closePanel);
+studioBackdrop.querySelector('#hpsHide').addEventListener('click', () => {
+  minimized = true;
+  syncMinimized();
+});
+studioBackdrop.querySelector('#hpsResetPos').addEventListener('click', () => {
+  st.x = Math.max(24, Math.min(maxX(), Math.round(window.innerWidth * 0.78)));
+  st.y = moveMode === 'sky' ? Math.min(maxY(), 180) : 0;
+  savePos();
+  renderPet();
+  say('已回到默认停靠位置~', 2000);
+});
+pScaleInput.addEventListener('input', () => setPetScale(pScaleInput.value, true));
+studioBackdrop.querySelector('#hpsScaleReset').addEventListener('click', () => setPetScale(1.0, true));
+
+studioBackdrop.querySelector('#hpsModes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
-  if (b) setMoveMode(b.dataset.mode, true);
-});
-panel.querySelector('#hppSkins').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-skin]');
-  if (b) { applyCharSkin(curCharId, b.dataset.skin, true); triggerAction('hop'); }
-});
-panel.querySelector('#hppChars').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-char]');
   if (b) {
-    const ch = findChar(b.dataset.char);
-    const first = (ch.skins && ch.skins[0]) ? ch.skins[0].id : ch.id;
-    applyCharSkin(ch.id, first, true);
-    triggerAction('hop');
+    setMoveMode(b.dataset.mode, true);
+    setPreviewAct('idle');
   }
 });
-panel.addEventListener('click', (e) => {
-  const a = e.target.closest('[data-act]');
-  if (a) triggerAction(a.dataset.act);
+studioBackdrop.querySelector('#hpsActs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (b) triggerAction(b.dataset.act);
 });
-document.addEventListener('pointerdown', (e) => {
-  if (!panelOpen) return;
-  if (panel.contains(e.target) || pet.contains(e.target)) return;
-  closePanel();
+studioBackdrop.querySelector('#hpsFactions').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-faction]');
+  if (!b) return;
+  filterFaction = b.dataset.faction;
+  syncFilterChips();
+  renderCharList(true);
 });
+studioBackdrop.querySelector('#hpsTypes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-type]');
+  if (!b) return;
+  filterType = b.dataset.type;
+  syncFilterChips();
+  renderCharList(true);
+});
+studioBackdrop.querySelector('#hpsRarities').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rarity]');
+  if (!b) return;
+  filterRarity = b.dataset.rarity;
+  syncFilterChips();
+  renderCharList(true);
+});
+studioBackdrop.querySelector('#hpsClear').addEventListener('click', () => {
+  filterFaction = '全部';
+  filterType = '全部';
+  filterRarity = '全部';
+  pSearch.value = '';
+  syncFilterChips();
+  renderCharList(true);
+});
+pSearch.addEventListener('input', () => renderCharList(true));
+pSkins.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-skin]');
+  if (b) {
+    applyCharSkin(curCharId, b.dataset.skin, true);
+    setPreviewAct('hop');
+  }
+});
+pChars.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-char]');
+  if (!b) return;
+  const ch = findChar(b.dataset.char);
+  const first = (ch.skins && ch.skins[0]) ? ch.skins[0].id : ch.id;
+  applyCharSkin(ch.id, first, true);
+  setPreviewAct('hop');
+});
+pShowMore.addEventListener('click', () => renderMore(false));
+pShowAll.addEventListener('click', () => renderMore(true));
+pGridWrap.addEventListener('scroll', () => {
+  if (renderedCount >= lastFiltered.length) return;
+  if (pGridWrap.scrollHeight - pGridWrap.scrollTop - pGridWrap.clientHeight < 160) {
+    renderMore(false);
+  }
+}, { passive: true });
 
 recall.addEventListener('click', () => {
   minimized = false;
   syncMinimized();
   startLoop();
-  say(`我回来啦，指挥官~`);
+  say('我回来啦，指挥官~');
   emitEmo('♡', '#f472b6');
 });
 
@@ -845,8 +1482,9 @@ function mount() {
   if (!document.body) return;
   document.body.appendChild(root);
   root.appendChild(pet);
-  document.body.appendChild(panel);
+  document.body.appendChild(studioBackdrop);
   document.body.appendChild(recall);
+  applyPetScale();
   applyCharSkin(curCharId, curSkinId, false);
   syncTheme();
   syncMinimized();
@@ -855,8 +1493,13 @@ function mount() {
 }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) startLoop(); });
-window.addEventListener('resize', () => { renderPet(); if (panelOpen) positionPanel(); }, { passive: true });
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelOpen) closePanel(); });
+window.addEventListener('resize', () => { renderPet(); }, { passive: true });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && panelOpen) {
+    e.stopPropagation();
+    closePanel();
+  }
+});
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
 else mount();
@@ -865,6 +1508,8 @@ window.HelenaPet = {
   state: () => st.mode,
   moveMode: () => moveMode,
   setMoveMode: (m) => setMoveMode(m, false),
+  scale: () => petScale,
+  setScale: (v) => setPetScale(v, true),
   char: () => curCharId,
   setChar: (id, sid) => {
     const ch = findChar(id);
@@ -882,6 +1527,9 @@ window.HelenaPet = {
   pos: () => ({ x: Math.round(st.x), y: Math.round(st.y) }),
   visible: () => !minimized,
   catalogCount: () => catalog.length,
+  filteredCount: () => lastFiltered.length,
+  renderedCount: () => renderedCount,
+  expandAll: () => renderMore(true),
   toggleMin: (v) => { minimized = !!v; syncMinimized(); if (!minimized) startLoop(); },
 };
 })();
