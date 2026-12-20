@@ -650,37 +650,101 @@ html.has-sitebg .card .body{
 .mask{background:var(--mask);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--sh3)}
 .side{width:274px;background:var(--panel2);border-right:1px solid var(--line)}
-.side .hd{padding:18px 16px 12px;gap:6px}
-.side .hd .t{font-family:var(--font-display);font-size:22px;font-weight:500;letter-spacing:0}
-.side .hd .p{font-family:var(--font-mono);font-size:10.5px;margin-top:2px;color:var(--dim)}
-.meta{padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--txt2);gap:6px}
-.skinlist{padding:8px}
+.side .hd{padding:16px 16px 10px;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.side .hd .t{font-family:var(--font-display);font-size:22px;font-weight:500;letter-spacing:0;line-height:1.15}
+.side .hd .p{font-family:var(--font-mono);font-size:10.5px;margin-top:0;color:var(--dim)}
+.macts{display:flex;gap:6px;align-items:center;margin-left:0;margin-top:2px;width:100%;flex-wrap:wrap}
+.macts .favbtn{width:28px;height:28px;flex:none}
+.meta{padding:0 16px 12px;border-top:0;font-size:11.5px;color:var(--txt2);gap:5px 8px}
+.skinlist{padding:8px 10px 10px;border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
 .skin{border-radius:12px;padding:6px;border:0;transition:background .15s var(--ease-ios)}
 .skin:hover{background:color-mix(in srgb,var(--txt) 6%,transparent);transform:none}
 .skin.on{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
 .skin .th{border-radius:8px;border:1px solid var(--line);box-shadow:none}
 .skin:hover .th{transform:none}
-.macts .bgbtn{border-radius:999px;font-family:var(--font-ui);font-weight:500;background:var(--panel);
-  border:1px solid var(--line);color:var(--txt)}
+.macts .bgbtn{border-radius:999px;font-family:var(--font-ui);font-size:11.5px;line-height:1.35;font-weight:500;
+  padding:4px 10px;background:var(--panel);border:1px solid var(--line);color:var(--txt)}
 .bgbtn:hover{background:var(--on-bg);color:var(--on-txt);border-color:transparent;transform:none}
 .bgbtn.on{background:var(--brand);border-color:transparent;color:var(--panel)}
 .bgbtn .bgtag{background:color-mix(in srgb,var(--panel) 26%,transparent);border-radius:999px}
-.tabs{background:var(--panel2);border-bottom:1px solid var(--line);padding:8px 12px;gap:4px}
+.tabs{background:color-mix(in srgb,var(--panel) 92%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);
+  padding:8px 56px 8px 12px;gap:4px;align-items:center}
 .tab{border-radius:999px;font:500 13px/1.2 var(--font-ui);color:var(--txt2);padding:7px 14px}
 .tab:hover{background:color-mix(in srgb,var(--txt) 6%,transparent);color:var(--txt)}
 .tab.on{color:var(--on-txt)}
 .tslide{border-radius:999px;background:var(--on-bg);box-shadow:none}
-.kbhint{font-family:var(--font-mono);font-size:10px}
+.kbhint{display:none}
+.kbhelp-wrap{margin-left:auto;position:relative;display:flex;align-items:center;z-index:20}
+.kbhelp-btn{width:28px;height:28px;border-radius:999px;border:0;padding:0;cursor:pointer;
+  background:var(--panel2);color:var(--txt2);font:600 12px/1 var(--font-ui);
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background .15s var(--ease-ios),color .15s var(--ease-ios)}
+.kbhelp-btn:hover,.kbhelp-wrap.open .kbhelp-btn{background:var(--on-bg);color:var(--on-txt)}
+.kbhelp-pop{position:absolute;top:calc(100% + 8px);right:0;width:276px;padding:10px 12px;border-radius:14px;
+  background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh3);z-index:45;
+  display:none;flex-direction:column;gap:4px;font-size:11.5px;color:var(--txt2)}
+.kbhelp-wrap:hover .kbhelp-pop,.kbhelp-wrap.open .kbhelp-pop{display:flex}
+.kbhelp-title{font-size:11px;font-weight:600;color:var(--dim);margin-bottom:2px}
+.kb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 0}
+.kb-row kbd{font:500 10.5px/1.2 var(--font-mono);padding:2px 6px;border-radius:6px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--txt);white-space:nowrap}
 .view{background:var(--stage)}
-.srcbar,.spine-bar{background:var(--bar);border-top:1px solid var(--line);box-shadow:none;gap:8px}
-.srcbar button,.spine-bar button,.vbox button{background:var(--panel2);border:0;
-  color:var(--txt2);border-radius:999px;font-weight:500;padding:6px 14px}
-.srcbar button:hover,.spine-bar button:hover,.vbox button:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 8%,var(--panel2))}
+/* 无界悬浮底栏：不再铺满宽实色条，改为居中局部烟熏毛玻璃胶囊岛 */
+.srcbar,.spine-bar{
+  position:absolute;left:50%;right:auto;bottom:12px;transform:translateX(-50%);
+  width:max-content;max-width:calc(100% - 28px);
+  padding:5px 12px;gap:4px;
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:center;
+  background:rgba(255,255,255,.76);border:1px solid rgba(15,23,42,.10);
+  border-radius:24px;
+  backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 6px 22px rgba(0,0,0,.10);z-index:6}
+[data-theme="dark"] .srcbar,[data-theme="dark"] .spine-bar{
+  background:rgba(22,24,28,.72);border-color:rgba(255,255,255,.11);
+  box-shadow:0 8px 24px rgba(0,0,0,.44)}
+.srcbar button,.spine-bar button,.vbox button{background:transparent;border:0;
+  display:inline-flex;align-items:center;justify-content:center;line-height:1.2;
+  color:var(--txt2);border-radius:999px;font-weight:500;padding:6px 10px;font-size:12px;white-space:nowrap}
+.srcbar button:hover,.spine-bar button:hover,.vbox button:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 9%,transparent)}
 .srcbar button.on,.spine-bar button.on,.vbox button.on{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
-.spine-bar select{border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:500}
+.srcbar button.tg::before,.spine-bar button.tg::before{width:6px;height:6px;margin-right:5px}
+.dock-sep{width:1px;height:15px;background:color-mix(in srgb,var(--txt) 15%,transparent);margin:0 2px;flex:none}
+.spine-bar select{border-radius:999px;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);
+  background:color-mix(in srgb,var(--panel) 82%,transparent);font-weight:500;font-size:12px;padding:4px 10px}
+.spine-bar .spd{padding:0 2px;font-size:12px}
+.spine-bar .spd input[type=range]{width:96px}
+.l2-more-wrap{position:relative;display:inline-flex;align-items:center}
+#l2MoreBtn{position:relative}
+#l2MoreBtn.has-active::after{content:'';width:5px;height:5px;border-radius:50%;
+  background:var(--brand);position:absolute;top:4px;right:4px}
+.l2-more-pop{position:absolute;bottom:calc(100% + 10px);right:0;min-width:264px;padding:10px 12px;
+  border-radius:16px;display:none;flex-direction:column;gap:8px;
+  background:rgba(255,255,255,.88);border:1px solid rgba(15,23,42,.12);
+  backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);
+  box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:12}
+[data-theme="dark"] .l2-more-pop{
+  background:rgba(22,24,28,.88);border-color:rgba(255,255,255,.12);
+  box-shadow:0 12px 32px rgba(0,0,0,.52)}
+.l2-more-wrap.open .l2-more-pop{display:flex}
+.l2-more-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.spine-bar .l2-more-pop button{background:color-mix(in srgb,var(--txt) 7%,transparent);padding:5px 10px}
+.spine-bar .l2-more-pop button:hover{background:color-mix(in srgb,var(--txt) 13%,transparent)}
+.spine-bar .l2-more-pop button.on{background:var(--on-bg);color:var(--on-txt)}
+.l2-more-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding-top:6px;border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.l2-status{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:7;
+  display:flex;align-items:center;gap:6px;max-width:min(560px,82%);pointer-events:none}
+.l2-status .pill{background:rgba(255,255,255,.72);border:1px solid rgba(15,23,42,.10);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  padding:4px 11px;font-size:11px;color:var(--txt);box-shadow:0 4px 14px rgba(0,0,0,.10)}
+[data-theme="dark"] .l2-status .pill{
+  background:rgba(22,24,28,.72);border-color:rgba(255,255,255,.11);box-shadow:0 4px 14px rgba(0,0,0,.38)}
+#l2Hit:not(.show):not(.warn){display:none}
+#l2Hit.warn{pointer-events:auto;cursor:pointer;background:rgba(217,119,6,.85);
+  border-color:rgba(251,191,36,.75);color:#fff;font-weight:600}
 .pill{background:var(--panel2);border:0;color:var(--txt2);
   border-radius:999px;font-family:var(--font-mono);font-size:10px;padding:3px 9px}
-.talksub{background:rgba(255,255,255,.28);border:1px solid rgba(15,23,42,.08);color:rgba(17,24,39,.94);
+.talksub{bottom:68px;background:rgba(255,255,255,.28);border:1px solid rgba(15,23,42,.08);color:rgba(17,24,39,.94);
   text-shadow:0 1px 3px rgba(255,255,255,.92),0 0 6px rgba(255,255,255,.72);
   backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
   padding:6px 13px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.05);
@@ -689,7 +753,6 @@ html.has-sitebg .card .body{
   color:rgba(246,248,252,.94);text-shadow:0 1px 4px rgba(0,0,0,.92),0 0 8px rgba(0,0,0,.55);
   box-shadow:0 4px 14px rgba(0,0,0,.08)}
 .talksub .who{font-family:var(--font-ui);font-size:11px;font-weight:500;letter-spacing:.03em;color:var(--brand)}
-.spine-bar .pill.warn{background:rgba(217,119,6,.22);border:1px solid rgba(245,158,11,.6);color:var(--txt);cursor:pointer}
 /* 详情侧边栏 3D 翻牌（正面=皮肤列表 / 背面=Live2D 动作栏，零过冲曲线） */
 .side{position:relative;perspective:1200px;overflow:hidden}
 .side-card{position:relative;width:100%;height:100%;transform-style:preserve-3d;
@@ -742,7 +805,7 @@ html.has-sitebg .card .body{
 .mb-empty{padding:18px 8px;text-align:center;font-size:12px;color:var(--dim)}
 .mb-body{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
 .l2-sel-keep{display:none}
-.l2fs-drawer{position:absolute;top:12px;left:12px;bottom:58px;width:274px;z-index:6;
+.l2fs-drawer{position:absolute;top:12px;left:12px;bottom:70px;width:274px;z-index:6;
   display:none;flex-direction:column;border-radius:16px;overflow:hidden;
   background:rgba(255,255,255,.78);border:1px solid rgba(15,23,42,.12);
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 12px 32px rgba(0,0,0,.18);
@@ -752,7 +815,8 @@ html.has-sitebg .card .body{
 #mView:fullscreen .l2fs-drawer{display:flex}
 #mView:fullscreen .l2fs-drawer.on{transform:translateX(0);opacity:1;pointer-events:auto}
 .close{background:var(--panel2);border:0;box-shadow:none;border-radius:999px;
-  width:34px;height:34px;top:14px;right:14px;font-size:18px;color:var(--txt2);transition:background .15s,color .15s}
+  width:30px;height:30px;top:8px;right:14px;font-size:17px;color:var(--txt2);
+  display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s}
 .close:hover{background:var(--on-bg);color:var(--on-txt);transform:none}
 .l2panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh3)}
 .l2panel .pf input{background:var(--panel2);border:1px solid transparent;border-radius:8px}
@@ -1458,6 +1522,10 @@ function closeShip(){ if(curVM){ curVM.flush(); curVM=null; }
   } else done(); }
 document.getElementById('close').onclick=closeShip;
 mask.onclick=e=>{if(e.target===mask)closeShip();};
+document.addEventListener('click',e=>{
+  const kw=document.querySelector('#mTabs .kbhelp-wrap.open');
+  if(kw && !kw.contains(e.target)) kw.classList.remove('open');
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mask.classList.contains('on'))closeShip();});
 /* ---------- 弹层内快捷键：换皮肤 / 切标签 / 全屏 / 复位（都是为了少点几次） ----------
    焦点在输入框 / 下拉 / 滑杆里时一律放行，否则打字和调滑杆会被抢走。 */
@@ -1600,8 +1668,21 @@ function setSkin(sk){ curSkin=sk; paintSrc='cg'; const s=curShip;
   const sl=document.createElement('span'); sl.className='tslide'; tl.appendChild(sl);
   tabs.forEach(([k,lab,en])=>{const d=document.createElement('div');d.className='tab'+(en?'':' dis')+(k===tab?' on':'');d.textContent=lab;d.dataset.k=k;
     d.onclick=()=>{if(!en)return; tab=k; [...tl.children].forEach(c=>c.classList.toggle('on',c.dataset.k===k)); placeTab(true); renderView();}; tl.appendChild(d);});
-  const kh=document.createElement('span'); kh.className='kbhint';
-  kh.textContent='←/→ 换皮肤 · 1-4 切标签 · F 全屏 · R 复位'; tl.appendChild(kh);
+  const kw=document.createElement('div'); kw.className='kbhelp-wrap';
+  kw.innerHTML='<button type="button" class="kbhelp-btn" id="mKbBtn" title="快捷键与操作说明" aria-label="快捷键与操作说明">?</button>'
+    +'<div class="kbhelp-pop" id="mKbPop"><div class="kbhelp-title">快捷键与操作</div>'
+    +'<div class="kb-row"><span>切换皮肤</span><kbd>← / →</kbd></div>'
+    +'<div class="kb-row"><span>切换标签</span><kbd>1 – 4</kbd></div>'
+    +'<div class="kb-row"><span>全屏 / 复位</span><kbd>F / R</kbd></div>'
+    +'<div class="kb-row"><span>Live2D 回默认</span><kbd>H</kbd></div>'
+    +'<div class="kb-row"><span>Live2D 暂停/继续</span><kbd>空格</kbd></div>'
+    +'<div class="kb-row"><span>缩放视角</span><kbd>Ctrl + 滚轮</kbd></div>'
+    +'<div class="kb-row"><span>平移 / 双击复位</span><kbd>拖拽 / 双击</kbd></div>'
+    +'<div class="kb-row"><span>互动（Live2D）</span><kbd>点击角色部位</kbd></div>'
+    +'</div>';
+  const kbBtn=kw.querySelector('#mKbBtn');
+  if(kbBtn) kbBtn.onclick=e=>{ e.stopPropagation(); kw.classList.toggle('open'); };
+  tl.appendChild(kw);
   // 自动切到有内容的标签
   if(!tabs.find(t=>t[0]===tab&&t[2])) tab = tabs.find(t=>t[2])?tabs.find(t=>t[2])[0]:'painting';
   [...tl.children].forEach(c=>c.classList.toggle('on',c.dataset.k===tab));
@@ -1642,7 +1723,7 @@ function renderView(){
         ? `<button data-s="cg" class="${useCg?'on':''}">全屏 CG（Spine 合成）</button><button data-s="raw" class="${!useCg?'on':''}">立绘原件（painting）</button>`
         : (hasCg?'<span class="pill">Spine setup pose 全屏 CG</span>':'<span class="pill">painting 立绘</span>');
       viewEl.innerHTML=`<div class="fitwrap" id="imgStage"><img class="full" src="${src}" draggable="false"></div>
-        <div class="srcbar">${sw}<span style="flex:1"></span><span class="pill">滚轮缩放 · 拖拽平移 · 双击100% · 全屏</span><button id="zReset">复位</button><button id="zFull">全屏</button></div>`;
+        <div class="srcbar">${sw}<span class="dock-sep"></span><button id="zReset">复位</button><button id="zFull">全屏</button><span class="dock-sep"></span></div>`;
       viewEl.querySelectorAll('.srcbar button[data-s]').forEach(b=>b.onclick=()=>{paintSrc=b.dataset.s;renderView();});
       mountImageViewer();
       /* 静态立绘也要能点出声（游戏里点立绘=触摸台词），故与本视图共用语音条 */
@@ -1892,9 +1973,9 @@ async function renderLive2D(s, sk){
   viewEl.innerHTML='<div class="note">'+(window.InkLoad?InkLoad.waitHTML('正在加载 Live2D 运行时…'):'正在加载 Live2D 运行时…')+'</div>';
   try{ await loadLive2DRuntime(); }catch(e){ if(my.cancelled||seq!==_l2seq)return; viewEl.innerHTML=`<div class="note">Live2D 运行时加载失败：${e.message}</div>`; return; }
   if(my.cancelled||seq!==_l2seq)return;
-  viewEl.innerHTML='<div id="l2wrap"></div><div class="l2fs-drawer" id="l2FsDrawer"></div><div class="l2panel" id="l2panel"></div><div class="spine-bar" id="l2bar"><span class="pill">Live2D：'+sk.key+'</span><span class="hint">加载中…</span></div>';
+  viewEl.innerHTML='<div id="l2wrap"></div><div class="l2-status" id="l2Status"><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span></div><div class="l2fs-drawer" id="l2FsDrawer"></div><div class="l2panel" id="l2panel"></div><div class="spine-bar" id="l2bar"><span class="pill">Live2D：'+sk.key+'</span><span class="hint">加载中…</span></div>';
   const wrap=document.getElementById('l2wrap');
-  wrap.style.cssText='position:absolute;inset:0;bottom:44px';
+  wrap.style.cssText='position:absolute;inset:0';
   try{
     const app=new PIXI.Application({backgroundAlpha:0, resizeTo:wrap, antialias:true});
     wrap.appendChild(app.view); my.app=app;
@@ -2373,9 +2454,37 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     const idName=id=>(id&&id.string)||(typeof id==='string'?id:(id&&id.toString())||'?');
     syncSideFlipAvailability(true);
     const bar=document.getElementById('l2bar');
-    bar.innerHTML=`<button id="l2FlipBtn" class="tg" title="翻转左侧边栏打开动作列表">⇄ 动作栏</button><button id="l2Prev" title="上一组动作">‹</button><select id="l2Motion" class="l2-sel-keep"></select><button id="l2Next" title="下一组动作">›</button><button id="l2Replay">重播</button><button id="l2Demo" class="tg" title="依次自动演示该皮肤的核心语音与触摸动作">演示</button><button id="l2Home" title="回到默认待机态并复位交互状态（快捷键 H）">回默认</button><button id="l2Pause" class="tg">暂停</button><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label><button id="l2LinesBtn" class="tg" data-opt-k="lines" title="开关台词字幕">台词</button><button id="l2Fit">复位</button><button id="l2Full">全屏</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span><span class="hint">点部位=互动 · <b>H</b> 回默认 · <b>空格</b>暂停 · <b>Ctrl+滚轮</b>缩放 / 双击复位</span>`;
+    bar.innerHTML=`<button id="l2FlipBtn" class="tg" title="翻转左侧边栏打开动作列表">⇄ 动作栏</button><span class="dock-sep"></span><button id="l2Prev" title="上一组动作">‹</button><select id="l2Motion" class="l2-sel-keep"></select><button id="l2Next" title="下一组动作">›</button><button id="l2Demo" class="tg" title="依次自动演示该皮肤的核心语音与触摸动作">演示</button><button id="l2Home" title="回到默认待机态并复位交互状态（快捷键 H）">回默认</button><button id="l2Pause" class="tg">暂停</button><span class="dock-sep"></span><button id="l2LinesBtn" class="tg" data-opt-k="lines" title="开关台词字幕">台词</button><button id="l2Fit">复位</button><button id="l2Full">全屏</button><span class="dock-sep"></span><div class="l2-more-wrap" id="l2MoreWrap"><button type="button" id="l2MoreBtn" title="倍速、重播、调试面板与统计信息">工具 ▾</button><div class="l2-more-pop" id="l2MorePop"><div class="l2-more-row"><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label></div><div class="l2-more-row"><button id="l2Replay">重播</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button></div><div class="l2-more-meta"><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span></div></div></div>`;
     const sel=document.getElementById('l2Motion');
     const hitPill=document.getElementById('l2Hit');
+    const moreWrap=document.getElementById('l2MoreWrap');
+    const moreBtn=document.getElementById('l2MoreBtn');
+    const syncMoreBadge=()=>{
+      if(!moreBtn) return;
+      const spdEl=document.getElementById('l2Speed');
+      const aEl=document.getElementById('l2AreasBtn');
+      const pEl=document.getElementById('l2PanelBtn');
+      const active=(spdEl&&Math.abs((+spdEl.value||1)-1)>1e-4)
+        ||!!(aEl&&aEl.classList.contains('on'))
+        ||!!(pEl&&pEl.classList.contains('on'));
+      moreBtn.classList.toggle('has-active', active);
+    };
+    if(moreBtn&&moreWrap){
+      moreBtn.onclick=e=>{ e.stopPropagation(); moreWrap.classList.toggle('open'); };
+    }
+    const onDocClickClose=e=>{
+      if(moreWrap&&moreWrap.classList.contains('open')&&!moreWrap.contains(e.target)) moreWrap.classList.remove('open');
+    };
+    document.addEventListener('click', onDocClickClose);
+    let _hitTimer=null;
+    const showHitToast=(msg, sticky=false)=>{
+      if(!hitPill) return;
+      if(_hitTimer){ clearTimeout(_hitTimer); _hitTimer=null; }
+      hitPill.classList.remove('warn');
+      hitPill.textContent=msg;
+      hitPill.classList.add('show');
+      if(!sticky) _hitTimer=setTimeout(()=>{ _hitTimer=null; if(hitPill&&!hitPill.classList.contains('warn')&&!demoOn) hitPill.classList.remove('show'); }, 2600);
+    };
     const mbListEl=document.getElementById('mbList');
     const mbSearchEl=document.getElementById('mbSearch');
     const mbSkinSubEl=document.getElementById('mbSkinSub');
@@ -2444,7 +2553,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
           const g=btn.dataset.g;
           if(g===sel.value){ try{ mm.stopAllMotions(); }catch(e){} play(g); }
           else{ sel.value=g; play(g); }
-          if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent=optText(g); }
+          if(hitPill) showHitToast(optText(g), false);
           sideSyncActive(g, false);
         };
       });
@@ -2510,7 +2619,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       let idx=orderedGroups.indexOf(sel.value);
       idx=idx<0?0:(idx+delta+orderedGroups.length)%orderedGroups.length;
       const g=orderedGroups[idx]; sel.value=g; play(g);
-      if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent=optText(g); } };
+      if(hitPill) showHitToast(optText(g), false); };
     document.getElementById('l2Prev').onclick=()=>stepSel(-1);
     document.getElementById('l2Next').onclick=()=>stepSel(1);
     /* 一键演示串烧：只播精选语音与触摸动作，等动作与语音结束后平滑接下一条 */
@@ -2525,7 +2634,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       clearDemoVoice();
       if(demoBtn){ demoBtn.classList.remove('on'); demoBtn.textContent='演示'; }
       if(mbDemoBtn){ mbDemoBtn.classList.remove('on'); mbDemoBtn.textContent='演示'; }
-      if(restoreMsg&&hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='点击角色部位可触发对应动作'; }
+      if(restoreMsg&&hitPill){ if(_hitTimer){ clearTimeout(_hitTimer); _hitTimer=null; } hitPill.classList.remove('warn','show'); hitPill.textContent='点击角色部位可触发对应动作'; }
     };
     const advanceDemo=(token, waitMs)=>{
       if(!demoOn||token!==demoSeq||my.cancelled) return;
@@ -2556,13 +2665,13 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       if(idx>=list.length){
         demoStop(false);
         if(idleGroup){ sel.value=idleGroup; play(idleGroup); }
-        if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='演示完成 · 已回默认'; }
+        if(hitPill) showHitToast('演示完成 · 已回默认', false);
         return;
       }
       demoIdx=idx; demoAdvancing=false;
       const g=list[idx], cn=cnOf(g);
       sel.value=g;
-      if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent=`演示 ${idx+1}/${list.length} · ${cn||g}`; }
+      if(hitPill) showHitToast(`演示 ${idx+1}/${list.length} · ${cn||g}`, true);
       play(g, true);
       let dur=6;
       try{ const mg=mm.motionGroups&&mm.motionGroups[g]&&mm.motionGroups[g][0];
@@ -2592,7 +2701,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
         for(let i=0;i<cnt;i++) if(!ambIdx.has(i)) cm.setParameterValueByIndex(i, cm.getParameterDefaultValue(i));
       }catch(e){}
       if(idleGroup){ sel.value=idleGroup; play(idleGroup); }
-      if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='已回到默认待机'; }
+      if(hitPill) showHitToast('已回到默认待机', false);
     };
     document.getElementById('l2Home').onclick=resetToDefault;
     if(mbHomeBtn) mbHomeBtn.onclick=resetToDefault;
@@ -2607,6 +2716,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       fsDrawerOn:!!(fsDrawerEl&&fsDrawerEl.classList.contains('on')),
       bodyParent:document.getElementById('mMotionBody')?.parentElement?.id||null,
       sideItems:mbListEl?mbListEl.querySelectorAll('.mb-item').length:0,
+      moreOpen:!!(moreWrap&&moreWrap.classList.contains('open')),
       optgroups:[...sel.querySelectorAll('optgroup')].map(o=>[o.label,o.children.length])
     });
     /* 表是异步来的（本地小文件），回填后只刷新下拉标签与语音计数，不阻塞模型加载主流程。
@@ -2653,7 +2763,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       real:+(performance.now()/1000).toFixed(3), patch:/l2VEl/.test(String(im.update)) });
     (()=>{ const spd=document.getElementById('l2Speed'), val=document.getElementById('l2SpeedVal');
       const setSpeed=(v)=>{ l2Speed=Math.min(2,Math.max(0.1,+v||1));
-        if(val) val.textContent=l2Speed.toFixed(1)+'×'; if(spd) spd.value=String(l2Speed); };
+        if(val) val.textContent=l2Speed.toFixed(1)+'×'; if(spd) spd.value=String(l2Speed); syncMoreBadge(); };
       if(spd){ spd.oninput=()=>setSpeed(spd.value); setSpeed(spd.value); }
 /* 点倍率数字 = 一键回 1×：滑杆拖远了之后不用一点点拖回来（也不依赖键盘） */
       if(val) val.onclick=()=>setSpeed(1);
@@ -2695,9 +2805,9 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       const inSub=!!(curG&&curG!==idleGroup)||stayLoops.has(curG);
       const nVis=window.__L2_HITSHOW?window.__L2_HITSHOW().length:1;
       if(inSub&&nVis===0){
-        if(!hitPill.classList.contains('warn')){ hitPill.classList.add('warn'); hitPill.textContent='当前状态无可点部位 · 点此或按 H 回默认'; }
+        if(!hitPill.classList.contains('warn')){ if(_hitTimer){ clearTimeout(_hitTimer); _hitTimer=null; } hitPill.classList.add('warn'); hitPill.classList.remove('show'); hitPill.textContent='当前状态无可点部位 · 点此或按 H 回默认'; }
       }else if(hitPill.classList.contains('warn')){
-        hitPill.classList.remove('warn'); hitPill.textContent='点击角色部位可触发对应动作';
+        hitPill.classList.remove('warn','show'); hitPill.textContent='点击角色部位可触发对应动作';
       } });
     const ro=new ResizeObserver(()=>refit(true)); ro.observe(wrap);
     /* 部位命中：model3.json 的 HitAreas[].Name 就是动作组名（全库 768/768 精确匹配）。
@@ -2813,12 +2923,12 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     let areaViz=false;
     document.getElementById('l2AreasBtn').onclick=()=>{ areaViz=!areaViz;
       document.getElementById('l2AreasBtn').classList.toggle('on',areaViz);
-      areaG.visible=areaViz; if(!areaViz) areaTs.forEach(t=>t.visible=false); else drawAreas(); };
+      areaG.visible=areaViz; if(!areaViz) areaTs.forEach(t=>t.visible=false); else drawAreas(); syncMoreBadge(); };
     app.ticker.add(()=>{ if(areaViz) drawAreas(); });
     /* ---------- 参数/部件检查器（l2d.su 同款）：手调参数=变相表情，部件透明度=换装调试 ---------- */
     let panelBuilt=false;
     document.getElementById('l2PanelBtn').onclick=()=>{ const pn=document.getElementById('l2panel');
-      const on=pn.classList.toggle('on'); document.getElementById('l2PanelBtn').classList.toggle('on',on);
+      const on=pn.classList.toggle('on'); document.getElementById('l2PanelBtn').classList.toggle('on',on); syncMoreBadge();
       if(on&&!panelBuilt){ panelBuilt=true;
         try{ buildL2Panel(pn); }catch(e){ pn.innerHTML='<div style="padding:10px;color:#f66">面板构建失败：'+(e.message||e)+'</div>'; } } };
     const buildL2Panel=(pn)=>{
@@ -2862,8 +2972,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       const name=hitAt(pv.x, pv.y);
       const g = name && (groups.includes(name) ? name : groups.find(x=>x.toLowerCase()===name.toLowerCase())) || (name?null:fallbackG);
       if(!g) return;
-      if(play(g)){ sel.value=g; const pill=document.getElementById('l2Hit');
-        if(pill) pill.textContent=(name?'部位 '+name+' → ':'')+g; } };
+      if(play(g)){ sel.value=g; showHitToast((name?'部位 '+name+' → ':'')+g, false); } };
     const onCancel=()=>{ dragging=false; };
     /* 缩放必须按住 Ctrl(或 ⌘/Alt)：裸滚轮要留给页面滚动。
        之前裸滚轮被 preventDefault 劫持，用户浏览列表时鼠标经过模型就会一路放大到 12 倍并累积偏移，
@@ -2885,6 +2994,8 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     window.addEventListener('pointerup',onUp);
     my.off=()=>{ if(demoStop) demoStop(false); sideSyncActive=null;
       document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('click', onDocClickClose);
+      if(_hitTimer){ clearTimeout(_hitTimer); _hitTimer=null; }
       dockMotionSide(false);
       if(mbFlipBackBtn) mbFlipBackBtn.onclick=null;
       if(mbSearchEl) mbSearchEl.oninput=null;
@@ -3285,7 +3396,7 @@ async function startSpine(s, sk){
     resize();
     // 动画：取各层「有时长」动画名并集（空占位 0 秒动画已过滤）
     const animUnion=[]; layers.forEach(L=>L.anims.forEach(a=>{if(animUnion.indexOf(a.name)<0)animUnion.push(a.name);}));
-    bar.innerHTML=`<label>动画</label><select id="spAnim"></select><label id="spSkinLbl" style="display:none">皮肤</label><select id="spSkin" style="display:none"></select><button id="spPlay">暂停</button><button id="spFit">复位</button><button id="spFrame" style="display:none">完整场景</button><button id="spFull">全屏</button><span class="pill" id="spParts">${layers.length} 层部件${loadFail?' · '+loadFail+' 层失败':''}</span><span class="pill">滚轮缩放 · 拖拽平移</span>`;
+    bar.innerHTML=`<label>动画</label><select id="spAnim"></select><label id="spSkinLbl" style="display:none">皮肤</label><select id="spSkin" style="display:none"></select><span class="dock-sep"></span><button id="spPlay">暂停</button><button id="spFit">复位</button><button id="spFrame" style="display:none">完整场景</button><button id="spFull">全屏</button><span class="dock-sep"></span><span class="pill" id="spParts">${layers.length} 层部件${loadFail?' · '+loadFail+' 层失败':''}</span>`;
     document.getElementById('spFull').onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else viewEl.requestFullscreen().catch(()=>{}); };
     document.addEventListener('fullscreenchange', resize);
     /* ---------- 动画**一律完整播放**，不做任何"跳过某段"的裁剪（2026-10-05 用户裁定） ----------
