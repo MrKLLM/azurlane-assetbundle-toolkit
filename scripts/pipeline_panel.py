@@ -982,6 +982,10 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, page_html(asb), 'text/html; charset=utf-8')
         if u.path.startswith('/live-gallery/'):
             return self._live_gallery(u.path)
+        if u.path == '/helena_pet.js':
+            fp = os.path.join(ROOT, 'gallery_src', 'helena_pet.js')
+            if os.path.isfile(fp):
+                return self._send(200, open(fp, 'rb').read(), 'application/javascript; charset=utf-8')
         if u.path == '/api/asset-preview':
             return self._asset_preview(u)
         if u.path == '/api/state':

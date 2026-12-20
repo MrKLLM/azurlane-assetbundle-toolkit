@@ -588,7 +588,7 @@ main{padding:16px 24px 40px}
 .sec-hd .n{font:500 11px/1.6 var(--font-ui);background:var(--panel2);color:var(--txt2);
   border:0;border-radius:999px;padding:0 9px;box-shadow:none}
 
-.card{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:var(--r-card);
+.card{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:16px 5px 16px 5px;
   box-shadow:none;
   transition:transform .26s cubic-bezier(.2,.8,.2,1),border-color .22s var(--ease-ios),
              box-shadow .26s var(--ease-ios),background .2s var(--ease-ios);
@@ -616,7 +616,9 @@ html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-colo
 /* 只在底部放文字的区域垫轻薄半透条，确保可读且不挡上方画面 */
 .card .body{padding:9px 12px 11px;
   background:color-mix(in srgb,var(--panel) 72%,transparent);
-  border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+  border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent);
+  border-left:2px solid transparent;transition:border-left-color .22s var(--ease-ios)}
+.card:hover .body,.card:focus-visible .body{border-left-color:var(--brand)}
 html.has-sitebg .card .body{
   background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 54%,transparent),color-mix(in srgb,var(--panel) 84%,transparent) 58%)}
 .card .nm{font-family:var(--font-display);font-size:14px;font-weight:500;letter-spacing:0;line-height:1.25;color:var(--txt)}
@@ -765,6 +767,7 @@ setTimeout(function(){var b=document.getElementById('bootveil');if(b&&!b.classLi
 <script src="./loading.js"></script>
 <script src="./favorites.js"></script>
 <script src="./gemini_fx.js"></script>
+<script src="./helena_pet.js" defer></script>
 <script src="water_bg.js"></script>   <!-- 水面背景（三页共用，正本 gallery_src/water_bg.js） -->
 <script src="site_bg_live.js"></script>  <!-- 动态网站背景：Spine / Live2D（三页共用，正本 gallery_src/site_bg_live.js） -->
 <script src="./index.js"></script>

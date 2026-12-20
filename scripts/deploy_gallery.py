@@ -24,7 +24,8 @@ SRC = os.path.join(ROOT, 'gallery_src')
 DST = os.path.join(ROOT, 'Output', 'gallery_v2')
 FILES = ['index.html', 'cg_export.html', 'bgm.html', 'bgm_chart.css', 'bgm_chart_bg.webp',
          'backgrounds.html', 'room3d.html', 'theme.css', 'liquid_glass.js', 'water_bg.js',
-         'site_bg_live.js', 'loading.js', 'favorites.js', 'gemini_fx.js', '_gallery_server.py', '启动资产浏览器.bat']
+         'site_bg_live.js', 'loading.js', 'favorites.js', 'gemini_fx.js', 'helena_pet.js',
+         '_gallery_server.py', '启动资产浏览器.bat']
 MODE = next((a for a in sys.argv[1:] if a.startswith('--')), '')
 
 def md5(p):

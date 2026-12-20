@@ -1884,88 +1884,81 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
 @media (prefers-reduced-motion:reduce){#liveBox *{scroll-behavior:auto!important}}
 
 /* ══════════════════════════════════════════════════════════════════════
-   2026-12-20 · Gemini 极简一体化工作台（Material 3 Clean）
-   零渐变按钮、零发光、零霓虹、零雷达圈装饰。
-   浅色：纯白 #FFFFFF + #F0F4F9 容器 + #0B57D0 主色
-   深色：炭黑 #131314 + #1E1F20 容器 + #A8C7FA 主色
+   2026-12-20 · 星辰大海一体化工作台（Observatory Star-Chart Folio）
+   粒子拟合「星辰大海」背景 + 原创航星罗盘徽标 + 小众不对称星图手帖卡片 + 官方海伦娜桌宠。
    保留全部既有 DOM ID、API 与一体化 5 步横向工作台结构。
    ══════════════════════════════════════════════════════════════════════ */
 :root{
-  --paper:#FFFFFF; --paper-2:#F0F4F9; --paper-3:#FFFFFF;
-  --surface-glass:#F0F4F9;
-  --surface-glass-strong:#FFFFFF;
-  --surface-soft:#F0F4F9;
-  --ink:#1F1F1F; --ink-2:#444746; --ink-3:#747775; --ink-4:#9AA0A6;
-  --rule:#E1E3E1; --rule-2:#C4C7C5;
-  --accent:#0B57D0; --accent-d:#0842A0; --accent-l:#D3E3FD;
-  --on-txt:#041E49;
-  --sakura:#0B57D0; --sakura-d:#0842A0; --sakura-l:#D3E3FD;
+  --paper:#F2F6FC; --paper-2:#E8F0FA; --paper-3:#FFFFFF;
+  --surface-glass:rgba(255,255,255,.78);
+  --surface-glass-strong:rgba(255,255,255,.90);
+  --surface-soft:#EBF2FB;
+  --ink:#0F1B33; --ink-2:#344666; --ink-3:#5E7191; --ink-4:#899AB5;
+  --rule:rgba(27,77,156,.14); --rule-2:rgba(27,77,156,.28);
+  --accent:#1B4D9C; --accent-d:#123874; --accent-l:#DCE8FA;
+  --star-gold:#9E7227;
+  --on-txt:#0B254F;
+  --sakura:#1B4D9C; --sakura-d:#123874; --sakura-l:#DCE8FA;
   --moss:#146C2E; --moss-l:#E6F4EA;
-  --ochre:#B06000; --ochre-l:#FEF7E0;
-  --teal:#0B57D0; --teal-l:#E8F0FE;
+  --ochre:#9E7227; --ochre-l:#FAF1DE;
+  --teal:#1B4D9C; --teal-l:#E4EEFC;
   --fail:#B3261E; --fail-l:#FCE8E6;
 
   --abyss:var(--paper); --deep:var(--paper); --pane:var(--paper-3);
-  --card:var(--paper-2); --raise:#E9EEF6; --head:var(--paper);
-  --line:var(--rule); --line2:var(--rule-2); --line3:#747775;
+  --card:var(--paper-2); --raise:#DFEAFA; --head:var(--paper);
+  --line:var(--rule); --line2:var(--rule-2); --line3:#5E7191;
   --txt:var(--ink); --txt2:var(--ink-2); --dim:var(--ink-3); --dim2:var(--ink-4);
   --idle:var(--ink-3); --pass:var(--moss); --await:var(--ochre); --run:var(--accent);
   --brand:var(--accent); --brand-hi:var(--accent-d); --pop:var(--fail);
-  --cta-bg:#0B57D0; --cta-fg:#FFFFFF; --cta-bg-hover:#0842A0;
+  --cta-bg:#1B4D9C; --cta-fg:#FFFFFF; --cta-bg-hover:#123874;
 
-  --fd:"Google Sans","MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
-  --fb:"Google Sans","Microsoft YaHei UI","PingFang SC","Segoe UI",system-ui,sans-serif;
+  --fd:"HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+  --fb:"Microsoft YaHei UI","PingFang SC","Segoe UI",system-ui,sans-serif;
   --fm:"Cascadia Mono","Consolas",ui-monospace,monospace;
   --font-display:var(--fd); --font-ui:var(--fb); --font-mono:var(--fm);
   --r-tag:6px; --r-chip:999px; --r-ctl:10px; --r-card:16px; --r-pill:999px;
   --sh-glass:none;
-  --sh-float:0 8px 28px rgba(0,0,0,.14);
+  --sh-float:0 12px 32px rgba(15,27,51,.14);
   --gutter:clamp(16px,2.4vw,32px);
 }
 body.night{
-  --paper:#131314; --paper-2:#1E1F20; --paper-3:#1E1F20;
-  --surface-glass:#1E1F20;
-  --surface-glass-strong:#1E1F20;
-  --surface-soft:#1E1F20;
-  --ink:#E3E3E3; --ink-2:#C4C7C5; --ink-3:#8E918F; --ink-4:#5F6368;
-  --rule:#333537; --rule-2:#444746;
-  --accent:#A8C7FA; --accent-d:#C2E7FF; --accent-l:#004A77;
-  --on-txt:#C2E7FF;
-  --sakura:#A8C7FA; --sakura-d:#C2E7FF; --sakura-l:#004A77;
-  --moss:#6DD58C; --moss-l:#132E1C;
-  --ochre:#FDD663; --ochre-l:#332A14;
-  --teal:#A8C7FA; --teal-l:#004A77;
-  --fail:#F2B8B5; --fail-l:#3B2222;
-  --abyss:var(--paper); --deep:var(--paper); --pane:#1E1F20;
-  --card:#1E1F20; --raise:#282A2C; --head:#131314;
-  --cta-bg:#A8C7FA; --cta-fg:#062E6F; --cta-bg-hover:#C2E7FF;
+  --paper:#050914; --paper-2:#0B1325; --paper-3:#0F1930;
+  --surface-glass:rgba(10,18,35,.68);
+  --surface-glass-strong:rgba(13,23,44,.86);
+  --surface-soft:#0E1830;
+  --ink:#E6EDF7; --ink-2:#B8C7DE; --ink-3:#7A8CA8; --ink-4:#4F6280;
+  --rule:rgba(124,196,250,.16); --rule-2:rgba(124,196,250,.32);
+  --accent:#7CC4FA; --accent-d:#B0DDFF; --accent-l:rgba(124,196,250,.18);
+  --star-gold:#F3D38A;
+  --on-txt:#DCF0FF;
+  --sakura:#7CC4FA; --sakura-d:#B0DDFF; --sakura-l:rgba(124,196,250,.18);
+  --moss:#6DD58C; --moss-l:#112B1E;
+  --ochre:#F3D38A; --ochre-l:#2C2515;
+  --teal:#7CC4FA; --teal-l:rgba(124,196,250,.18);
+  --fail:#F2B8B5; --fail-l:#3A2024;
+  --abyss:var(--paper); --deep:var(--paper); --pane:#0F1930;
+  --card:#0B1325; --raise:#14223F; --head:#050914;
+  --cta-bg:#7CC4FA; --cta-fg:#06142B; --cta-bg-hover:#B0DDFF;
   --sh-glass:none;
-  --sh-float:0 12px 34px rgba(0,0,0,.55);
+  --sh-float:0 16px 40px rgba(0,0,0,.62);
 }
 
 body{
-  background:var(--paper)!important;
+  background:radial-gradient(ellipse 90% 60% at 74% 18%,rgba(124,196,250,.22) 0%,transparent 65%),
+             radial-gradient(ellipse 80% 50% at 22% 92%,rgba(27,77,156,.09) 0%,transparent 70%),
+             var(--paper)!important;
   color:var(--ink)!important;
   font-family:var(--font-ui)!important;
 }
-#bggrain{opacity:0!important;display:none!important}
-#bgart[data-bg="paper"]{opacity:1!important}
-#bggrid{display:block!important;opacity:.55!important;
-  background-image:
-    linear-gradient(color-mix(in srgb,var(--ink) 4.2%,transparent) 1px,transparent 1px),
-    linear-gradient(90deg,color-mix(in srgb,var(--ink) 4.2%,transparent) 1px,transparent 1px),
-    linear-gradient(color-mix(in srgb,var(--ink) 1.8%,transparent) 1px,transparent 1px),
-    linear-gradient(90deg,color-mix(in srgb,var(--ink) 1.8%,transparent) 1px,transparent 1px)!important;
-  background-size:40px 40px,40px 40px,10px 10px,10px 10px!important}
-body.night #bggrid{opacity:.42!important;
-  background-image:
-    linear-gradient(rgba(168,199,250,.065) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(168,199,250,.065) 1px,transparent 1px),
-    linear-gradient(rgba(168,199,250,.025) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(168,199,250,.025) 1px,transparent 1px)!important;
-  background-size:40px 40px,40px 40px,10px 10px,10px 10px!important}
-#bgveil{opacity:1!important}
-body:has(#bgart.is-photo) #bgveil{opacity:.68!important}
+body.night{
+  background:radial-gradient(ellipse 85% 58% at 74% 16%,rgba(34,88,168,.30) 0%,transparent 66%),
+             radial-gradient(ellipse 95% 52% at 28% 96%,rgba(17,52,108,.42) 0%,transparent 70%),
+             #050914!important;
+}
+#bggrid,#bggrain,#bgveil{opacity:0!important;display:none!important}
+#bgart:not(.is-photo){opacity:0!important;display:none!important}
+#starSeaCv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:block}
+body:has(#bgart.is-photo) #starSeaCv{opacity:.28}
 ::selection{background:var(--accent-l);color:var(--on-txt)}
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink-3) 34%,transparent);border-radius:999px}
 ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--ink-3) 56%,transparent)}
@@ -2002,22 +1995,9 @@ body.night header{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 36px rgba(0,0,0,.48)!important;
 }
 .brand{display:flex!important;align-items:center!important;gap:9px!important;flex:0 0 auto!important}
-.brand-emblem{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;flex:none;filter:drop-shadow(0 4px 10px rgba(59,130,246,.34)) drop-shadow(0 1px 3px rgba(244,63,94,.18))!important}
-.prism-star{display:inline-flex;align-items:center;justify-content:center;line-height:0;user-select:none}
-.prism-star svg{width:100%;height:100%;display:block;overflow:visible}
-.prism-hero{
-  position:absolute!important;top:26px;right:30px;width:54px;height:54px;z-index:5;cursor:pointer;
-  filter:drop-shadow(0 9px 18px rgba(59,130,246,.34)) drop-shadow(0 3px 8px rgba(52,211,153,.20)) drop-shadow(0 1px 3px rgba(244,63,94,.18));
-  transition:transform .28s cubic-bezier(.22,1,.36,1),filter .28s ease;
-}
-.prism-hero:hover{
-  transform:perspective(420px) rotateX(var(--px,0deg)) rotateY(var(--py,0deg)) scale(1.10);
-  filter:drop-shadow(0 12px 24px rgba(59,130,246,.46)) drop-shadow(0 4px 12px rgba(52,211,153,.28)) drop-shadow(0 2px 6px rgba(244,63,94,.26));
-}
-.prism-hero.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)}
-body.is-running .prism-hero{animation:gHeroFloat 3.4s ease-in-out infinite}
-@keyframes gHeroFloat{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-4px) rotate(6deg)}}
-@media (max-width:740px){.prism-hero{width:42px;height:42px;top:18px;right:18px}}
+.brand-emblem{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--accent)!important;transition:transform .45s cubic-bezier(.22,1,.36,1)!important}
+.brand-emblem svg{width:100%;height:100%;display:block}
+.brand-emblem:hover{transform:rotate(45deg) scale(1.12)!important}
 #mainNow.now{position:relative!important}
 .brand h1{
   font:600 16px/1.1 var(--font-display)!important;
@@ -2206,9 +2186,9 @@ body.night header .act .moremenu button:hover{
   align-items:center!important;
   column-gap:8px!important;row-gap:4px!important;
   padding:9px 13px!important;
-  border:1px solid transparent!important;
-  border-radius:14px!important;
-  background:var(--paper-2)!important;
+  border:1px solid var(--rule)!important;
+  border-radius:12px 4px 12px 4px!important;
+  background:color-mix(in srgb,var(--paper-2) 72%,transparent)!important;
   box-shadow:none!important;
   text-align:left!important;
   transition:background .15s var(--ez),border-color .15s var(--ez)!important;
@@ -2259,11 +2239,11 @@ body.night header .act .moremenu button:hover{
   width:auto!important;height:auto!important;
   min-height:0!important;max-width:none!important;max-height:none!important;
   display:flex!important;flex-direction:column!important;
-  background:color-mix(in srgb,var(--paper-2) 86%,transparent)!important;
-  backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
-  border:1px solid var(--rule)!important;
-  border-radius:24px!important;
-  box-shadow:none!important;
+  background:var(--surface-glass)!important;
+  backdrop-filter:blur(14px) saturate(135%)!important;-webkit-backdrop-filter:blur(14px) saturate(135%)!important;
+  border:1px solid var(--rule-2)!important;
+  border-radius:20px 6px 20px 6px!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 8%,transparent),inset 0 1px 0 rgba(255,255,255,.16),0 22px 48px -24px rgba(6,16,38,.36)!important;
   overflow:hidden!important;
   font-family:var(--font-ui)!important;
   --soft:var(--accent-l);--sub:var(--ink-3);--faint:color-mix(in srgb,var(--ink) 5%,transparent);
@@ -2302,9 +2282,8 @@ body:has(#bgart.is-photo) #mainNow.now{
 }
 #liveBox .lv-brand h2{font:500 18px/1.25 var(--font-display)!important;letter-spacing:0!important;color:var(--ink)!important}
 #liveBox .lv-brand small{color:var(--ink-3)!important;font-weight:500!important;letter-spacing:.08em!important}
-#liveBox .lv-seal{width:36px!important;height:36px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;cursor:pointer;filter:drop-shadow(0 5px 12px rgba(59,130,246,.34)) drop-shadow(0 2px 4px rgba(244,63,94,.16))!important;transition:transform .32s cubic-bezier(.22,1,.36,1)!important}
-#liveBox .lv-seal:hover{transform:scale(1.14) rotate(12deg)!important}
-#liveBox .lv-seal.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)!important}
+#liveBox .lv-seal{width:34px!important;height:34px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;color:var(--accent)!important}
+#liveBox .lv-seal svg{width:100%;height:100%;display:block}
 #liveSteps li[aria-current]{color:var(--accent)!important;font-weight:500!important}
 #liveSteps li[aria-current]:before{
   background:var(--cta-bg)!important;border-color:transparent!important;color:var(--cta-fg)!important;box-shadow:none!important;
@@ -2363,7 +2342,7 @@ body:has(#bgart.is-photo) #mainNow.now{
 }
 #liveBox #liveCompose{margin-right:10px}
 
-/* ── 第 2~5 步主工作卡：Gemini 24px 纯净圆角容器 ── */
+/* ── 第 2~5 步主工作卡：小众星图观测手帖（不对称斜角 + 双线细框 + 左星轨脊线 + 编号角标） ── */
 #mainNow.now{
   grid-area:now!important;
   max-width:860px!important;
@@ -2371,14 +2350,26 @@ body:has(#bgart.is-photo) #mainNow.now{
   height:auto!important;
   max-height:calc(100% - 32px)!important;
   margin:24px auto!important;
-  padding:clamp(30px,4vw,48px) clamp(26px,4vw,52px)!important;
+  padding:clamp(30px,4vw,48px) clamp(26px,4vw,52px) clamp(28px,3.6vw,44px) clamp(32px,4.5vw,58px)!important;
   align-self:center!important;
-  background:color-mix(in srgb,var(--paper-2) 86%,transparent)!important;
-  backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
-  border:0!important;
-  border-radius:24px!important;
-  box-shadow:none!important;
+  background:var(--surface-glass)!important;
+  backdrop-filter:blur(14px) saturate(135%)!important;-webkit-backdrop-filter:blur(14px) saturate(135%)!important;
+  border:1px solid var(--rule-2)!important;
+  border-radius:20px 6px 20px 6px!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 8%,transparent),inset 0 1px 0 rgba(255,255,255,.18),0 24px 54px -26px rgba(6,16,38,.42)!important;
+  overflow:hidden!important;
 }
+#mainNow .folio-spine{
+  position:absolute;left:0;top:18%;bottom:18%;width:3px;border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,transparent,var(--accent) 34%,var(--star-gold) 78%,transparent);
+  pointer-events:none;opacity:.85;
+}
+#mainNow .folio-idx{
+  position:absolute;top:18px;right:24px;pointer-events:none;
+  font:500 10.5px/1 var(--font-mono);letter-spacing:.14em;
+  color:var(--ink-3);opacity:.82;
+}
+#mainNow .folio-idx b{color:var(--star-gold);font-weight:600}
 #mainNow .eyebrow{
   font:500 12px/1.4 var(--font-ui)!important;
   letter-spacing:.02em!important;
@@ -2523,11 +2514,10 @@ body:has(#bgart.is-photo) #mainNow.now{
 .g-burst{position:fixed;pointer-events:none;z-index:9999;width:10px;height:10px;margin:-5px 0 0 -5px;
   animation:gBurst .58s cubic-bezier(.16,.84,.44,1) forwards}
 
-/* 品牌 3D 彩虹琉璃星芒交互 */
-.brand-emblem{cursor:pointer!important;transition:transform .38s cubic-bezier(.22,1,.36,1),filter .24s ease!important}
-.brand-emblem:hover{transform:scale(1.16) rotate(14deg)!important;filter:drop-shadow(0 6px 14px rgba(59,130,246,.46)) drop-shadow(0 2px 5px rgba(244,63,94,.26))!important}
-.brand-emblem.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)!important}
-body.is-running .brand-emblem{animation:gBreathSpin 4.2s linear infinite!important}
+/* 品牌航星罗盘交互 */
+.brand-emblem{cursor:pointer!important;transition:transform .45s cubic-bezier(.22,1,.36,1)!important}
+.brand-emblem:hover{transform:rotate(45deg) scale(1.12)!important}
+body.is-running .brand-emblem{animation:gBreathSpin 6s linear infinite!important}
 
 /* 仅在运行态亮起的 2.5px Gemini 四色流光条 */
 #mainNow.is-running,#liveBusy{position:relative!important;overflow:hidden!important}
@@ -2584,16 +2574,7 @@ body.night #mainNow .link2:hover:not(:disabled){
 #liveBox #liveMode button{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease!important}
 #liveBox #liveMode button:hover{transform:translateY(-2px)!important}
 
-/* 实时工程十字准星 + X/Y 坐标 HUD */
-#engCross{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .18s ease}
-#engCross.on{opacity:1}
-#engCross .xc-h{position:absolute;left:0;right:0;top:0;height:1px;border-top:1px dashed color-mix(in srgb,var(--accent) 42%,transparent);will-change:transform}
-#engCross .xc-v{position:absolute;top:0;bottom:0;left:0;width:1px;border-left:1px dashed color-mix(in srgb,var(--accent) 42%,transparent);will-change:transform}
-#engCross .xc-dot{position:absolute;left:0;top:0;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border:1px solid color-mix(in srgb,var(--accent) 75%,transparent);border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--paper) 60%,transparent)}
-#engCross .xc-hud{position:absolute;left:0;top:0;padding:3px 7px;border-radius:5px;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);background:color-mix(in srgb,var(--paper-3) 84%,transparent);border:1px solid color-mix(in srgb,var(--accent) 36%,var(--rule));box-shadow:0 4px 12px rgba(0,0,0,.12)}
-
-#gemDust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-body.calm #gemDust,body.calm .g-rip,body.calm .g-burst,body.calm .g-enter,body.calm #engCross,
+body.calm .g-rip,body.calm .g-enter,
 body.calm #mainNow.is-running::before,body.calm .gauge.on::after,body.calm #liveBusy::before{
   animation:none!important;display:none!important
 }
@@ -2602,13 +2583,13 @@ body.calm #liveBox .lv-main::after,body.calm #liveBox .lpf-btn::after,body.calm 
   transition:none!important
 }
 @media (prefers-reduced-motion:reduce){
-  #gemDust,.g-rip,.g-burst,#engCross{display:none!important}
+  .g-rip{display:none!important}
   .g-enter,#mainNow.is-running::before,.gauge.on::after,#liveBusy::before,
-  body.is-running .brand-emblem,body.is-running .prism-hero,::view-transition-new(root){animation:none!important}
+  body.is-running .brand-emblem,::view-transition-new(root){animation:none!important}
   header .act button::after,#mainNow .pact::after,#liveBox .lv-main::after,
   #liveBox .lpf-btn::after,#mainNow .link2::after{transition:none!important}
 }
-body.calm .prism-hero,body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
+body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
 </style></head><body>
 <dialog id="assetPreview" aria-labelledby="previewTitle">
   <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
@@ -2643,21 +2624,15 @@ body.calm .prism-hero,body.calm .brand-emblem,body.calm #liveBox .lv-seal{animat
   <div id="bggrid"></div>
   <div id="bggrain"></div>
 </div>
+<canvas id="starSeaCv" aria-hidden="true"></canvas>
 
 <div id="bgfx" aria-hidden="true">
   <canvas id="nebula"></canvas><canvas id="stars"></canvas></div>
 
-<div id="engCross" aria-hidden="true">
-  <div class="xc-h"></div>
-  <div class="xc-v"></div>
-  <div class="xc-dot"></div>
-  <div class="xc-hud" id="xcHud">X:0000 Y:0000</div>
-</div>
-
 <div class="app">
 <header>
   <div class="brand">
-    <span class="brand-emblem prism-star" id="brandPrism" aria-hidden="true"></span>
+    <span class="brand-emblem" id="brandPrism" aria-hidden="true"></span>
     <h1>碧蓝资产工坊</h1>
     <span class="badge-tag">STUDIO</span>
     <span class="badge-pill" id="brandStatus">Preview</span>
@@ -2688,7 +2663,8 @@ body.calm .prism-hero,body.calm .brand-emblem,body.calm #liveBox .lv-seal{animat
 
 <!-- 主屏：一句话 + 一个行动。整页只回答"现在该做什么"。 -->
 <main class="now" id="mainNow">
-  <span id="heroPrism" class="prism-hero prism-star" aria-hidden="true" title="点一下试试 ✦"></span>
+  <span class="folio-spine" aria-hidden="true"></span>
+  <span class="folio-idx" id="folioIdx" aria-hidden="true">OBSERVATORY · <b>LOG 05</b></span>
   <div id="viewnote" class="viewnote" hidden>
     <span id="viewnoteTx"></span>
     <button id="bBackCur" type="button" class="link2">去待办步骤</button>
@@ -4467,6 +4443,8 @@ function render(){
   if(mn) mn.classList.toggle('is-running', !!S.running);
   const bs=$('#brandStatus');
   if(bs){ bs.textContent=S.running?'Running':'Preview'; bs.classList.toggle('is-run',!!S.running); }
+  const fi=$('#folioIdx');
+  if(fi) fi.innerHTML='OBSERVATORY · <b>LOG '+String(step).padStart(2,'0')+'</b>';
   if(lb) lb.hidden = !showInlineLive;
   if(mn) mn.hidden = showInlineLive;
   if(bl) bl.classList.toggle('active', showInlineLive);
@@ -6676,108 +6654,27 @@ window.panelState=()=>S;
       if(lb && lb.hidden) document.getElementById('bLive').click();}catch(e){}
   },150);
 })();
-/* ── 2026-12-20 控制台 Gemini 交互微动效（静时 0 CPU / body.calm 一键停用） ── */
+/* ── 2026-12-20 星辰大海粒子拟合背景 + 航星罗盘徽标 + 水波涟漪（静时 0 CPU） ── */
 (function(){
   const RM=window.matchMedia?window.matchMedia('(prefers-reduced-motion:reduce)'):{matches:false};
   const off=()=>RM.matches||document.body.classList.contains('calm');
-  const PAL=['#FB7185','#FBBF24','#34D399','#3B82F6','#60A5FA','#A78BFA'];
-  const STAR='M12 2C12.7 7.6 16.4 11.3 22 12C16.4 12.7 12.7 16.4 12 22C11.3 16.4 7.6 12.7 2 12C7.6 11.3 11.3 7.6 12 2Z';
-  const PRISM_D='M50 6 C54.5 6 56.5 14.5 60.8 25.0 C65.5 36.2 66.2 37.0 77.2 41.2 C86.8 44.8 94 46.2 94 50 C94 53.8 86.8 55.2 77.2 58.8 C66.2 63.0 65.5 63.8 60.8 75.0 C56.5 85.5 54.5 94 50 94 C45.5 94 43.5 85.5 39.2 75.0 C34.5 63.8 33.8 63.0 22.8 58.8 C13.2 55.2 6 53.8 6 50 C6 46.2 13.2 44.8 22.8 41.2 C33.8 37.0 34.5 36.2 39.2 25.0 C43.5 14.5 45.5 6 50 6 Z';
-  function prismStarSVG(uid){
-    const u=String(uid||'p').replace(/[^a-zA-Z0-9_-]/g,'');
-    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs>
-        <clipPath id="cp-${u}"><path d="${PRISM_D}"/></clipPath>
-        <filter id="b-${u}" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="3.4"/></filter>
-        <filter id="sb-${u}" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="1.35"/></filter>
-        <radialGradient id="gBase-${u}" cx="58%" cy="52%" r="60%">
-          <stop offset="0%" stop-color="#1D4ED8"/>
-          <stop offset="48%" stop-color="#3B82F6"/>
-          <stop offset="85%" stop-color="#60A5FA"/>
-          <stop offset="100%" stop-color="#818CF8"/>
-        </radialGradient>
-        <radialGradient id="gTop-${u}" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#FF4D6D" stop-opacity="1"/>
-          <stop offset="45%" stop-color="#FB7185" stop-opacity=".95"/>
-          <stop offset="75%" stop-color="#F472B6" stop-opacity=".45"/>
-          <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="gLeft-${u}" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#FDE047" stop-opacity="1"/>
-          <stop offset="48%" stop-color="#FBBF24" stop-opacity=".95"/>
-          <stop offset="78%" stop-color="#FB923C" stop-opacity=".42"/>
-          <stop offset="100%" stop-color="#FB923C" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="gMint-${u}" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#34D399" stop-opacity=".95"/>
-          <stop offset="55%" stop-color="#4ADE80" stop-opacity=".55"/>
-          <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="gBot-${u}" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#6EE7B7" stop-opacity="1"/>
-          <stop offset="48%" stop-color="#34D399" stop-opacity=".90"/>
-          <stop offset="78%" stop-color="#38BDF8" stop-opacity=".35"/>
-          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="gRight-${u}" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#93C5FD" stop-opacity=".92"/>
-          <stop offset="60%" stop-color="#60A5FA" stop-opacity=".42"/>
-          <stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="gDome-${u}" cx="36%" cy="32%" r="60%">
-          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".30"/>
-          <stop offset="52%" stop-color="#FFFFFF" stop-opacity=".08"/>
-          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="gSpec1-${u}" x1="51" y1="11" x2="89" y2="49" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".2"/>
-          <stop offset="18%" stop-color="#FFFFFF" stop-opacity=".98"/>
-          <stop offset="55%" stop-color="#FFFFFF" stop-opacity=".98"/>
-          <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".25"/>
-        </linearGradient>
-        <linearGradient id="gSpec2-${u}" x1="11" y1="51" x2="49" y2="89" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".2"/>
-          <stop offset="22%" stop-color="#FFFFFF" stop-opacity=".94"/>
-          <stop offset="62%" stop-color="#FFFFFF" stop-opacity=".94"/>
-          <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".22"/>
-        </linearGradient>
-      </defs>
-      <g clip-path="url(#cp-${u})">
-        <rect width="100" height="100" fill="url(#gBase-${u})"/>
-        <g filter="url(#b-${u})">
-          <circle cx="49" cy="14" r="35" fill="url(#gTop-${u})"/>
-          <circle cx="13" cy="49" r="33" fill="url(#gLeft-${u})"/>
-          <circle cx="32" cy="65" r="22" fill="url(#gMint-${u})"/>
-          <circle cx="50" cy="89" r="29" fill="url(#gBot-${u})"/>
-          <circle cx="88" cy="50" r="28" fill="url(#gRight-${u})"/>
-        </g>
-        <path d="${PRISM_D}" fill="url(#gDome-${u})"/>
-        <path d="${PRISM_D}" fill="none" stroke="rgba(255,255,255,.52)" stroke-width="2.4"/>
-        <path d="M 52.6 10.6 C 55.8 18.2 60.4 30.8 67.8 37.6 C 74.4 43.4 82.8 46.2 89.2 48.0" fill="none" stroke="rgba(255,255,255,.62)" stroke-width="4.4" stroke-linecap="round" filter="url(#sb-${u})"/>
-        <path d="M 52.6 10.6 C 55.8 18.2 60.4 30.8 67.8 37.6 C 74.4 43.4 82.8 46.2 89.2 48.0" fill="none" stroke="url(#gSpec1-${u})" stroke-width="2.3" stroke-linecap="round"/>
-        <path d="M 10.8 52.0 C 17.2 53.8 25.6 56.6 32.2 62.4 C 39.6 69.2 44.2 81.8 47.4 89.4" fill="none" stroke="rgba(255,255,255,.54)" stroke-width="3.8" stroke-linecap="round" filter="url(#sb-${u})"/>
-        <path d="M 10.8 52.0 C 17.2 53.8 25.6 56.6 32.2 62.4 C 39.6 69.2 44.2 81.8 47.4 89.4" fill="none" stroke="url(#gSpec2-${u})" stroke-width="2.05" stroke-linecap="round"/>
-      </g>
-      <path d="${PRISM_D}" fill="none" stroke="rgba(255,255,255,.32)" stroke-width=".9"/>
+
+  /* 原创「航星罗盘 / Celestial Astrolabe」徽标（非 Gemini 图标） */
+  function starCompassSVG(){
+    return `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <circle cx="16" cy="16" r="12.5" stroke="currentColor" stroke-width="1.2" opacity=".55"/>
+      <ellipse cx="16" cy="16" rx="14" ry="5.5" transform="rotate(-24 16 16)" stroke="var(--star-gold,#9E7227)" stroke-width="1.1" opacity=".82"/>
+      <path d="M16 5.2L17.9 14.1L26.8 16L17.9 17.9L16 26.8L14.1 17.9L5.2 16L14.1 14.1Z" fill="currentColor"/>
+      <circle cx="16" cy="16" r="1.9" fill="var(--paper,#FFFFFF)"/>
+      <circle cx="24.2" cy="8.4" r="1.6" fill="var(--star-gold,#9E7227)"/>
     </svg>`;
   }
-  function burst(x,y,n,rad){
-    if(off()) return;
-    for(let i=0;i<(n||8);i++){
-      const a=(Math.PI*2*i/(n||8))+(Math.random()-.5)*.35;
-      const d=(rad||40)*(.7+Math.random()*.5);
-      const s=document.createElement('span');
-      s.className='g-burst'; s.style.left=x+'px'; s.style.top=y+'px';
-      s.style.setProperty('--tx',(Math.cos(a)*d).toFixed(1)+'px');
-      s.style.setProperty('--ty',(Math.sin(a)*d).toFixed(1)+'px');
-      s.style.setProperty('--rot',Math.round((Math.random()>.5?1:-1)*(90+Math.random()*140))+'deg');
-      s.innerHTML='<svg viewBox="0 0 24 24" width="11" height="11" fill="'+PAL[i%PAL.length]+'"><path d="'+STAR+'"/></svg>';
-      document.body.appendChild(s);
-      s.addEventListener('animationend',()=>s.remove(),{once:true});
-      setTimeout(()=>{if(s.parentNode)s.remove();},700);
-    }
-  }
-  /* Material 3 水波涟漪 */
+  const emb=document.getElementById('brandPrism');
+  if(emb) emb.innerHTML=starCompassSVG();
+  const lvSeal=document.querySelector('#liveBox .lv-seal');
+  if(lvSeal) lvSeal.innerHTML=starCompassSVG();
+
+  /* 轻柔按钮点击水波涟漪 */
   document.addEventListener('pointerdown',e=>{
     if(off()||e.button!==0) return;
     const h=e.target.closest&&e.target.closest('button, .snode');
@@ -6794,129 +6691,208 @@ window.panelState=()=>S;
     rip.addEventListener('animationend',()=>rip.remove(),{once:true});
     setTimeout(()=>{if(rip.parentNode)rip.remove();},700);
   },{passive:true});
-  /* 3D 彩虹琉璃星芒挂载（顶栏 / 第 2~5 步主卡 / 第 1 步实时更新） */
-  function bindPrismPop(el, count, rad){
-    if(!el) return;
-    el.title='点一下试试 ✦';
-    el.addEventListener('click',()=>{
-      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-      const r=el.getBoundingClientRect();
-      burst(r.left+r.width/2,r.top+r.height/2,count,rad);
-    });
-  }
-  const emb=document.getElementById('brandPrism');
-  if(emb){ emb.innerHTML=prismStarSVG('nav'); bindPrismPop(emb,8,44); }
-  const heroP=document.getElementById('heroPrism');
-  if(heroP){
-    heroP.innerHTML=prismStarSVG('hero');
-    bindPrismPop(heroP,10,56);
-    heroP.addEventListener('pointermove',e=>{
-      if(off()) return;
-      const r=heroP.getBoundingClientRect();
-      const dx=(e.clientX-r.left)/Math.max(1,r.width)-.5;
-      const dy=(e.clientY-r.top)/Math.max(1,r.height)-.5;
-      heroP.style.setProperty('--py',(dx*22).toFixed(1)+'deg');
-      heroP.style.setProperty('--px',(-dy*22).toFixed(1)+'deg');
-    },{passive:true});
-    heroP.addEventListener('pointerleave',()=>{
-      heroP.style.setProperty('--px','0deg');
-      heroP.style.setProperty('--py','0deg');
-    });
-  }
-  const lvSeal=document.querySelector('#liveBox .lv-seal');
-  if(lvSeal){
-    lvSeal.classList.add('prism-star');
-    lvSeal.innerHTML=prismStarSVG('live');
-    bindPrismPop(lvSeal,8,42);
-  }
-  /* 轻量指针星尘微粒层（停手淡净立刻 stop rAF + clearRect） */
-  const cv=document.createElement('canvas'); cv.id='gemDust'; cv.setAttribute('aria-hidden','true');
-  document.body.appendChild(cv);
+
+  /* ── 粒子拟合「星辰大海」背景：划过散开 → 弹性归位 → 静止 0 CPU ── */
+  const cv=document.getElementById('starSeaCv');
+  if(!cv) return;
   const ctx=cv.getContext('2d');
-  let W=0,H=0,dpr=1,raf=0,lastT=0,lx=-999,ly=-999; const ps=[];
-  function resize(){dpr=Math.min(1.5,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
-    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(ctx)ctx.setTransform(dpr,0,0,dpr,0,0);}
-  resize(); addEventListener('resize',resize,{passive:true});
-  function draw(c,x,y,r,rot,col,al){
-    c.save();c.translate(x,y);c.rotate(rot);c.globalAlpha=al;c.fillStyle=col;c.beginPath();
-    c.moveTo(0,-r);c.quadraticCurveTo(r*.16,-r*.16,r,0);c.quadraticCurveTo(r*.16,r*.16,0,r);
-    c.quadraticCurveTo(-r*.16,r*.16,-r,0);c.quadraticCurveTo(-r*.16,-r*.16,0,-r);
-    c.closePath();c.fill();c.restore();
-  }
-  function spawn(x,y,n,v0){
-    if(off()||!ctx) return;
-    const pal=document.body.classList.contains('night')
-      ?['#A8C7FA','#C5A3FF','#F2B8B5','#FFFFFF']:['#4285F4','#9B72CB','#D96570','#8AB4F8'];
-    for(let i=0;i<n;i++){
-      const a=Math.random()*Math.PI*2, v=(v0||.6)*(.4+Math.random()*.9);
-      ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.15,r:3+Math.random()*4,
-        rot:Math.random()*Math.PI,vr:(Math.random()-.5)*.08,t0:performance.now(),
-        life:540+Math.random()*220,col:pal[(Math.random()*pal.length)|0]});
-    }
-    if(ps.length>60) ps.splice(0,ps.length-60);
-    if(!raf) raf=requestAnimationFrame(tick);
-  }
-  function tick(now){
-    raf=0; if(!ctx) return;
-    ctx.clearRect(0,0,W,H);
-    const dk=document.body.classList.contains('night');
-    for(let i=ps.length-1;i>=0;i--){
-      const p=ps[i],age=now-p.t0; if(age>=p.life){ps.splice(i,1);continue;}
-      const k=age/p.life; p.x+=p.vx;p.y+=p.vy;p.vx*=.96;p.vy*=.96;p.rot+=p.vr;
-      draw(ctx,p.x,p.y,p.r*(1-k*.35),p.rot,p.col,(1-k)*(1-k)*(dk?.72:.55));
-    }
-    if(ps.length) raf=requestAnimationFrame(tick);
-  }
-  /* 实时工程十字准星 + X/Y 坐标读数（rAF 合帧，离屏/弹层/calm 自动隐藏） */
-  const crossEl=document.getElementById('engCross');
-  const xcH=crossEl&&crossEl.querySelector('.xc-h');
-  const xcV=crossEl&&crossEl.querySelector('.xc-v');
-  const xcDot=crossEl&&crossEl.querySelector('.xc-dot');
-  const hudEl=document.getElementById('xcHud');
-  let xcRaf=0, xcPt=null;
+  let W=0,H=0,dpr=1,ps=[],raf=0,lastPx=-999,lastPy=-999,lastPt=0;
   const modalSel='#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on';
-  function hideCross(){ if(crossEl) crossEl.classList.remove('on'); }
-  function flushCross(){
-    xcRaf=0;
-    if(!crossEl||!xcPt||off()||document.querySelector(modalSel)){ hideCross(); return; }
-    const x=xcPt[0], y=xcPt[1]; xcPt=null;
-    if(xcH) xcH.style.transform='translate3d(0,'+y.toFixed(1)+'px,0)';
-    if(xcV) xcV.style.transform='translate3d('+x.toFixed(1)+'px,0,0)';
-    if(xcDot) xcDot.style.transform='translate3d('+x.toFixed(1)+'px,'+y.toFixed(1)+'px,0)';
-    if(hudEl){
-      hudEl.textContent='X:'+String(Math.round(x)).padStart(4,'0')+' Y:'+String(Math.round(y)).padStart(4,'0');
-      const hx = (x > innerWidth - 135) ? (x - 118) : (x + 14);
-      const hy = (y > innerHeight - 44) ? (y - 30) : (y + 14);
-      hudEl.style.transform='translate3d('+hx.toFixed(1)+'px,'+hy.toFixed(1)+'px,0)';
-    }
-    crossEl.classList.add('on');
+
+  function seededRand(seed){
+    let s=seed>>>0;
+    return ()=>{ s=(s*1664525+1013904223)>>>0; return s/4294967296; };
   }
+
+  function buildParticles(){
+    W=Math.max(320,innerWidth); H=Math.max(240,innerHeight);
+    dpr=Math.min(1.5,window.devicePixelRatio||1);
+    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+
+    // 离屏虚拟画布绘制「星辰大海」母图（右上星环北极星 + 星座弧 + 下方三层海浪波纹）
+    const sw=240, sh=135;
+    const offCv=document.createElement('canvas'); offCv.width=sw; offCv.height=sh;
+    const g=offCv.getContext('2d');
+    g.clearRect(0,0,sw,sh);
+    g.strokeStyle='#FFFFFF'; g.fillStyle='#FFFFFF';
+
+    // ① 右上倾斜星环（双层）
+    g.save();
+    g.translate(sw*0.77, sh*0.34);
+    g.rotate(-0.34);
+    g.lineWidth=3.0;
+    g.beginPath(); g.ellipse(0,0,46,16,0,0,Math.PI*2); g.stroke();
+    g.lineWidth=1.6;
+    g.beginPath(); g.ellipse(0,0,34,11,0,0,Math.PI*2); g.stroke();
+    g.restore();
+
+    // ② 北极星（八芒轮廓）
+    const nx=sw*0.77, ny=sh*0.34;
+    g.beginPath();
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4, r=(i%2===0)?14:4.5;
+      const px=nx+Math.cos(a)*r, py=ny+Math.sin(a)*r;
+      if(i===0) g.moveTo(px,py); else g.lineTo(px,py);
+    }
+    g.closePath(); g.fill();
+
+    // ③ 星座引导线 + 关键星点
+    const cst=[[0.14,0.24],[0.25,0.17],[0.36,0.27],[0.49,0.20],[0.61,0.29],[0.77,0.34]];
+    g.lineWidth=1.4;
+    g.beginPath();
+    cst.forEach(([cx,cy],idx)=>{ if(idx===0) g.moveTo(cx*sw,cy*sh); else g.lineTo(cx*sw,cy*sh); });
+    g.stroke();
+    cst.forEach(([cx,cy])=>{
+      g.beginPath(); g.arc(cx*sw,cy*sh,3.0,0,Math.PI*2); g.fill();
+    });
+
+    // ④ 左侧柔弯新月弧
+    g.lineWidth=2.6;
+    g.beginPath(); g.arc(sw*0.18, sh*0.36, 15, 0.7, Math.PI*1.65); g.stroke();
+
+    // ⑤ 下方三层流淌星海波浪
+    const waves=[[0.72,11,0.0,3.2],[0.80,10,1.6,2.8],[0.89,8,3.1,2.6]];
+    waves.forEach(([yf,amp,ph,lw])=>{
+      g.lineWidth=lw;
+      g.beginPath();
+      for(let x=0;x<=sw;x+=3){
+        const y=sh*yf + Math.sin(x*0.045+ph)*amp + Math.cos(x*0.021-ph)*amp*0.38;
+        if(x===0) g.moveTo(x,y); else g.lineTo(x,y);
+      }
+      g.stroke();
+    });
+
+    const data=g.getImageData(0,0,sw,sh).data;
+    const rng=seededRand(20261220);
+    const out=[];
+    const stepX=2, stepY=2;
+    for(let y=0;y<sh;y+=stepY){
+      for(let x=0;x<sw;x+=stepX){
+        const a=data[(y*sw+x)*4+3];
+        if(a<80) continue;
+        // 控制密度：星环 / 星座 / 海浪饱满清晰，总量约 850~1150 粒
+        if(rng()>0.62) continue;
+        const hx=(x + (rng()-0.5)*1.4)/sw * W;
+        const hy=(y + (rng()-0.5)*1.4)/sh * H;
+        const isGold=(y<sh*0.48 && x>sw*0.66 && rng()<0.38) || (y<sh*0.42 && x<sw*0.26 && rng()<0.30);
+        const isWave=(y>=sh*0.64);
+        out.push({
+          hx, hy, x:hx, y:hy, vx:0, vy:0,
+          r: isGold ? (1.5+rng()*1.35) : (isWave ? (1.2+rng()*1.05) : (1.1+rng()*1.1)),
+          t: isGold ? 2 : (isWave ? 1 : 0),
+          al: isGold ? (0.76+rng()*0.22) : (isWave ? (0.50+rng()*0.36) : (0.52+rng()*0.38))
+        });
+      }
+    }
+    // 补充适量均匀深空锚点星尘，营造「星辰大海」纵深
+    for(let i=0;i<110;i++){
+      const hx=rng()*W, hy=rng()*H*0.76;
+      out.push({
+        hx, hy, x:hx, y:hy, vx:0, vy:0,
+        r:0.9+rng()*1.1, t:rng()<0.22?2:0, al:0.25+rng()*0.40
+      });
+    }
+    ps=out;
+    drawFrame();
+  }
+
+  function palette(){
+    return document.body.classList.contains('night')
+      ? ['#DCEAFE','#7CC4FA','#F3D38A']   // 深空月白 / 冰蓝星潮 / 淡星金
+      : ['#5D84BD','#1B4D9C','#B07D2B'];  // 晨雾蓝灰 / 深海靛蓝 / 暖航标金
+  }
+
+  function drawFrame(){
+    ctx.clearRect(0,0,W,H);
+    const pal=palette();
+    const dk=document.body.classList.contains('night');
+    for(let i=0;i<ps.length;i++){
+      const p=ps[i];
+      ctx.globalAlpha=dk ? p.al : p.al*0.62;
+      ctx.fillStyle=pal[p.t];
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+
+  function countDisplaced(){
+    let n=0;
+    for(let i=0;i<ps.length;i++){
+      const p=ps[i];
+      if(Math.hypot(p.x-p.hx, p.y-p.hy)>0.6) n++;
+    }
+    return n;
+  }
+
+  function applyImpulse(cx, cy, radius, power){
+    if(off()||document.querySelector(modalSel)) return;
+    const R=radius||138, R2=R*R, pwr=power||8.5;
+    let hit=false;
+    for(let i=0;i<ps.length;i++){
+      const p=ps[i];
+      const dx=p.x-cx, dy=p.y-cy;
+      const d2=dx*dx+dy*dy;
+      if(d2>=R2||d2<0.01) continue;
+      const d=Math.sqrt(d2);
+      const f=(1 - d/R);
+      const push=f*f*pwr;
+      // 径向推散 + 轻微切向旋涡
+      const ux=dx/d, uy=dy/d;
+      p.vx += ux*push - uy*push*0.28;
+      p.vy += uy*push + ux*push*0.28;
+      hit=true;
+    }
+    if(hit && !raf) raf=requestAnimationFrame(tick);
+  }
+
+  function tick(){
+    raf=0;
+    let maxD=0, maxV=0;
+    for(let i=0;i<ps.length;i++){
+      const p=ps[i];
+      const dx=p.hx-p.x, dy=p.hy-p.y;
+      p.vx = (p.vx + dx*0.048) * 0.83;
+      p.vy = (p.vy + dy*0.048) * 0.83;
+      p.x += p.vx;
+      p.y += p.vy;
+      const d=Math.abs(p.hx-p.x)+Math.abs(p.hy-p.y);
+      const v=Math.abs(p.vx)+Math.abs(p.vy);
+      if(d>maxD) maxD=d;
+      if(v>maxV) maxV=v;
+    }
+    if(maxD<0.18 && maxV<0.06){
+      for(let i=0;i<ps.length;i++){ const p=ps[i]; p.x=p.hx; p.y=p.hy; p.vx=0; p.vy=0; }
+      drawFrame();
+      return; // 静止后彻底停帧，0 CPU
+    }
+    drawFrame();
+    raf=requestAnimationFrame(tick);
+  }
+
   addEventListener('pointermove',e=>{
-    if(e.pointerType==='touch') return;
-    if(!off()){
-      xcPt=[e.clientX,e.clientY];
-      if(!xcRaf) xcRaf=requestAnimationFrame(flushCross);
-    } else hideCross();
+    if(e.pointerType==='touch'||off()) return;
     const now=performance.now();
-    if(off()||Math.hypot(e.clientX-lx,e.clientY-ly)<18||now-lastT<40) return;
-    lx=e.clientX;ly=e.clientY;lastT=now;spawn(e.clientX,e.clientY,1,.5);
+    const spd=Math.min(18, Math.hypot(e.clientX-lastPx, e.clientY-lastPy) / Math.max(8, now-lastPt) * 14);
+    lastPx=e.clientX; lastPy=e.clientY; lastPt=now;
+    applyImpulse(e.clientX, e.clientY, 138, Math.max(4.5, spd*0.85));
   },{passive:true});
-  addEventListener('pointerleave',hideCross);
-  addEventListener('blur',hideCross);
-  document.addEventListener('visibilitychange',hideCross);
   addEventListener('pointerdown',e=>{
-    if(off()||e.button!==0) return;
+    if(e.button!==0||off()) return;
     if(e.target.closest&&e.target.closest('input,textarea,select')) return;
-    spawn(e.clientX,e.clientY,5,1.4);
+    applyImpulse(e.clientX, e.clientY, 165, 11.5);
   },{passive:true});
-  window.__gemPanelFx={
-    burst,
-    prismStarSVG,
-    prismCount:()=>document.querySelectorAll('.prism-star svg').length,
-    activeDust:()=>ps.length,
-    rafActive:()=>!!raf,
-    crosshair:()=>({on:crossEl?crossEl.classList.contains('on'):false,hud:hudEl?hudEl.textContent:''}),
-    veilStamps:()=>(typeof BG!=='undefined'?BG.stamps.length:-1)
-  };
+
+  // 主题切换即时重绘配色
+  new MutationObserver(()=>drawFrame()).observe(document.body,{attributes:true,attributeFilter:['class']});
+  let rzT=0;
+  addEventListener('resize',()=>{ clearTimeout(rzT); rzT=setTimeout(buildParticles,160); },{passive:true});
+
+  buildParticles();
+  window.__starSeaFx={ count:()=>ps.length, displaced:countDisplaced, rafActive:()=>!!raf, scatter:applyImpulse };
 })();
-</script></body></html>
+</script>
+<script src="/helena_pet.js" defer></script>
+</body></html>
