@@ -1,19 +1,18 @@
 # -*- coding: utf-8 -*-
-"""panel_live_probe.py — 控制台 2026-12-17 首屏验收（闸已拆：旧五步与实时更新并存）。
+"""panel_live_probe.py — 控制台 2026-12-20 一体化工作台验收（清透樱海 + 第 1 步内嵌实时更新）。
 
-背景：安全总闸已于 2026-12-17 拆除（SAFE_SCOPE_BLOCKED=false / SAFE_UPDATE_SCOPE_READY=True），
-旧五步流水线恢复写入，首屏回到 #mainNow；「实时更新」仍在顶栏 #bLive。
-本探针只判页面自己声称的东西（DOM / computed style / 事件结果）：
-
-  A. 闸已拆：body 不带 oldflow-off；旧主屏 #mainNow 与步骤栏 #stepsbar 可见；
-  B. **两层主屏不得同时可见**（#mainNow 与 #liveLanding 互斥）——
-     这是拆闸当天真实出过的事故：.now 带 display:flex!important，
-     压过 #liveLanding{display:none}，两层文字叠在一起；
-  B2. **旧拉包死按钮已清除**：第 1 步主按钮指向「实时更新」，
-     页面上不许再有「拉进本地」（旧 st_pull 签字后必然判红）；
-  C. 实时更新在场：顶栏 #bLive 可见；点它能弹出 #liveBox（标题「实时更新」），
-     #liveCheck / #liveSerial 可见；关闭后不再自动弹回；
-  D. 全程无 JS 异常。
+判据（DOM / computed style / 事件结果）：
+  A. 闸已拆：body 不带 oldflow-off；横向 5 步总流程条 #stepsbar 可见；#liveLanding 不可见；
+  B. 第 1 步内嵌实时更新：点顶栏 #bLive（或步骤条第 1 步）→ #liveBox 内嵌可见、
+     #mainNow 隐藏（严禁两层叠加），#livePreflightBar / #liveTitle / #liveCheck /
+     #liveSerial 及暂存恢复/中断恢复/继续合成最近批次节点均在场；
+  C. 无缝切到第 2~5 步：点第 3 步节点 → #mainNow 可见、#liveBox 隐藏（互斥），
+     且页面无「拉进本地」旧死按钮；切回第 1 步又回到内嵌实时更新；
+  D. 顶栏精简 + 盘面管理上顶栏：#bClean / #bMore 可见，低频入口默认收起、点开可见；
+     #cleanmodal 能开能收；
+  E. 运行中文案（WF-94）：等待首阶段显示「准备中」、有阶段名显示中文短名、不露原始 argv key；
+  F. 昼/夜切换（#bSea）无异常；
+  G. 全程无 JS 异常。
 
 用法: py -3 scripts/diag/panel_live_probe.py --port 8790 [--cdp 8891] [--win 1600,1000]
 退出码: 0 全绿；1 有判红（逐条打印）。
@@ -49,7 +48,7 @@ def main():
     a = ap.parse_args()
     win = tuple(int(x) for x in a.win.split(','))
     os.makedirs(OUT, exist_ok=True)
-    pp.OUT = OUT                 # Pg 的截图/临时 profile 跟着走（Pg.shot 读的是 pp.OUT）
+    pp.OUT = OUT
     pp.FAILS.clear()
     pp.start_panel(a.port)
     url = f'http://127.0.0.1:{a.port}/'
@@ -68,58 +67,45 @@ def main():
         if not loaded:
             pp.chk('全程无 JS 异常', not pg.exc, '; '.join(str(x) for x in pg.exc[:3]))
             return 1
-        time.sleep(0.8)                     # 等首帧与任何 150ms 定时器
+        time.sleep(0.8)
 
-        # ── A. 闸已拆 ────────────────────────────────────────────────
+        # ── A. 统一工作台骨架 ────────────────────────────────────────
         pp.chk('闸已拆：body 不带 oldflow-off',
                not bool(pg.ev("document.body.classList.contains('oldflow-off')")))
-        pp.chk('旧主屏 #mainNow 可见', vis(pg, '#mainNow') is True, str(vis(pg, '#mainNow')))
-        pp.chk('旧步骤栏 #stepsbar 可见', vis(pg, '#stepsbar') is True, str(vis(pg, '#stepsbar')))
-
-        # ── B. 两层主屏互斥（拆闸当天的事故回归线） ──────────────────
-        pp.chk('实时更新落地页 #liveLanding 不可见（不得与 #mainNow 叠加）',
+        pp.chk('横向 5 步总流程条 #stepsbar 可见', vis(pg, '#stepsbar') is True, str(vis(pg, '#stepsbar')))
+        steps_n = pg.ev("document.querySelectorAll('#stepsbar .snode').length")
+        pp.chk('总流程条含 5 个步骤节点', steps_n == 5, f'count={steps_n}')
+        pp.chk('备用落地页 #liveLanding 不可见',
                vis(pg, '#liveLanding') is False, str(vis(pg, '#liveLanding')))
-        pp.chk('#mainNow 与 #liveLanding 不同时可见',
-               not (vis(pg, '#mainNow') is True and vis(pg, '#liveLanding') is True),
-               f"mainNow={vis(pg, '#mainNow')} liveLanding={vis(pg, '#liveLanding')}")
-        pp.chk('首屏不自动弹出 #liveBox',
-               not bool(pg.ev("document.getElementById('liveBox').open")),
-               str(pg.ev("document.getElementById('liveBox').open")))
+        bar_row = pg.ev("""(()=>{
+          const ns=[...document.querySelectorAll('#stepsbar .snode')];
+          if(ns.length<2) return false;
+          const ys=ns.map(n=>Math.round(n.getBoundingClientRect().top));
+          return Math.max(...ys)-Math.min(...ys)<=8;
+        })()""")
+        pp.chk('5 个步骤节点横向排成一行', bool(bar_row), str(bar_row))
+        pp.chk('#mainNow 与 #liveBox 严格互斥（首屏不叠加）',
+               vis(pg, '#mainNow') != vis(pg, '#liveBox'),
+               f"mainNow={vis(pg, '#mainNow')} liveBox={vis(pg, '#liveBox')}")
 
-        # ── B2. 旧拉包死按钮已清除（2026-12-17 用户实测） ──────────────
-        # 第 1 步主按钮必须指向「实时更新」，且页面上不许再出现「拉进本地」
-        # （旧 st_pull 签字后必然判红，是个点了必失败的死按钮）。
-        cta = pg.ev("(()=>{const b=[...document.querySelectorAll('#mainNow button')]"
-                    ".filter(x=>x.offsetParent!==null).map(x=>x.textContent.trim());"
-                    "return JSON.stringify(b)})()") or '[]'
-        ctas = json.loads(cta)
-        pp.chk('第 1 步主按钮指向「实时更新」', any('实时更新' in t for t in ctas), cta)
-        pp.chk('页面上没有「拉进本地」死按钮', not any('拉进本地' in t for t in ctas), cta)
-        pp.chk('页面上没有「看设备上多了什么」等旧拉包入口',
-               not any('设备上多了什么' in t or '拉包' in t for t in ctas), cta)
-        # 同屏不许有多个同义预检按钮（2026-12-17 用户截图：卡点 1 个 + 主区 2 个）
-        pre_n = sum(1 for t in ctas if '预检' in t or '先查一遍' in t)
-        pp.chk('同屏只有一个预检入口（不许重复摆同义按钮）', pre_n <= 1, f'预检按钮 {pre_n} 个 :: {cta}')
-        pp.chk('第 1 步名称已改为「确认输入在位」',
-               '确认输入在位' in (pg.ev("document.getElementById('ask').textContent") or '')
-               or '确认输入在位' in (pg.ev("document.getElementById('railCur').textContent") or '')
-               or '确认输入在位' in (pg.ev("document.getElementById('stepsbar').textContent") or ''),
-               str(pg.ev("document.getElementById('stepsbar').textContent") or '')[:160])
-        pg.shot('main_now.png')
-
-        # ── C. 实时更新在场 ──────────────────────────────────────────
+        # ── B. 第 1 步内嵌实时更新 ────────────────────────────────────
         pp.chk('顶栏「实时更新」#bLive 可见', vis(pg, '#bLive') is True, str(vis(pg, '#bLive')))
         pg.ev("document.getElementById('bLive').click()")
         time.sleep(0.4)
-        pp.chk('点顶栏入口能弹出 #liveBox',
-               bool(pg.ev("document.getElementById('liveBox').open")),
-               str(pg.ev("document.getElementById('liveBox').open")))
-        pp.chk('弹窗标题是「实时更新」',
+        pp.chk('#liveBox 已是内嵌 section（不是 <dialog> 弹窗）',
+               pg.ev("document.getElementById('liveBox').tagName") == 'SECTION',
+               str(pg.ev("document.getElementById('liveBox').tagName")))
+        pp.chk('点 #bLive 后 #liveBox 内嵌可见', vis(pg, '#liveBox') is True, str(vis(pg, '#liveBox')))
+        pp.chk('第 1 步时 #mainNow 隐藏（不得两层叠加）',
+               vis(pg, '#mainNow') is False, str(vis(pg, '#mainNow')))
+        pp.chk('第 1 步顶部本地预检状态条 #livePreflightBar 可见',
+               vis(pg, '#livePreflightBar') is True, str(vis(pg, '#livePreflightBar')))
+        pp.chk('实时更新标题是「实时更新」',
                (pg.ev("document.getElementById('liveTitle').textContent") or '').strip() == '实时更新',
                str(pg.ev("document.getElementById('liveTitle').textContent")))
-        pp.chk('弹窗里「检查更新」主按钮可见', vis(pg, '#liveCheck') is True, str(vis(pg, '#liveCheck')))
-        pp.chk('弹窗里「模拟器地址」输入可见', vis(pg, '#liveSerial') is True, str(vis(pg, '#liveSerial')))
-        # 2026-12-18：中断恢复/旧备份管理入口必须在场（无残留时横幅隐藏但节点存在）
+        pp.chk('内嵌工作台「检查更新」主按钮可见', vis(pg, '#liveCheck') is True, str(vis(pg, '#liveCheck')))
+        pp.chk('内嵌工作台「模拟器地址」输入节点在场',
+               bool(pg.ev("!!document.getElementById('liveSerial')")))
         pp.chk('实时更新含暂存恢复/中断提示/继续合成最近批次节点',
                all(bool(pg.ev(f"!!document.getElementById({json.dumps(i)})"))
                    for i in ('liveRecover', 'liveInterrupted', 'liveResume', 'liveDiscard',
@@ -127,15 +113,34 @@ def main():
                str([pg.ev(f"!!document.getElementById({json.dumps(i)})")
                     for i in ('liveRecover', 'liveInterrupted', 'liveResume', 'liveDiscard',
                               'liveComposeRecent', 'liveRecoverTx')]))
-        pg.shot('live_open.png')
-        pg.ev("document.getElementById('liveClose').click()")
-        time.sleep(0.4)
-        pp.chk('点关闭后弹窗收起', not bool(pg.ev("document.getElementById('liveBox').open")))
-        pp.chk('关闭后仍停在旧主屏（不落回落地页）',
-               vis(pg, '#mainNow') is True and vis(pg, '#liveLanding') is False,
-               f"mainNow={vis(pg, '#mainNow')} liveLanding={vis(pg, '#liveLanding')}")
+        s1_label = (pg.ev("document.querySelector('#stepsbar .snode[data-step=\"1\"] label').textContent") or '').strip()
+        pp.chk('第 1 步节点名称为「拉取与核对」', s1_label == '拉取与核对', s1_label)
+        pg.shot('step1_live_day.png')
 
-        # ── C2. 顶栏精简 + 盘面管理上顶栏（2026-12-18） ──────────────
+        # ── B2. 夜间主题（星夜樱海） ──────────────────────────────────
+        pg.ev("document.getElementById('bSea').click()")
+        time.sleep(0.35)
+        pp.chk('星夜模式 body.night 已生效',
+               bool(pg.ev("document.body.classList.contains('night')")))
+        pg.shot('step1_live_night.png')
+        pg.ev("document.getElementById('bSea').click()")
+        time.sleep(0.25)
+
+        # ── C. 无缝切到第 3 步（合成与导出） ──────────────────────────
+        pg.ev("document.querySelector('#stepsbar .snode[data-step=\"3\"]').click()")
+        time.sleep(0.4)
+        pp.chk('切到第 3 步后 #mainNow 可见', vis(pg, '#mainNow') is True, str(vis(pg, '#mainNow')))
+        pp.chk('切到第 3 步后 #liveBox 隐藏（互斥）', vis(pg, '#liveBox') is False, str(vis(pg, '#liveBox')))
+        cta = pg.ev("(()=>{const b=[...document.querySelectorAll('#mainNow button')]"
+                    ".filter(x=>x.offsetParent!==null).map(x=>x.textContent.trim());"
+                    "return JSON.stringify(b)})()") or '[]'
+        ctas = json.loads(cta)
+        pp.chk('页面上没有「拉进本地」死按钮', not any('拉进本地' in t for t in ctas), cta)
+        pp.chk('页面上没有「设备上多了什么」旧拉包入口',
+               not any('设备上多了什么' in t or '拉包' in t for t in ctas), cta)
+        pg.shot('step3_compose_day.png')
+
+        # ── C2. 顶栏精简 + 盘面管理上顶栏 ─────────────────────────────
         pp.chk('顶栏「盘面管理」#bClean 可见', vis(pg, '#bClean') is True, str(vis(pg, '#bClean')))
         pp.chk('顶栏「更多」#bMore 可见', vis(pg, '#bMore') is True, str(vis(pg, '#bMore')))
         pp.chk('低频入口默认收在「更多」里（自检/差异预览/背景标注不可见）',
@@ -160,7 +165,7 @@ def main():
         pp.chk('清理中心能收起',
                not bool(pg.ev("document.getElementById('cleanmodal').classList.contains('on')")))
 
-        # ── C3. 运行中文案（2026-12-18 用户截图：原始 deps,meta 串糊成三行大字）──
+        # ── C3. 运行中文案（WF-94） ───────────────────────────────────
         def mock_running(stage, title, done):
             js = r"""
               (async()=>{
@@ -225,11 +230,11 @@ def main():
         pg.close()
     print('\n截图: ' + os.path.relpath(OUT, pp.ROOT))
     if pp.FAILS:
-        print(f'\n[FAIL] {len(pp.FAILS)} 条首屏判据判红：')
+        print(f'\n[FAIL] {len(pp.FAILS)} 条判据判红：')
         for x in pp.FAILS:
             print('  - ' + x)
         return 1
-    print('\n[PASS] 控制台首屏判据全绿（闸已拆 · 两层主屏不叠加 · 实时更新可开）')
+    print('\n[PASS] 一体化工作台判据全绿（清透樱海 · 内嵌实时更新 · 无缝五步切换）')
     return 0
 
 

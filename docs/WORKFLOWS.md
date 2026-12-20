@@ -6348,3 +6348,24 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 **涉及文件**：`ledger/degradation.json`、`docs/TROUBLESHOOTING.md §265`、`PROJECT_STATUS.md`。
 
 **验证**：`check_degradation.py --selftest` 全绿；`--write` 后复跑 `[OK] 无新增降级`；`audio`（909 包复用、0 失败）/ `bgm`（7 首）/ `cg` 7/7 全绿；随后 `derive` / `labels` / `regress` 全绿（2 分 43 秒，`regress` 跳过全库 hit_verify；日志 `.diag/pipeline/panel/derive_labels_regress_after_audio.log`）。
+
+### WF-97: 控制台一体化工作台 + 全套 UI 换装「清透樱海」（2026-12-20）
+
+**判据**：
+- 更新控制台取消独立的 `<dialog id="liveBox">` 全屏弹窗，将「实时更新」内嵌为 `<section id="liveBox" class="live-inline">` 作为统一工作台第 1 步；顶栏正下方为全宽横向 5 步总流程条 `#stepsbar`（`01 拉取与核对` → `05 签字换入`），第 1 步与第 2~5 步共用同一主舞台且严格互斥（`#liveBox` 与 `#mainNow` 不得同时可见）。
+- 全部前端（控制台 + 资产馆 / 背景库 / 音乐库 / CG 导出）统一升级为「清透樱海」昼/夜双主题（晴空天海蓝 `#2589F5` / 淡樱粉 `#E85A8B` / 轻盈玻璃 / 现代无衬线），保留全部原有后端 API、DOM ID 与探针不变式。
+- 回归全绿：`check_page_js.py`、`panel_live_probe.py --port 8790`（34 条）、`bg_page_probe.py`（昼 7.57:1 / 夜 9.58:1）、`bgm_page_probe.py`（零玻璃 + 昼 8.56:1 / 夜 9.25:1）、`gallery_fold_probe.py`（四页 + 390px 窄屏）、`favorites_probe.py`（六组全过）、`gallery_page_shots.py`（6 张昼夜截图 0 报错）。
+
+**做法**：
+- `scripts/panel_page.html`：将 `#liveBox` 迁入 `.app` 改为内嵌 `<section>`，顶部加 `#livePreflightBar` 显示预检与过期快捷跳转，`.app` 改单列纵向网格；`render()` 统一控制 `showInlineLive = (step === 1 && !S.running)` 并联动 `#bLive.active`；`launchCompose()` 成功后直接切至第 3 步；末尾追加清透樱海昼夜 CSS 覆盖层并升级 SVG 氛围背景（保留原存储 key）。
+- `gallery_src/theme.css`：重写共享 token（昼/夜配色、现代无衬线、圆角、水面 `--w-*` 与共享控件）。
+- `gallery_src/index.html`、`gallery_src/backgrounds.html`、`gallery_src/bgm_chart.css`、`gallery_src/cg_export.html`：替换各自末尾视觉覆盖块，严守 `index` 静止 `.card` 零 `transform`、`bgm` 全页零 `backdrop-filter` + `.row` 实色底 + `.chartlayer` 渐变 + `.chartbg` 底图。
+
+**踩坑记录**：
+1. `#liveBox[hidden]` 必须放在 `#liveBox.live-inline{display:flex!important}` 之后并显式提高权重（`#liveBox.live-inline[hidden],#mainNow.now[hidden]`），否则切到第 3 步时 `#liveBox` 仍会渲染在 `#mainNow` 后方（见 §266）。
+2. Paper Runbook 遗留的 `.snode.on label{background-size:100% 1px}`、`.snode:first-of-type{border-top:0!important}`、`.snode:last-of-type{border-bottom:0!important}` 和 `.snode .sfill` 旧网格行号会污染横向步骤条卡片，需在新覆盖层显式重置。
+3. 本机环境中 `python` 为 Python 3.11，`py -3` 不可用；探针脚本涉及本地端口绑定与 Chrome CDP 时需脱离沙箱执行。
+
+**涉及文件**：`scripts/panel_page.html`、`scripts/diag/panel_live_probe.py`、`gallery_src/theme.css`、`gallery_src/index.html`、`gallery_src/backgrounds.html`、`gallery_src/bgm_chart.css`、`gallery_src/cg_export.html`、`PROJECT_STATUS.md`、`docs/WORKFLOWS.md`、`docs/TROUBLESHOOTING.md`。
+
+**验证**：上述五套探针 + `check_page_js.py` + `check_diag_hygiene.py` 全部退出码 0；实机截图 `.diag/panel_live/{step1_live_day,step1_live_night,step3_compose_day,running_ui}.png` 与 `.diag/ui_fold/sakura_{index,backgrounds,bgm}_{light,dark}.png` 已目视复核。

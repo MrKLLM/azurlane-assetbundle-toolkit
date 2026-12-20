@@ -13700,3 +13700,20 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **踩坑**：不要把 `no-row` 放宽成忽略 `cg_*` 或全部 `source=unresolved`（会吞掉配置表陈旧的新船真缺行）；这是人工核语义后的单条基线收紧，下一轮基线已含 198 条，新的 no-row 仍会红。
 
 **涉及文件**：`ledger/degradation.json`、`docs/WORKFLOWS.md WF-96`、`PROJECT_STATUS.md`。
+
+## §266 控制台弹窗改内嵌互斥优先级与全套清透樱海适配（2026-12-20）
+
+**现象**：
+1. 首轮将 `#liveBox` 由 `<dialog>` 改为第 1 步内嵌 `<section>` 后，`panel_live_probe.py` 有 2 条互斥断言失败（`#mainNow 与 #liveBox 严格互斥` / `切到第 3 步后 #liveBox 隐藏`）：第 3 步截图里 `#liveBox` 仍半透叠在 `#mainNow` 卡片背后。
+2. 横向 5 步总流程条中，激活节点（`.snode.on`）的标题下残留一条拉满列宽的细横线，首/末节点边框被旧规则切边，运行中航行条与下方 `.ask` 大字贴得太近。
+
+**根因**：
+1. 旧 `#liveBox[hidden]{display:none!important}` 写在 `#liveBox.live-inline{display:flex!important}` 之前，且选择器权重低于后者，导致 HTML `hidden` 属性被覆盖。
+2. Paper Runbook 遗留规则 `.snode.on label{background-size:100% 1px}`（悬停/选中下划线）、`.snode:first-of-type{border-top:0!important}`、`.snode:last-of-type{border-bottom:0!important}` 及 `.steps .track` 垂直/居中定位未在新层完整复位。
+
+**修法**：
+1. 在 `scripts/panel_page.html` 的 `</style>` 紧前追加高权重置底规则：`#liveBox.live-inline[hidden],#mainNow.now[hidden],#liveLanding{display:none!important}`。
+2. 将 `#stepsbar .track` 贴底（`bottom:0;top:auto;height:2.5px`），显式重置 `.snode:first-of-type,.snode:last-of-type` 四边、`#stepsbar .snode.on label{background:none!important}` 与 `.sfill/.sdots` 网格定位，并给 `.gauge` 补 `margin:14px 0 22px!important`。
+3. 音乐库换装「清透樱海」时严守既有四条不变式：全页零 `backdrop-filter`、`.row` 显式实色底（昼 `rgb(250,253,255)` / 夜 `rgb(22,32,56)`）、`.chartlayer` 保留渐变、`.chartbg` 保留 `bgm_chart_bg.webp`。
+
+**涉及文件**：`scripts/panel_page.html`、`scripts/diag/panel_live_probe.py`、`gallery_src/{theme.css,index.html,backgrounds.html,bgm_chart.css,cg_export.html}`、`docs/WORKFLOWS.md WF-97`。

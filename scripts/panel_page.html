@@ -1882,12 +1882,733 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
 .lv-notice-actions{display:flex;gap:13px;flex:none;align-items:center}
 .lv-notice .lv-link{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){#liveBox *{scroll-behavior:auto!important}}
+
+/* ══════════════════════════════════════════════════════════════════════
+   2026-12-20 · 清透樱海工作台（Sakura Ocean Unified）
+   晴空天海蓝 + 淡樱粉轻盈玻璃 + 现代无衬线 + 一体化横向 5 步工作台。
+   保留所有既有变量名、DOM ID 与状态语义，仅做一体化布局与美术换新。
+   ══════════════════════════════════════════════════════════════════════ */
+:root{
+  --paper:#EEF6FF; --paper-2:#E4F0FC; --paper-3:#FFFFFF;
+  --surface-glass:rgba(255,255,255,.80);
+  --surface-glass-strong:rgba(255,255,255,.92);
+  --surface-soft:rgba(236,245,255,.76);
+  --ink:#1B2845; --ink-2:#4A5D7E; --ink-3:#6B7F9E; --ink-4:#95A6C2;
+  --rule:rgba(82,140,210,.20); --rule-2:rgba(82,140,210,.36);
+  --accent:#2589F5; --accent-d:#1665C1; --accent-l:#E6F2FF;
+  --sakura:#E85A8B; --sakura-d:#B83566; --sakura-l:#FDEBF2;
+  --moss:#1E9E76; --moss-l:#E3F7F0;
+  --ochre:#D48817; --ochre-l:#FFF4DF;
+  --teal:#1B9CD8; --teal-l:#E3F5FD;
+  --fail:#E1496B;
+
+  --abyss:var(--paper); --deep:var(--paper); --pane:var(--surface-glass-strong);
+  --card:var(--surface-glass); --raise:#F4F9FF; --head:rgba(255,255,255,.74);
+  --line:var(--rule); --line2:var(--rule-2); --line3:rgba(37,137,245,.48);
+  --txt:var(--ink); --txt2:var(--ink-2); --dim:var(--ink-3); --dim2:var(--ink-4);
+  --idle:var(--ink-3); --pass:var(--moss); --await:var(--ochre); --run:var(--teal);
+  --brand:var(--accent); --brand-hi:var(--accent-d); --pop:var(--sakura);
+
+  --fd:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+  --fb:"Microsoft YaHei UI","PingFang SC","Segoe UI",system-ui,sans-serif;
+  --fm:"Cascadia Mono","Consolas",ui-monospace,monospace;
+  --font-display:var(--fd); --font-ui:var(--fb); --font-mono:var(--fm);
+  --r-tag:6px; --r-chip:999px; --r-ctl:10px; --r-card:16px; --r-pill:999px;
+  --sh-glass:0 12px 34px -18px rgba(37,137,245,.24),0 2px 8px -4px rgba(232,90,139,.10);
+  --sh-float:0 18px 46px -20px rgba(27,40,69,.22);
+  --grad-cta:linear-gradient(135deg,#2589F5 0%,#46A6FF 66%,#F079A8 100%);
+  --grad-cta-hover:linear-gradient(135deg,#1A78E6 0%,#3598FA 62%,#E85A8B 100%);
+  --bg-page:
+    radial-gradient(62% 52% at 10% 8%,rgba(147,210,255,.36),transparent 70%),
+    radial-gradient(54% 48% at 92% 90%,rgba(255,194,220,.38),transparent 72%),
+    linear-gradient(155deg,#EAF4FF 0%,#F4F8FF 48%,#FDF0F6 100%);
+  --gutter:clamp(16px,2.4vw,32px);
+}
+body.night{
+  --paper:#0E1526; --paper-2:#152038; --paper-3:#162038;
+  --surface-glass:rgba(22,32,56,.80);
+  --surface-glass-strong:rgba(24,35,60,.94);
+  --surface-soft:rgba(28,42,72,.78);
+  --ink:#EDF4FF; --ink-2:#B3C5E2; --ink-3:#7F96BA; --ink-4:#5B7296;
+  --rule:rgba(132,184,255,.18); --rule-2:rgba(132,184,255,.34);
+  --accent:#5BB4FF; --accent-d:#8ACEFF; --accent-l:#193152;
+  --sakura:#FF7BA9; --sakura-d:#FFA3C4; --sakura-l:#381F33;
+  --moss:#4FD8A8; --moss-l:#15362C;
+  --ochre:#F5C25C; --ochre-l:#332A16;
+  --teal:#58CEF5; --teal-l:#133242;
+  --fail:#FF6E8E;
+  --abyss:var(--paper); --deep:var(--paper); --pane:var(--surface-glass-strong);
+  --card:var(--surface-glass); --raise:#1F2F52; --head:rgba(16,24,44,.78);
+  --sh-glass:0 16px 40px -20px rgba(0,0,0,.55);
+  --sh-float:0 22px 54px -22px rgba(0,0,0,.68);
+  --grad-cta:linear-gradient(135deg,#399BFF 0%,#5BB4FF 60%,#FF7BA9 100%);
+  --grad-cta-hover:linear-gradient(135deg,#4FA8FF 0%,#77C4FF 56%,#FF91B8 100%);
+  --bg-page:
+    radial-gradient(62% 52% at 12% 10%,rgba(46,120,210,.26),transparent 70%),
+    radial-gradient(54% 48% at 90% 88%,rgba(196,82,138,.22),transparent 72%),
+    linear-gradient(155deg,#0C1324 0%,#121C35 52%,#1D1833 100%);
+}
+
+body{
+  background:var(--bg-page)!important;
+  color:var(--ink)!important;
+  font-family:var(--font-ui)!important;
+}
+#bgveil{opacity:.42!important}
+#bggrid{opacity:.28!important}
+#bggrain{opacity:.14!important}
+::selection{background:var(--sakura);color:#fff}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 32%,transparent);border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--accent) 52%,transparent)}
+
+/* ── 一体化骨架：顶栏 → 横向 5 步总流程条 → 警告带 → 100% 宽度主工作区 → 运行条 ── */
+.app{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto auto auto minmax(0,1fr) auto!important;
+  grid-template-areas:"head" "steps" "warn" "now" "run"!important;
+  height:100vh!important;
+  min-height:0!important;
+}
+
+/* ── 顶栏：清透玻璃 ── */
+header{
+  background:var(--head)!important;
+  backdrop-filter:blur(16px)!important;
+  -webkit-backdrop-filter:blur(16px)!important;
+  border-bottom:1px solid var(--rule)!important;
+  box-shadow:0 6px 24px -18px rgba(37,137,245,.28)!important;
+  padding:11px var(--gutter)!important;
+  gap:16px!important;
+}
+.brand{gap:11px!important}
+.brand-emblem{width:34px;height:34px;flex:none;filter:drop-shadow(0 4px 10px rgba(37,137,245,.18))}
+.brand h1{
+  font:700 18px/1.2 var(--font-display)!important;
+  letter-spacing:.04em!important;
+  background:linear-gradient(100deg,var(--ink) 0%,var(--accent-d) 68%,var(--sakura-d) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent!important;
+}
+body.night .brand h1{
+  background:linear-gradient(100deg,#FFFFFF 0%,var(--accent-d) 65%,var(--sakura-d) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent!important;
+}
+.brand p{
+  margin:2px 0 0!important;
+  font:600 9px/1 var(--font-mono)!important;
+  letter-spacing:.18em!important;
+  color:var(--ink-3)!important;
+}
+.act{gap:6px!important;margin-left:auto!important;align-items:center!important}
+header .act button{
+  background:var(--surface-glass)!important;
+  border:1px solid var(--rule)!important;
+  border-radius:999px!important;
+  padding:6px 13px!important;
+  margin-left:0!important;
+  font:600 12px/1.2 var(--font-ui)!important;
+  letter-spacing:.01em!important;
+  color:var(--ink-2)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55)!important;
+  transition:border-color .18s var(--ez),background .18s var(--ez),color .18s var(--ez),box-shadow .18s var(--ez)!important;
+}
+body.night header .act button{box-shadow:inset 0 1px 0 rgba(255,255,255,.08)!important}
+header .act button:hover{
+  color:var(--accent-d)!important;
+  border-color:var(--accent)!important;
+  background:var(--accent-l)!important;
+}
+header .act button#bLive.active{
+  background:linear-gradient(135deg,var(--accent-l),var(--sakura-l))!important;
+  border-color:color-mix(in srgb,var(--accent) 48%,var(--sakura) 32%)!important;
+  color:var(--accent-d)!important;
+  box-shadow:0 4px 12px -6px rgba(37,137,245,.36)!important;
+}
+header .act button#bHelp{
+  background:var(--accent-l)!important;
+  border-color:color-mix(in srgb,var(--accent) 30%,transparent)!important;
+  color:var(--accent-d)!important;
+}
+header .act #bSea.on::before{background:var(--sakura)!important;border-radius:50%!important;width:6px!important;height:6px!important}
+header .kbd{
+  border-left:1px solid var(--rule)!important;
+  padding:2px 0 2px 12px!important;
+  margin-left:6px!important;
+  font:500 10.5px/1.4 var(--font-mono)!important;
+  color:var(--ink-3)!important;
+}
+.act .moremenu{
+  top:calc(100% + 8px)!important;
+  min-width:152px!important;
+  padding:6px!important;
+  border-radius:14px!important;
+  border:1px solid var(--rule-2)!important;
+  background:var(--surface-glass-strong)!important;
+  backdrop-filter:blur(16px)!important;
+  -webkit-backdrop-filter:blur(16px)!important;
+  box-shadow:var(--sh-float)!important;
+}
+header .act .moremenu button{
+  border-radius:9px!important;
+  border:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  padding:8px 12px!important;
+  font:500 12.5px/1.3 var(--font-ui)!important;
+  color:var(--ink-2)!important;
+}
+header .act .moremenu button:hover{
+  background:var(--accent-l)!important;
+  color:var(--accent-d)!important;
+}
+
+/* ── 横向 5 步总流程条：把旧右侧 340px 栏改成顶栏正下方的全宽导航带 ── */
+#stepsbar.steps{
+  position:relative!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:10px!important;
+  width:100%!important;
+  max-width:none!important;
+  margin:0!important;
+  padding:10px var(--gutter)!important;
+  border:0!important;
+  border-bottom:1px solid var(--rule)!important;
+  border-radius:0!important;
+  background:var(--surface-soft)!important;
+  backdrop-filter:blur(12px)!important;
+  -webkit-backdrop-filter:blur(12px)!important;
+  box-shadow:none!important;
+  overflow-x:auto!important;
+  scrollbar-width:none;
+}
+#stepsbar .rail-hd{
+  flex:0 0 auto!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;
+  padding:0 14px 0 0!important;margin:0 4px 0 0!important;
+  border:0!important;border-right:1px solid var(--rule)!important;
+}
+#stepsbar .rail-hd span{font:700 9px/1.2 var(--font-mono)!important;letter-spacing:.18em!important;color:var(--sakura-d)!important}
+#stepsbar .rail-hd b{font:600 12px/1.2 var(--font-ui)!important;color:var(--ink)!important}
+#stepsbar .rail-ft{
+  flex:0 0 auto!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:2px!important;
+  padding:0 0 0 14px!important;margin:0 0 0 4px!important;
+  border:0!important;border-left:1px solid var(--rule)!important;
+  font:500 10px/1.2 var(--font-mono)!important;color:var(--ink-3)!important;white-space:nowrap;
+}
+#stepsbar .track{
+  position:absolute!important;
+  left:0!important;
+  right:0!important;
+  top:auto!important;bottom:0!important;
+  height:2.5px!important;width:auto!important;
+  transform:none!important;
+  background:color-mix(in srgb,var(--accent) 12%,transparent)!important;
+  border-radius:0!important;
+  pointer-events:none!important;
+  z-index:2!important;
+}
+#stepsbar .track .fill{
+  position:absolute!important;left:0!important;top:0!important;height:100%!important;
+  border-radius:0 999px 999px 0!important;
+  background:linear-gradient(90deg,var(--accent),var(--sakura))!important;
+}
+#stepsbar .snode{
+  position:relative!important;z-index:1!important;
+  flex:1 1 0!important;min-width:128px!important;
+  display:grid!important;
+  grid-template-columns:auto 1fr auto!important;
+  grid-template-rows:auto auto!important;
+  align-items:center!important;
+  column-gap:8px!important;row-gap:4px!important;
+  padding:8px 12px!important;
+  border:1px solid var(--rule)!important;
+  border-radius:12px!important;
+  background:var(--surface-glass-strong)!important;
+  box-shadow:0 2px 10px -8px rgba(37,137,245,.25)!important;
+  text-align:left!important;
+  transition:border-color .18s var(--ez),background .18s var(--ez),box-shadow .18s var(--ez),transform .18s var(--ez)!important;
+}
+#stepsbar .snode:first-of-type,#stepsbar .snode:last-of-type{border:1px solid var(--rule)!important}
+#stepsbar .snode.cur .cnt::before{border-radius:50%!important;background:var(--sakura)!important}
+#stepsbar .snode::before{font:700 11px/1 var(--font-mono)!important;color:var(--ink-3)!important;margin-top:0!important}
+#stepsbar .snode.on::before{color:var(--accent)!important}
+#stepsbar .snode.on label{background:none!important}
+#stepsbar .snode .sfill{grid-column:3!important;grid-row:2!important;width:44px!important;height:3px!important;margin-top:0!important;border-radius:999px!important}
+#stepsbar .snode .sdots{grid-column:1/3!important;grid-row:2!important;display:flex!important;gap:3px!important;align-items:center!important;margin:0!important}
+#stepsbar .snode:hover{
+  border-color:color-mix(in srgb,var(--accent) 55%,var(--rule))!important;
+  background:var(--surface-glass-strong)!important;
+  transform:translateY(-1px);
+}
+#stepsbar .snode.on{
+  background:var(--surface-glass-strong)!important;
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent),0 8px 20px -12px rgba(37,137,245,.38)!important;
+}
+#stepsbar .snode.cur:not(.on){
+  border-color:color-mix(in srgb,var(--sakura) 55%,var(--rule))!important;
+}
+#stepsbar .snode .bead{
+  grid-column:1;grid-row:1;
+  width:10px!important;height:10px!important;border-radius:50%!important;
+  border:2px solid var(--rule-2)!important;background:var(--paper-3)!important;
+  margin:0!important;
+}
+#stepsbar .snode.on .bead{background:var(--accent)!important;border-color:var(--accent)!important}
+#stepsbar .snode.done .bead{background:var(--pass)!important;border-color:var(--pass)!important}
+#stepsbar .snode.fail .bead{background:var(--fail)!important;border-color:var(--fail)!important}
+#stepsbar .snode.await .bead{background:var(--await)!important;border-color:var(--await)!important}
+#stepsbar .snode.run .bead{background:var(--run)!important;border-color:var(--run)!important}
+#stepsbar .snode label{
+  grid-column:2;grid-row:1;
+  font:600 13px/1.2 var(--font-ui)!important;color:var(--ink-2)!important;
+  white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;
+  margin:0!important;letter-spacing:.01em!important;
+}
+#stepsbar .snode.on label{color:var(--ink)!important}
+#stepsbar .snode .cnt{
+  grid-column:3;grid-row:1;
+  font:600 10.5px/1 var(--font-mono)!important;color:var(--ink-3)!important;
+  margin:0!important;
+}
+#stepsbar .snode .sdots{
+  grid-column:1/3;grid-row:2;
+  display:flex!important;gap:3px!important;align-items:center!important;margin:0!important;
+}
+#stepsbar .snode .dot{
+  width:6px!important;height:6px!important;border-radius:2px!important;
+}
+#stepsbar .snode .sfill{
+  grid-column:3;grid-row:2;
+  width:42px!important;height:3px!important;border-radius:999px!important;
+  background:color-mix(in srgb,var(--accent) 14%,transparent)!important;
+  margin:0!important;justify-self:end!important;
+}
+#stepsbar .snode.on .sfill i{background:linear-gradient(90deg,var(--accent),var(--sakura))!important}
+
+/* ── 主工作区互斥：绝不允许两层叠在一起 ── */
+#liveBox[hidden],#mainNow[hidden],#liveLanding{display:none!important}
+body.oldflow-off #liveLanding{display:none!important}
+body.oldflow-off #liveBox{display:flex!important}
+
+/* ── 第 1 步内嵌实时更新工作台 ── */
+#liveBox.live-inline{
+  grid-area:now!important;
+  position:relative!important;
+  inset:auto!important;
+  margin:14px var(--gutter) 14px!important;
+  width:auto!important;height:auto!important;
+  min-height:0!important;
+  max-width:none!important;max-height:none!important;
+  display:flex!important;flex-direction:column!important;
+  background:var(--surface-glass)!important;
+  backdrop-filter:blur(16px)!important;
+  -webkit-backdrop-filter:blur(16px)!important;
+  border:1px solid var(--rule)!important;
+  border-radius:18px!important;
+  box-shadow:var(--sh-glass)!important;
+  overflow:hidden!important;
+  font-family:var(--font-ui)!important;
+  --soft:color-mix(in srgb,var(--accent) 10%,var(--surface-glass-strong));
+  --sub:var(--ink-3);
+  --faint:color-mix(in srgb,var(--accent) 6%,transparent);
+}
+#liveBox.live-inline::backdrop{display:none!important}
+#liveBox .lv-preflight{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:8px var(--gap);
+  border-bottom:1px solid var(--rule);
+  background:linear-gradient(90deg,var(--accent-l),color-mix(in srgb,var(--sakura-l) 55%,transparent));
+  font:500 12px/1.4 var(--font-ui);color:var(--ink-2);
+}
+#liveBox .lv-preflight.ok{background:linear-gradient(90deg,var(--moss-l),color-mix(in srgb,var(--accent-l) 55%,transparent))}
+#liveBox .lv-preflight.warn{background:linear-gradient(90deg,var(--ochre-l),color-mix(in srgb,var(--sakura-l) 55%,transparent))}
+#liveBox .lpf-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ink-3)}
+#liveBox .lv-preflight.ok .lpf-dot{background:var(--moss)}
+#liveBox .lv-preflight.warn .lpf-dot{background:var(--ochre)}
+#liveBox .lpf-tx{flex:1;min-width:180px}
+#liveBox .lpf-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#liveBox .lpf-btn{
+  min-height:28px!important;padding:4px 12px!important;border-radius:999px!important;
+  border:1px solid var(--rule-2)!important;background:var(--surface-glass-strong)!important;
+  font:600 11.5px/1.2 var(--font-ui)!important;color:var(--ink-2)!important;
+}
+#liveBox .lpf-btn:hover{border-color:var(--accent)!important;color:var(--accent-d)!important;background:var(--accent-l)!important}
+#liveBox .lpf-btn.pri{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+#liveBox .lpf-btn.pri:hover{background:var(--accent-d)!important;color:#fff!important}
+#liveBox .lpf-btn.ghost{background:transparent!important;border-color:transparent!important;color:var(--accent-d)!important}
+
+#liveBox .lv-head{
+  padding:13px var(--gap)!important;
+  border-bottom:1px solid var(--rule)!important;
+  background:color-mix(in srgb,var(--surface-glass-strong) 72%,transparent)!important;
+}
+#liveBox .lv-brand h2{font:700 18px/1.25 var(--font-display)!important;letter-spacing:.03em!important}
+#liveBox .lv-brand small{color:var(--sakura-d)!important;font-weight:700!important}
+#liveBox .lv-seal{width:38px!important;color:var(--sakura)!important}
+#liveSteps li[aria-current]{color:var(--accent-d)!important}
+#liveSteps li[aria-current]:before{
+  background:var(--grad-cta)!important;border-color:transparent!important;color:#fff!important;
+  box-shadow:0 4px 10px -4px rgba(37,137,245,.45);
+}
+#liveSteps .passed:before{color:var(--moss)!important;border-color:var(--moss)!important}
+#liveSteps .passed:after{background:var(--moss)!important}
+#liveBox .lv-intro{
+  background:
+    radial-gradient(90% 80% at 18% 12%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 70%),
+    radial-gradient(80% 70% at 88% 92%,color-mix(in srgb,var(--sakura) 14%,transparent),transparent 72%),
+    var(--surface-soft)!important;
+  border-right:1px solid var(--rule)!important;
+}
+#liveBox .lv-intro h3{font:700 clamp(26px,2.8vw,38px)/1.32 var(--font-display)!important;color:var(--ink)!important}
+#liveBox .lv-intro h3 span{color:var(--sakura)!important}
+#liveBox .lv-chart{color:var(--accent)!important;opacity:.14!important}
+#liveBox .lv-config h4{font:700 16px/1.3 var(--font-display)!important;color:var(--ink)!important}
+#liveBox button,#liveBox select,#liveBox input:not([type=checkbox]){
+  border-radius:10px!important;
+  border-color:var(--rule-2)!important;
+  background:var(--surface-glass-strong)!important;
+  color:var(--ink)!important;
+  font-family:var(--font-ui)!important;
+}
+#liveBox .lv-main{
+  background:var(--grad-cta)!important;
+  color:#fff!important;
+  border:0!important;
+  border-radius:999px!important;
+  padding-inline:24px!important;
+  box-shadow:0 8px 20px -8px rgba(37,137,245,.52)!important;
+  letter-spacing:.04em!important;
+}
+#liveBox .lv-main:hover:not(:disabled){
+  background:var(--grad-cta-hover)!important;
+  color:#fff!important;
+  box-shadow:0 10px 24px -8px rgba(232,90,139,.48)!important;
+}
+#liveBox #liveMode button{
+  border-radius:14px!important;
+  padding:13px 15px!important;
+  background:var(--surface-glass-strong)!important;
+}
+#liveBox #liveMode button[aria-pressed=true]{
+  border-color:var(--accent)!important;
+  background:linear-gradient(135deg,var(--accent-l),color-mix(in srgb,var(--sakura-l) 55%,var(--surface-glass-strong)))!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent);
+}
+#liveBox #liveMode [aria-pressed=true]:after{
+  border-color:var(--accent)!important;background:var(--accent)!important;
+  box-shadow:inset 0 0 0 3px #fff!important;
+}
+#liveBox #liveSummary,#liveBox #liveBottom,#liveBox #liveReview,#liveBox #liveHistory{
+  background:var(--surface-glass-strong)!important;
+  border-color:var(--rule)!important;
+}
+#liveBox #liveRail{background:var(--surface-soft)!important;border-right-color:var(--rule)!important}
+#liveBox .lv-search{border-radius:999px!important;background:var(--surface-glass-strong)!important}
+#liveBox .lv-notice{
+  border-radius:12px!important;
+  border:1px solid var(--rule)!important;
+  border-left:4px solid var(--teal)!important;
+  background:var(--teal-l)!important;
+}
+#liveBox .lv-notice.warn{border-left-color:var(--sakura)!important;background:var(--sakura-l)!important}
+#liveBox .lv-link,#liveBox a{color:var(--accent-d)!important}
+#liveBox .lv-item.picked{background:color-mix(in srgb,var(--accent) 8%,transparent)!important}
+#liveBox #liveGroups button[aria-pressed=true]{
+  background:var(--accent-l)!important;
+  color:var(--accent-d)!important;
+  box-shadow:inset 3px 0 var(--accent)!important;
+}
+#liveBox #liveSelected{color:var(--sakura-d)!important;font-family:var(--font-display)!important}
+#liveBox #liveTrack div{background:var(--grad-cta)!important}
+#liveBox .lv-orbit{color:var(--sakura)!important}
+#liveBox #liveDone .lv-ok{color:var(--moss)!important;border-color:var(--moss)!important;background:var(--moss-l)!important}
+#liveBox #livePrompt{background:rgba(15,23,42,.42)!important;border-radius:18px!important}
+#liveBox #livePrompt section{
+  background:var(--surface-glass-strong)!important;
+  border:1px solid var(--rule-2)!important;
+  border-radius:18px!important;
+  box-shadow:var(--sh-float)!important;
+}
+#liveBox #liveCompose{margin-right:10px}
+
+/* ── 第 2~5 步主工作卡：与第 1 步同壳玻璃感 ── */
+#mainNow.now{
+  grid-area:now!important;
+  max-width:980px!important;
+  width:calc(100% - var(--gutter) * 2)!important;
+  height:auto!important;
+  max-height:calc(100% - 28px)!important;
+  margin:18px auto!important;
+  padding:clamp(26px,3.6vw,44px) clamp(24px,4vw,52px)!important;
+  align-self:center!important;
+  background:var(--surface-glass)!important;
+  backdrop-filter:blur(16px)!important;
+  -webkit-backdrop-filter:blur(16px)!important;
+  border:1px solid var(--rule)!important;
+  border-radius:20px!important;
+  box-shadow:var(--sh-glass)!important;
+}
+#mainNow .eyebrow{
+  font:600 11.5px/1.4 var(--font-ui)!important;
+  letter-spacing:.10em!important;
+  color:var(--accent-d)!important;
+  margin:0 0 14px!important;
+}
+#mainNow .eyebrow i{
+  width:22px!important;height:3px!important;border-radius:999px!important;
+  background:var(--grad-cta)!important;
+}
+#mainNow .stepstate{
+  border-radius:999px!important;
+  padding:2px 9px!important;
+  font:600 10.5px/1.3 var(--font-ui)!important;
+  letter-spacing:.04em!important;
+}
+#mainNow .stepstate.cur{background:var(--sakura-l)!important;color:var(--sakura-d)!important;border-color:color-mix(in srgb,var(--sakura) 40%,transparent)!important}
+#mainNow .stepstate.preview{background:var(--ochre-l)!important;color:var(--ochre)!important;border-color:color-mix(in srgb,var(--ochre) 38%,transparent)!important}
+#mainNow .stepstate.run{background:var(--teal-l)!important;color:var(--teal)!important;border-color:color-mix(in srgb,var(--teal) 38%,transparent)!important}
+#mainNow .ask{
+  font:700 clamp(26px,3.4vw,42px)/1.22 var(--font-display)!important;
+  letter-spacing:.01em!important;
+  color:var(--ink)!important;
+  max-width:26ch!important;
+}
+#mainNow .ask em{color:var(--sakura)!important;font-family:var(--font-display)!important;font-weight:700!important}
+#mainNow .why{
+  margin:14px 0 0!important;
+  font:400 14px/1.8 var(--font-ui)!important;
+  color:var(--ink-2)!important;
+}
+#mainNow .viewnote{
+  border-radius:12px!important;
+  border:1px solid color-mix(in srgb,var(--ochre) 35%,transparent)!important;
+  border-left:4px solid var(--ochre)!important;
+  background:var(--ochre-l)!important;
+  font:500 12px/1.55 var(--font-ui)!important;
+}
+#mainNow .gate{
+  border-radius:14px!important;
+  border:1px solid color-mix(in srgb,var(--fail) 26%,transparent)!important;
+  border-left:4px solid var(--fail)!important;
+  background:var(--surface-glass-strong)!important;
+}
+#mainNow .pact{
+  border-radius:999px!important;
+  border:0!important;
+  background:var(--grad-cta)!important;
+  color:#fff!important;
+  padding:12px 26px!important;
+  font:600 14px/1 var(--font-ui)!important;
+  letter-spacing:.03em!important;
+  box-shadow:0 8px 22px -8px rgba(37,137,245,.5)!important;
+}
+#mainNow .pact:hover{
+  background:var(--grad-cta-hover)!important;
+  color:#fff!important;
+  box-shadow:0 10px 26px -8px rgba(232,90,139,.48)!important;
+}
+#mainNow .pact.sign{
+  background:var(--ochre-l)!important;
+  border:1px solid color-mix(in srgb,var(--ochre) 52%,transparent)!important;
+  color:var(--ochre)!important;
+  box-shadow:none!important;
+}
+#mainNow .pact.sign:hover{
+  background:var(--ochre)!important;
+  color:#fff!important;
+}
+#mainNow .link2{
+  border-bottom:1px solid var(--rule-2)!important;
+  font:500 12.5px/1.4 var(--font-ui)!important;
+  color:var(--accent-d)!important;
+}
+#mainNow .link2:hover{color:var(--sakura-d)!important;border-bottom-color:var(--sakura)!important}
+#mainNow .foot{
+  border-top:1px solid var(--rule)!important;
+  font:500 11.5px/1.6 var(--font-ui)!important;
+  color:var(--ink-3)!important;
+  margin-top:24px!important;
+}
+#mainNow .receipt{
+  border-radius:8px!important;
+  padding:7px 12px!important;
+  background:var(--surface-soft)!important;
+  font:500 12px/1.6 var(--font-ui)!important;
+}
+.gauge{
+  margin:14px 0 22px!important;
+  border-radius:14px!important;
+  background:var(--surface-glass-strong)!important;
+  border:1px solid var(--rule)!important;
+  border-left:4px solid var(--teal)!important;
+}
+.gauge .v-track{border-radius:10px!important;background:var(--paper)!important}
+.runline{
+  padding:6px var(--gutter) 10px!important;
+  max-width:none!important;
+  background:var(--head)!important;
+  border-top:1px solid var(--rule)!important;
+  font:500 11.5px/1.4 var(--font-mono)!important;
+}
+
+/* ── 抽屉 / 弹层 / 背景选择器：统一圆角清透玻璃 ── */
+#detail .body{
+  background:var(--paper)!important;
+  border-left:1px solid var(--rule-2)!important;
+  border-radius:20px 0 0 20px!important;
+  box-shadow:var(--sh-float)!important;
+}
+#detail .pane,.stage{
+  border-radius:14px!important;
+  background:var(--surface-glass-strong)!important;
+  border-color:var(--rule)!important;
+}
+#detail button:not(.chip),#cleanmodal button,#signmodal button,#bglabelmodal button,#newmodal button,#selfmodal button,#ovmodal button,#bgpick button{
+  border-radius:999px!important;
+}
+#cleanmodal .sheet,#signmodal .sheet,#bglabelmodal .sheet,#newmodal .sheet,#selfmodal .sheet,#ovmodal .sheet,#bgpick,#help .panel,#assetPreview{
+  border-radius:18px!important;
+  border:1px solid var(--rule-2)!important;
+  background:var(--surface-glass-strong)!important;
+  backdrop-filter:blur(16px)!important;
+  -webkit-backdrop-filter:blur(16px)!important;
+  box-shadow:var(--sh-float)!important;
+}
+#bgpick .bgtile{border-radius:12px!important;overflow:hidden!important}
+.chip{border-radius:999px!important}
+.chip.on{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+.cconfirm,.blocked{border-radius:12px!important}
+.cconfirm input{border-radius:8px!important;background:var(--paper-3)!important;color:var(--ink)!important}
+.warn{
+  background:var(--sakura-l)!important;
+  color:var(--sakura-d)!important;
+  border-bottom:1px solid color-mix(in srgb,var(--sakura) 30%,transparent)!important;
+  font-family:var(--font-ui)!important;
+}
+@media(max-width:960px){
+  #stepsbar .rail-hd,#stepsbar .rail-ft,#stepsbar .track{display:none!important}
+  #stepsbar .snode{min-width:112px!important;padding:7px 9px!important}
+  #mainNow.now{margin:12px auto!important;padding:22px 18px!important}
+  #liveBox.live-inline{margin:10px 12px!important;border-radius:14px!important}
+}
+@media(max-width:740px){
+  #liveBox.live-inline{height:auto!important;width:auto!important;border-radius:14px!important}
+  #liveBox .lv-preflight{padding:8px 12px!important}
+}
+/* 互斥显示规则必须在所有 display:flex!important 之后，确保 hidden 绝对生效 */
+#liveBox.live-inline[hidden],#mainNow.now[hidden],#liveLanding{display:none!important}
 </style></head><body>
-<dialog id="liveBox" data-view="start" aria-labelledby="liveTitle">
+<dialog id="assetPreview" aria-labelledby="previewTitle">
+  <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
+  <h3 id="previewTitle">资产差异 · 只读预览与隔离更新</h3>
+  <p>默认离线使用旧缓存。可选择同一版本的 8 份设备清单，仅本次使用，不替换缓存。文件变化不等于内容更新。</p>
+  <fieldset id="previewInputs" style="border:1px solid var(--line);padding:12px;margin-bottom:12px">
+    <legend>清单来源与核对</legend>
+    <label>设备清单 <input id="previewFiles" type="file" multiple accept=".csv"></label>
+    <button type="button" class="ghost" id="previewReset">改用缓存</button>
+    <p>选择 hashes.csv 和 hashes- 开头的 7 个分片，不含 hashes-cipher.csv。</p>
+    <label><input id="previewCheck" type="checkbox"> 扫描前后核对已连接的模拟器</label>
+    <input id="previewSerial" aria-label="模拟器地址" value="127.0.0.1:16384" disabled size="18">
+    <p>只查询清单指纹，不连接新实例、不拉取文件。核对失败即停止，不回退到旧结果。</p>
+  </fieldset>
+  <button id="previewScan" class="ghost">扫描本地源包</button>
+  <details style="margin-top:12px">
+    <summary>隔离更新 · 生成可下载的增量包</summary>
+    <p>把可信本地副本放入 <code>.diag/update-inbox/</code>：根目录放 8 份设备清单，<code>AssetBundles/</code> 下放源包，保持原相对路径。也可在启动前设置 AL_UPDATE_SOURCE 指向已有镜像。筛选后每批不超过 2 GiB，单包不超过 128 MiB。</p>
+    <p>使用该目录的清单，不使用上方手选文件。可沿用模拟器核对。只处理新增或确有纹理、文本差异的包；其他对象列入报告。解压后打开 index.html，不要覆盖游戏或项目目录。</p>
+    <label><input id="packageNew" oninput="resetPreview()" type="checkbox" checked> 只导出普通新增（完整镜像建议勾选；取消后比较本批已有包）</label>
+    <button type="button" class="ghost" id="packageBuild">生成隔离增量包</button>
+  </details>
+  <p id="previewStatus" role="status">请在本地文件稳定时扫描，可能需要几分钟。</p>
+  <div id="previewGroups"></div>
+</dialog>
+
+<!-- 背景四层（自下而上）：图 → 纸面遮罩（可被指针擦开）→ 工程网格 → 纸纹噪点。
+     全部 pointer-events:none，不参与任何点击；具体机制见 CSS 末节「纸面之下」。 -->
+<div id="bgstage" aria-hidden="true">
+  <div id="bgart" data-bg=""></div>
+  <canvas id="bgveil"></canvas>
+  <div id="bggrid"></div>
+  <div id="bggrain"></div>
+</div>
+
+<div id="bgfx" aria-hidden="true">
+  <canvas id="nebula"></canvas><canvas id="stars"></canvas></div>
+
+<div class="app">
+<header>
+  <div class="brand">
+    <svg class="brand-emblem" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="alGrad" x1="4" y1="3" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="var(--accent)"/>
+          <stop offset="1" stop-color="var(--sakura)"/>
+        </linearGradient>
+      </defs>
+      <circle cx="16" cy="16" r="13.5" fill="url(#alGrad)" fill-opacity=".14" stroke="url(#alGrad)" stroke-width="1.35"/>
+      <path d="M16 5.5v4.2M16 22.3v4.2M5.5 16h4.2M22.3 16h4.2" stroke="url(#alGrad)" stroke-width="1.25" stroke-linecap="round"/>
+      <path d="M16 8.2l3.1 7.8L16 23.8l-3.1-7.8z" fill="url(#alGrad)"/>
+      <circle cx="16" cy="16" r="2" fill="#fff"/>
+    </svg>
+    <div><h1>碧蓝资产工坊</h1><p>AZUR LANE · SAKURA SEA STUDIO</p></div>
+  </div>
+  <div class="act">
+    <button id="bBg" class="ghost" title="B：背景（晴海樱吹雪 / 碧蓝星海 / 柔波海雾 / 纯净晴空 / 自定义图片）" aria-expanded="false">背景</button>
+    <button id="bLive" class="ghost" title="切到第 1 步：拉取与核对实时更新">实时更新</button>
+    <button id="bClean" class="ghost" aria-haspopup="dialog" title="盘面管理 · 清理中心：磁盘占用一目了然，可清理项在这里清">盘面管理</button>
+    <button id="bDetail" class="ghost" title="D：展开证据（全部阶段 / 日志 / 对照表 / 指纹）">细节</button>
+    <button id="bGallery" class="ghost" title="打开资产画廊（8777）；没起会自动拉起">资产画廊</button>
+    <button id="bSea" class="ghost" title="S：星夜樱海 开/关">夜读 · 关</button>
+    <div class="more" id="moreWrap">
+      <button id="bMore" class="ghost" aria-haspopup="menu" aria-expanded="false" title="更多：背景标注 / 差异预览 / 新一轮 / 自检">更多<b id="moreDot" class="bgdot" hidden></b> ▾</button>
+      <div class="moremenu" id="moreMenu" role="menu" hidden>
+        <button id="bBgLabel" class="ghost" role="menuitem" title="新背景图人工标注：有角色 / 无角色（只列场景背景）">背景标注<b id="bgLabelN" class="bgdot" hidden></b></button>
+        <button id="bPreview" class="ghost" role="menuitem" aria-haspopup="dialog">差异预览</button>
+        <button id="bNew" class="ghost" role="menuitem" title="归档本轮记录并回到第 1 步；不动 Output">新一轮</button>
+        <button id="bSelf" class="ghost" role="menuitem" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
+      </div>
+    </div>
+    <span class="kbd" title="1-5 切步骤 · R 跑当前这一步 · D 细节 · B 背景 · P 只看计划 · H 帮助 · Esc 关闭 · S 夜读 · M 动效从简">
+      <b>1-5</b> 步骤 · <b>R</b> 跑 · <b>D</b> 细节 · <b>B</b> 背景</span>
+    <button id="bHelp" class="help">怎么用</button>
+  </div>
+</header>
+
+<div id="warn" class="warn"></div>
+
+<!-- 主屏：一句话 + 一个行动。整页只回答"现在该做什么"。 -->
+<main class="now" id="mainNow">
+  <div id="viewnote" class="viewnote" hidden>
+    <span id="viewnoteTx"></span>
+    <button id="bBackCur" type="button" class="link2">去待办步骤</button>
+  </div>
+  <p class="eyebrow" id="eyebrow"><i></i><span id="eyebrowTx"><span class="inkwait"><i></i><i></i><i></i><em>正在读盘…</em></span></span><span id="stepState" class="stepstate"></span></p>
+  <!-- 进度台：没在跑时 display:none，一个像素都不占（静止帧判据靠这个成立） -->
+  <div class="gauge" id="gauge"></div>
+  <h2 class="ask" id="ask">—</h2>
+  <p class="why" id="why">—</p>
+  <!-- 卡点：跨步的前置条件（例：配置表过期挡住导出）。它**不顶替**本步自己的按钮，
+       只在旁边说清"为什么这一步先别跑、该去哪一步修"。 -->
+  <div class="gate" id="gate" hidden></div>
+  <div class="do" id="cta"></div>
+  <!-- 回执：每个动作跑完都留一行结论（判绿/判红/待签字 + 用时）。
+       以前点了「再查一次」界面一声不响，用户只能猜它到底跑没跑。 -->
+  <p class="receipt" id="receipt" role="status" aria-live="polite" hidden></p>
+  <p class="foot" id="scopeNote"></p>
+</main>
+
+<!-- 第 1 步内嵌工作区：实时更新直接与第 2~5 步共用同一个主舞台 -->
+<section id="liveBox" class="live-inline" data-view="start" aria-labelledby="liveTitle" hidden>
+  <div id="livePreflightBar" class="lv-preflight" hidden></div>
   <div class="lv-head">
-    <div class="lv-brand"><span class="lv-seal" aria-hidden="true"></span><div><small>ASSET MANIFEST</small><h2 id="liveTitle">实时更新</h2></div></div>
+    <div class="lv-brand"><span class="lv-seal" aria-hidden="true"></span><div><small>STEP 01 · LIVE UPDATE</small><h2 id="liveTitle">实时更新</h2></div></div>
     <ol id="liveSteps" aria-label="更新流程"><li>检查</li><li>挑选</li><li>核验</li><li>确认</li><li>完成</li></ol>
-    <div class="lv-tools"><button id="liveTheme" aria-label="切换昼夜配色" title="切换昼夜配色" data-icon="moon"></button><button id="liveClose" aria-label="关闭" title="关闭 · Esc" data-icon="close"></button></div>
+    <div class="lv-tools" hidden><button id="liveTheme" aria-label="切换昼夜配色" title="切换昼夜配色" data-icon="moon" hidden></button><button id="liveClose" aria-label="返回" title="返回" data-icon="close" hidden></button></div>
   </div>
   <div id="liveOptions" class="lv-scroll">
     <div id="liveRecover" class="lv-notice" hidden>
@@ -1900,7 +2621,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
     </div>
     <div class="lv-landing">
       <div class="lv-intro"><small>01　/　连接模拟器</small><h3>看看游戏里<br>有哪些新内容<span>。</span></h3>
-        <p>等游戏更新完成，保持 MuMu 开启。先核对清单，再按内容挑选，确认前不改本地资产。</p>
+        <p>等游戏更新完成，保持 MuMu 开启。先核对清单，再按内容挑选，确认前不改本地资产；换入后直接在本页接力合成与换入。</p>
         <div class="lv-chart" aria-hidden="true"></div></div>
       <div class="lv-config">
         <h4>检查范围</h4>
@@ -1957,116 +2678,22 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
   <footer id="liveReview" hidden><button id="liveCancel">放弃暂存</button><span id="liveInstruction"></span><input id="liveCode" maxlength="8" aria-label="批次码" autocomplete="off" placeholder="8 位批次码"><button id="liveApply" class="lv-main" disabled>确认正式更新</button></footer>
   <section id="liveHistory" hidden><i data-icon="history"></i><span id="liveLast"></span><a id="liveGallery" target="_blank" rel="noopener">打开增量画廊 ↗</a><a id="liveReport" target="_blank" rel="noopener">报告</a><a id="liveBatchesLink" target="_blank" rel="noopener" href="/live-gallery/">全部批次 ↗</a><select id="liveBatch" hidden aria-label="查看历史批次"></select><div class="lv-spacer"></div><button id="liveComposeRecent" class="lv-link" hidden title="用最近已完成批次重新写入合成范围，不重新拉包">继续合成最近批次</button><button id="liveUndo" class="lv-link"></button></section>
   <div id="livePrompt" hidden><section role="alertdialog" aria-modal="true" aria-labelledby="liveAsk"><small>请确认操作</small><h3 id="liveAsk"></h3><p id="liveReason"></p><input id="liveChallenge" aria-label="撤销批次码" maxlength="8" placeholder="8 位批次码" autocomplete="off"><div><button id="liveNo">取消</button><button id="liveYes" class="lv-main">确认</button></div></section></div>
-</dialog>
-<dialog id="assetPreview" aria-labelledby="previewTitle">
-  <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
-  <h3 id="previewTitle">资产差异 · 只读预览与隔离更新</h3>
-  <p>默认离线使用旧缓存。可选择同一版本的 8 份设备清单，仅本次使用，不替换缓存。文件变化不等于内容更新。</p>
-  <fieldset id="previewInputs" style="border:1px solid var(--line);padding:12px;margin-bottom:12px">
-    <legend>清单来源与核对</legend>
-    <label>设备清单 <input id="previewFiles" type="file" multiple accept=".csv"></label>
-    <button type="button" class="ghost" id="previewReset">改用缓存</button>
-    <p>选择 hashes.csv 和 hashes- 开头的 7 个分片，不含 hashes-cipher.csv。</p>
-    <label><input id="previewCheck" type="checkbox"> 扫描前后核对已连接的模拟器</label>
-    <input id="previewSerial" aria-label="模拟器地址" value="127.0.0.1:16384" disabled size="18">
-    <p>只查询清单指纹，不连接新实例、不拉取文件。核对失败即停止，不回退到旧结果。</p>
-  </fieldset>
-  <button id="previewScan" class="ghost">扫描本地源包</button>
-  <details style="margin-top:12px">
-    <summary>隔离更新 · 生成可下载的增量包</summary>
-    <p>把可信本地副本放入 <code>.diag/update-inbox/</code>：根目录放 8 份设备清单，<code>AssetBundles/</code> 下放源包，保持原相对路径。也可在启动前设置 AL_UPDATE_SOURCE 指向已有镜像。筛选后每批不超过 2 GiB，单包不超过 128 MiB。</p>
-    <p>使用该目录的清单，不使用上方手选文件。可沿用模拟器核对。只处理新增或确有纹理、文本差异的包；其他对象列入报告。解压后打开 index.html，不要覆盖游戏或项目目录。</p>
-    <label><input id="packageNew" oninput="resetPreview()" type="checkbox" checked> 只导出普通新增（完整镜像建议勾选；取消后比较本批已有包）</label>
-    <button type="button" class="ghost" id="packageBuild">生成隔离增量包</button>
-  </details>
-  <p id="previewStatus" role="status">请在本地文件稳定时扫描，可能需要几分钟。</p>
-  <div id="previewGroups"></div>
-</dialog>
+</section>
 
-<!-- 背景四层（自下而上）：图 → 纸面遮罩（可被指针擦开）→ 工程网格 → 纸纹噪点。
-     全部 pointer-events:none，不参与任何点击；具体机制见 CSS 末节「纸面之下」。 -->
-<div id="bgstage" aria-hidden="true">
-  <div id="bgart" data-bg=""></div>
-  <canvas id="bgveil"></canvas>
-  <div id="bggrid"></div>
-  <div id="bggrain"></div>
-</div>
-
-<div id="bgfx" aria-hidden="true">
-  <canvas id="nebula"></canvas><canvas id="stars"></canvas></div>
-
-<div class="app">
-<header>
-  <div class="brand">
-    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-      <circle cx="13" cy="13" r="9.6" stroke="currentColor" stroke-width="1.1"/>
-      <path d="M13 3.4v3.1M13 19.5v3.1M3.4 13h3.1M19.5 13h3.1"
-            stroke="currentColor" stroke-width="1.1" stroke-linecap="square"/>
-      <path d="M13 7.2l2.6 5.8L13 18.8l-2.6-5.8z" fill="var(--accent, #A6432E)"/>
-      <circle cx="13" cy="13" r="1.1" fill="var(--paper-3, #FBF7EF)"/>
-    </svg>
-    <div><h1>资产更新控制台</h1><p>ASSET UPDATE CONSOLE · RUNBOOK 05</p></div>
-  </div>
-  <div class="act">
-    <button id="bBg" class="ghost" title="B：背景（航路版画 / 海图 / 墨迹 / 素纸 / 自定义图片）" aria-expanded="false">背景</button>
-    <button id="bLive" class="ghost" aria-haspopup="dialog" style="font-weight:bold!important;color:var(--accent)!important">实时更新</button>
-    <button id="bClean" class="ghost" aria-haspopup="dialog" title="盘面管理 · 清理中心：磁盘占用一目了然，可清理项在这里清">盘面管理</button>
-    <button id="bDetail" class="ghost" title="D：展开证据（全部阶段 / 日志 / 对照表 / 指纹）">细节</button>
-    <button id="bGallery" class="ghost" title="打开资产画廊（8777）；没起会自动拉起">资产画廊</button>
-    <button id="bSea" class="ghost" title="S：夜读模式 开/关">夜读 · 关</button>
-    <div class="more" id="moreWrap">
-      <button id="bMore" class="ghost" aria-haspopup="menu" aria-expanded="false" title="更多：背景标注 / 差异预览 / 新一轮 / 自检">更多<b id="moreDot" class="bgdot" hidden></b> ▾</button>
-      <div class="moremenu" id="moreMenu" role="menu" hidden>
-        <button id="bBgLabel" class="ghost" role="menuitem" title="新背景图人工标注：有角色 / 无角色（只列场景背景）">背景标注<b id="bgLabelN" class="bgdot" hidden></b></button>
-        <button id="bPreview" class="ghost" role="menuitem" aria-haspopup="dialog">差异预览</button>
-        <button id="bNew" class="ghost" role="menuitem" title="归档本轮记录并回到第 1 步；不动 Output">新一轮</button>
-        <button id="bSelf" class="ghost" role="menuitem" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
-      </div>
-    </div>
-    <span class="kbd" title="1-5 切步骤 · R 跑当前这一步 · D 细节 · B 背景 · P 只看计划 · H 帮助 · Esc 关闭 · S 夜读 · M 动效从简">
-      <b>1-5</b> 步骤 · <b>R</b> 跑 · <b>D</b> 细节 · <b>B</b> 背景</span>
-    <button id="bHelp" class="help">怎么用</button>
-  </div>
-</header>
-
-<div id="warn" class="warn"></div>
-
-<!-- 主屏：一句话 + 一个行动。整页只回答"现在该做什么"。 -->
-<main class="now" id="mainNow">
-  <div id="viewnote" class="viewnote" hidden>
-    <span id="viewnoteTx"></span>
-    <button id="bBackCur" type="button" class="link2">去待办步骤</button>
-  </div>
-  <p class="eyebrow" id="eyebrow"><i></i><span id="eyebrowTx"><span class="inkwait"><i></i><i></i><i></i><em>正在读盘…</em></span></span><span id="stepState" class="stepstate"></span></p>
-  <!-- 进度台：没在跑时 display:none，一个像素都不占（静止帧判据靠这个成立） -->
-  <div class="gauge" id="gauge"></div>
-  <h2 class="ask" id="ask">—</h2>
-  <p class="why" id="why">—</p>
-  <!-- 卡点：跨步的前置条件（例：配置表过期挡住导出）。它**不顶替**本步自己的按钮，
-       只在旁边说清"为什么这一步先别跑、该去哪一步修"。 -->
-  <div class="gate" id="gate" hidden></div>
-  <div class="do" id="cta"></div>
-  <!-- 回执：每个动作跑完都留一行结论（判绿/判红/待签字 + 用时）。
-       以前点了「再查一次」界面一声不响，用户只能猜它到底跑没跑。 -->
-  <p class="receipt" id="receipt" role="status" aria-live="polite" hidden></p>
-  <p class="foot" id="scopeNote"></p>
-</main>
-
-<!-- 备用首屏：仅当 SAFE_SCOPE_BLOCKED=true（闸重新关上）时显示；闸拆后常驻隐藏，
-     首屏是 #mainNow。「实时更新」入口改在顶栏 #bLive。 -->
+<!-- 备用首屏：仅当 SAFE_SCOPE_BLOCKED=true（闸重新关上）时显示；闸拆后常驻隐藏。 -->
 <main class="now" id="liveLanding" aria-label="实时更新入口">
   <p class="eyebrow"><i></i><span>实时更新 · LIVE UPDATE</span></p>
   <h2 class="ask">把游戏里的新内容<br>核对、挑选、换进来。</h2>
-  <p class="why">打开「实时更新」：检查模拟器里的新内容 → 挑选 → 下载核验 → 确认换入。每一批都留备份与事务，可撤销最近一次。</p>
+  <p class="why">直接在本页完成：检查模拟器里的新内容 → 挑选 → 下载核验 → 确认换入。每一批都留备份与事务，可撤销最近一次。</p>
   <div class="do"><button type="button" class="pact" id="liveOpen">打开实时更新 →</button></div>
-  <p class="foot on">当前闸已开：首屏是五步流水线；「实时更新」在顶栏。本页只在闸重新关上时显示。</p>
+  <p class="foot on">当前闸已开：第 1 步即内嵌「实时更新」。本页只在闸重新关上时显示。</p>
 </main>
 
 <!-- 运行中那一行：阶段 N/M + 现在在跑哪一档 + 已用/剩余（只在真在跑时出现） -->
 <p class="runline" id="runline"></p>
 <!-- 底部：一根会长过去的进度线 + 五个节点，节点上带该步全部阶段的状态方块 -->
 <nav class="steps" id="stepsbar" aria-label="五个步骤">
-  <div class="rail-hd"><span>RUNBOOK</span><b id="railCur">当前 01</b></div>
+  <div class="rail-hd"><span>WORKFLOW</span><b id="railCur">当前 01</b></div>
   <span class="track"><i class="fill" id="stepfill"></i></span>
   <div class="rail-ft"><span id="railCount">全部阶段</span><span>点击=查看 · 细节=证据</span></div>
 </nav>
@@ -2082,7 +2709,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
     <label class="upl">↑ 选一张本机图片<input id="bgFile" type="file" accept="image/*" hidden></label>
     <button type="button" id="bgClear" class="mini ghost">恢复默认</button>
   </div>
-  <p id="bgpnote">默认航路版画，夜读自动换色。自定义图只存本机浏览器（≤1920px），不上传、不写盘。</p>
+  <p id="bgpnote">默认晴海樱吹雪，星夜模式自动换色。自定义图只存本机浏览器（≤1920px），不上传、不写盘。</p>
 </div>
 
 <!-- 细节抽屉：证据全在这儿，且一律不透明 -->
@@ -3676,13 +4303,15 @@ function render(){
     b.className='snode'+(n===step?' on':'')+(n===cur?' cur':'')+(first?' in':'')+
       (worst==='fail'?' fail':worst==='await'?' await':worst==='run'?' run':
        doneN===list.length&&list.length?' done':'');
-    b.title = skipped ? '这一轮没有重新检查（上一轮已做过）；点进来可以重跑'
+    b.title = n===1 ? '拉取设备新包 & 确认本地输入在位'
+      : skipped ? '这一轮没有重新检查（上一轮已做过）；点进来可以重跑'
       : n===cur ? (allStagesPass() ? '这一步也跑完了' : '待办：这一步还有没跑完的阶段')
                 : '查看第 '+n+' 步（不改变待办，按钮照样能按）';
     if(first) b.style.animationDelay=(n*70)+'ms';
     b.dataset.step=n; b.dataset.done=doneN; b.dataset.total=list.length;
     if(skipped) b.dataset.skipped='1';
-    b.innerHTML='<span class="bead"></span><label>'+esc(steps[k][0])+'</label>'+
+    const dispLabel=n===1?'拉取与核对':steps[k][0];
+    b.innerHTML='<span class="bead"></span><label>'+esc(dispLabel)+'</label>'+
       '<span class="sdots">'+allList.map(s=>'<i class="dot '+statusOf(s.key)+(optionalIdle(s)?' opt':'')+
         '" data-key="'+esc(s.key)+'" title="'+esc(s.key)+(optionalIdle(s)?'（可选复核，不占本步分母）':'')+'"></i>').join('')+'</span>'+
       '<span class="cnt">'+(skipped?'—':doneN+'/'+list.length)+'</span>'+
@@ -3717,6 +4346,36 @@ function render(){
   /* 节点是刚重建出来的 —— "哪一步在跑"这个标记必须**重建之后再打一次**，
      否则 8 秒轮询会把 gaugeTick 打上的 .run 冲掉（探针实测：进度条永远停在已完成数上）。 */
   if(G) gaugeTick();
+
+  /* ── 一体化工作台视图互斥：第 1 步且空闲时直接展示内嵌实时更新 ─────────── */
+  const showInlineLive = (step===1 && !S.running);
+  const lb=$('#liveBox'), mn=$('#mainNow'), bl=$('#bLive');
+  if(lb) lb.hidden = !showInlineLive;
+  if(mn) mn.hidden = showInlineLive;
+  if(bl) bl.classList.toggle('active', showInlineLive);
+  if(showInlineLive){
+    const barEl=$('#livePreflightBar');
+    if(barEl){
+      const pf=(S&&S.state&&S.state.preflight)||null;
+      const stalePfBar=!!(pf&&!pf.ok&&/配置表过期/.test(pf.detail||''));
+      const nCfgBar=stepNo('cfg.publish',2);
+      const cls=stalePfBar?'warn':(pf?(pf.ok?'ok':'warn'):'idle');
+      const txt=stalePfBar?'本地配置表比源包旧，导出前请先同步第 '+nCfgBar+' 步'
+        :(pf?(pf.ok?'本地输入在位 · 预检已通过':('预检提示：'+(pf.detail||'未通过')))
+            :'本地预检尚未运行（可选只读，不挡拉取）');
+      barEl.hidden=false;
+      barEl.className='lv-preflight '+cls;
+      barEl.innerHTML='<span class="lpf-dot"></span><span class="lpf-tx">'+esc(txt)+'</span>'+
+        '<div class="lpf-acts">'+
+        (stalePfBar?'<button type="button" class="lpf-btn pri" data-a="goto" data-to="'+nCfgBar+'">去第 '+nCfgBar+' 步同步配置表</button>':'')+
+        ((!pf || !pf.ok)?'<button type="button" class="lpf-btn" data-a="recheck">只读预检</button>':'')+
+        '<button type="button" class="lpf-btn ghost" data-a="detail">看阶段细节</button></div>';
+      barEl.querySelectorAll('button[data-a]').forEach(btn=>btn.onclick=()=>ctaRun(btn.dataset.a,btn.dataset.to));
+    }
+    if(window.__liveInline && typeof window.__liveInline.refreshHistory==='function'){
+      window.__liveInline.refreshHistory(false);
+    }
+  }
 
   /* ── 主屏 ─────────────────────────────────────────────────────────── */
   const A=askOf(step);
@@ -4843,9 +5502,9 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     el('Steps').querySelectorAll('li').forEach((n,i)=>{n.classList.toggle('passed',i<step);if(i===step)n.setAttribute('aria-current','step');else n.removeAttribute('aria-current');});
     animate(el(work?'Work':next==='busy'?'Busy':next==='start'?'Options':'Done'));
   }
-  function theme(){el('Theme').innerHTML=svg(NIGHT?'sun':'moon');el('Theme').title=NIGHT?'切换日间':'切换夜读';}
-  el('Theme').onclick=()=>{$('#bSea').click();theme();};
-  el('Close').onclick=()=>box.close();
+  function theme(){const t=el('Theme');if(!t)return;t.innerHTML=svg(NIGHT?'sun':'moon');t.title=NIGHT?'切换日间':'切换夜读';}
+  if(el('Theme')) el('Theme').onclick=()=>{$('#bSea').click();theme();};
+  if(el('Close')) el('Close').onclick=()=>{if(typeof step!=='undefined'){step=currentStep()===1?2:currentStep();render();}};
   async function request(action,fields={}){
     const r=await fetch('/api/live-update',{method:'POST',headers:{'Content-Type':'application/json','X-Live-Update':'v1'},body:JSON.stringify({action,...fields})});
     const j=await r.json();if(!r.ok)throw Error(j.error||'更新请求失败');return j;
@@ -4906,7 +5565,22 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
       recoverable=null;renderNotice();view('start',0);
     });
   };
-  $('#bLive').onclick=()=>{theme();if(!box.open)box.showModal();history().catch(()=>show('History',false));};
+  let lastHistAt=0;
+  function refreshHistory(force){
+    if(busy) return;
+    const now=Date.now();
+    if(!force && lastHistAt && now-lastHistAt<15000) return;
+    lastHistAt=now;
+    history().catch(()=>show('History',false));
+  }
+  window.__liveInline={refreshHistory, isBusy:()=>busy};
+  $('#bLive').onclick=()=>{
+    theme();
+    if(typeof step!=='undefined' && typeof render==='function'){
+      step=1; render();
+    }
+    refreshHistory(true);
+  };
   function ask(title,reason,yes,challenge=''){
     return new Promise(resolve=>{
       const last=document.activeElement, input=el('Challenge');
@@ -5202,8 +5876,9 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
         body:JSON.stringify({stages:COMPOSE_STAGES})});
       const j=await r.json();
       if(!r.ok||j.error)throw Error(j.error||'启动失败');
-      box.close();
+      if(typeof step!=='undefined' && typeof stepNo==='function'){ step=stepNo('paintings',3); }
       if(typeof showReceipt==='function')showReceipt('已提交合成：跑到对照图就停，正式目录未动。','run');
+      if(typeof render==='function')render();
       if(typeof apiState==='function')apiState(true);
     }catch(e){message('没能启动合成：'+(e.message||e));}
   }
@@ -5365,159 +6040,86 @@ hmApply();
      · 数据面不吃这个效果：擦的永远是底下的纸，正文/表格/对照图一个像素都不动。
    默认背景「航路版画」是现画的 SVG，颜色全部走主题 token ⇒ 夜读模式自动换墨；
    自定义图片则压暗（夜读）或微降饱和（日间），不把一张彩色照片糊在纸面上。 */
-const BG={art:null,cv:null,ctx:null,W:0,H:0,dpr:1,rgb:[241,236,226],preset:'logbook',
+const BG={art:null,cv:null,ctx:null,W:0,H:0,dpr:1,rgb:[238,246,255],preset:'logbook',
           img:'',photo:false,stamps:[],raf:0,last:null,lastT:0,lastMs:0,sprite:null,LIFE:820};
 const BG_ORDER=['logbook','chart','ink','paper','custom'];
-const BG_NAME={logbook:['航路版画','LOG & CHART · 默认'],chart:['海图','PORTOLAN'],
-               ink:['墨迹','INK WASH'],paper:['素纸','PLAIN'],custom:['自定义','本机图片']};
+const BG_NAME={logbook:['晴海樱吹雪','SAKURA SEA · 默认'],chart:['碧蓝星海','AZURE CHART'],
+               ink:['柔波海雾','OCEAN MIST'],paper:['纯净晴空','CLEAR SKY'],custom:['自定义','本机图片']};
 const bgSvg=(inner,vb)=>'<svg viewBox="'+(vb||'0 0 1600 1000')+'" '+
   'preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" '+
   'style="display:block;width:100%;height:100%">'+inner+'</svg>';
 /* 选择器里的缩略图不是把整张 1600×1000 压进 56px 高（那样只剩几粒灰），
    而是各取一个**能认出来**的局部：太阳 / 罗经花 / 墨团。 */
-const BG_CROP={logbook:'900 536 640 180',chart:'880 238 640 180',ink:'250 512 640 180'};
+const BG_CROP={logbook:'980 120 620 260',chart:'880 200 620 260',ink:'180 300 640 280'};
 
 /* ① 航路版画：细墨线 + 一只**雕版太阳**（朱砂底 + 横刻线 + 同心环）+ 罗经花 +
       小船 + 幽灵编号。线色都比"只给眼睛看"重一档 —— 擦开时才有东西可看；
       静止时这些线被纸面遮罩压到 6%，只剩一点印刷透背。 */
 function bgArtLogbook(sfx,vb){
-  const id='bgw-'+sfx, sun='bgs-'+sfx;
-  let hatch='';
-  for(let y=516;y<=780;y+=7) hatch+='M1104 '+y+'H1368 ';
-  /* 正文与右栏之间那块空白正对视线，放一只"制图玫瑰"：擦开时是满屏细圆弧。
-     页面另铺一层极淡的横线（0.09）：擦在文字上也至少有"纸被擦开"的反馈，
-     而那点不透明度在静止（×6%）时完全看不见，不伤正文。 */
-  let roseTicks='',roseStar='',ruling='';
-  for(let i=0;i<24;i++){ const a=i*Math.PI/12;
-    roseTicks+='M'+(930+Math.cos(a)*232).toFixed(1)+' '+
-               (500+Math.sin(a)*232).toFixed(1)+'L'+
-               (930+Math.cos(a)*246).toFixed(1)+' '+(500+Math.sin(a)*246).toFixed(1)+' '; }
-  for(let i=0;i<8;i++){ const a=-Math.PI/2+i*Math.PI/4,L=(i%2?74:112);
-    roseStar+='M930 500L'+(930+Math.cos(a)*L).toFixed(1)+' '+
-              (500+Math.sin(a)*L).toFixed(1)+' '; }
-  for(let y=124;y<=876;y+=32) ruling+='M112 '+y+'H1488 ';
+  const g1='skg1-'+sfx, g2='skg2-'+sfx;
+  let petals='';
+  const pts=[[180,180,16,-25],[320,120,11,40],[490,260,13,18],[760,140,18,-38],[980,210,12,55],
+             [1210,150,17,-18],[1420,240,14,32],[1320,420,11,-50],[1120,380,15,22],[1460,640,13,-32],
+             [260,520,15,44],[640,620,11,-22],[860,720,14,28],[1240,780,16,-14],[150,820,12,52]];
+  for(const [x,y,r,rot] of pts){
+    petals+='<path transform="translate('+x+' '+y+') rotate('+rot+') scale('+(r/14).toFixed(2)+')" '+
+      'd="M0-14C7-8 10 2 0 13C-10 2 -7-8 0-14Z" style="fill:var(--sakura);fill-opacity:.32"/>';
+  }
   return bgSvg(
-  '<defs><radialGradient id="'+id+'" cx="50%" cy="50%" r="50%">'+
-    '<stop offset="0" style="stop-color:var(--ink);stop-opacity:.2"/>'+
-    '<stop offset=".6" style="stop-color:var(--ink);stop-opacity:.08"/>'+
-    '<stop offset="1" style="stop-color:var(--ink);stop-opacity:0"/></radialGradient>'+
-    '<clipPath id="'+sun+'"><circle cx="1236" cy="648" r="118"/></clipPath></defs>'+
-  '<g fill="none" style="stroke:var(--ink);vector-effect:non-scaling-stroke">'+
-    '<path d="'+ruling+'" style="stroke-opacity:.09"/>'+
-    '<circle cx="930" cy="500" r="210" style="stroke-opacity:.4"/>'+
-    '<circle cx="930" cy="500" r="244" style="stroke-opacity:.26;stroke-dasharray:2 8"/>'+
-    '<path d="'+roseTicks+'" style="stroke-opacity:.4"/>'+
-    '<path d="'+roseStar+'" style="stroke-opacity:.36"/>'+
-    '<circle cx="930" cy="500" r="62" style="stroke-opacity:.32"/>'+
-    '<g style="stroke-opacity:.3"><circle cx="1236" cy="648" r="330"/>'+
-      '<circle cx="1236" cy="648" r="298"/></g>'+
-    '<circle cx="1236" cy="648" r="330" style="stroke-opacity:.3;stroke-dasharray:1 9"/>'+
-    '<circle cx="1236" cy="648" r="262" style="stroke-opacity:.36;stroke-dasharray:3 7"/>'+
-    '<circle cx="1236" cy="648" r="186" style="stroke-opacity:.5"/>'+
-    '<circle cx="1236" cy="648" r="118" style="stroke-opacity:.8;stroke-width:1.6"/>'+
-    '<path d="M64 792H1536" style="stroke-opacity:.62"/>'+
-    '<path d="M64 808H1536" style="stroke-opacity:.2"/>'+
-    '<path d="M108 852h272M108 868h180M108 884h108" style="stroke-opacity:.36"/>'+
-    '<path d="M1316 852h220M1392 868h144M1444 884h92" style="stroke-opacity:.36"/>'+
-    '<path d="M1006 648H1134M1338 648H1466" style="stroke-opacity:.5"/>'+
-    '<path d="M1096 590v-14M1376 598v-14M1096 706v14M1376 698v14" style="stroke-opacity:.4"/>'+
-    '<path d="M1556 96v732M1544 96v732" style="stroke-opacity:.22"/>'+
-    '<path d="M40 40h26M40 40v26M1560 960h-26M1560 960v-26" style="stroke-opacity:.3"/>'+
-  '</g>'+
-  '<g clip-path="url(#'+sun+')">'+
-    '<rect x="1104" y="516" width="264" height="264" '+
-      'style="fill:var(--accent);fill-opacity:.22"/>'+
-    '<path d="'+hatch+'" style="stroke:var(--ink);stroke-opacity:.5;stroke-width:1.1;'+
-      'fill:none;vector-effect:non-scaling-stroke"/>'+
-  '</g>'+
-  '<circle cx="930" cy="500" r="6" style="fill:var(--accent);fill-opacity:.9"/>'+
-  '<circle cx="930" cy="500" r="26" fill="none" '+
-    'style="stroke:var(--accent);stroke-opacity:.5"/>'+
-  '<circle cx="1236" cy="648" r="130" fill="none" '+
-    'style="stroke:var(--ochre);stroke-opacity:.7;stroke-dasharray:1 8"/>'+
-  '<ellipse cx="470" cy="720" rx="400" ry="186" fill="url(#'+id+')"/>'+
-  '<g transform="translate(1478 178)" fill="none" '+
-    'style="stroke:var(--ink);stroke-opacity:.55;vector-effect:non-scaling-stroke">'+
-    '<circle r="30"/><path d="M0-42v13M0 29v13M-42 0h13M29 0h13"/>'+
-    '<path d="M0-30 6-6 0 20-6-6z" style="fill:var(--accent);fill-opacity:.85;stroke:none"/></g>'+
-  '<text x="1120" y="470" text-anchor="middle" style="font-family:var(--font-display);'+
-    'font-size:300px;letter-spacing:-.05em;fill:var(--ink);fill-opacity:.1">05</text>'+
-  '<text transform="translate(1552 884) rotate(-90)" style="font-family:var(--font-mono);'+
-    'font-size:11px;letter-spacing:.32em;fill:var(--ink);fill-opacity:.6">'+
-    'AZUR LANE · ASSET LOG · RUNBOOK</text>'+
-  '<text x="108" y="944" style="font-family:var(--font-mono);font-size:10px;'+
-    'letter-spacing:.22em;fill:var(--ink);fill-opacity:.55">RUNBOOK 05 / 航线 · 资产更新</text>'+
-  '<path d="M108 960h148" style="stroke:var(--accent);stroke-width:2;stroke-opacity:.92"/>'+
-  '<g transform="translate(560 790)" style="fill:var(--ink);fill-opacity:.62;'+
-    'stroke:var(--ink);stroke-opacity:.62">'+
-    '<path d="M0 0h58l-7 9H7z" style="stroke:none"/>'+
-    '<path d="M21-27 35 0H13z" style="stroke:none"/>'+
-    '<path d="M41-20V0" style="stroke-width:1;fill:none"/></g>',vb);
+  '<defs>'+
+    '<radialGradient id="'+g1+'" cx="18%" cy="18%" r="48%">'+
+      '<stop offset="0" style="stop-color:var(--accent);stop-opacity:.28"/>'+
+      '<stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></radialGradient>'+
+    '<radialGradient id="'+g2+'" cx="86%" cy="82%" r="46%">'+
+      '<stop offset="0" style="stop-color:var(--sakura);stop-opacity:.28"/>'+
+      '<stop offset="1" style="stop-color:var(--sakura);stop-opacity:0"/></radialGradient>'+
+  '</defs>'+
+  '<rect width="1600" height="1000" fill="url(#'+g1+')"/>'+
+  '<rect width="1600" height="1000" fill="url(#'+g2+')"/>'+
+  '<g fill="none" style="stroke:var(--accent);stroke-opacity:.22;vector-effect:non-scaling-stroke">'+
+    '<path d="M-40 760C280 650 620 860 980 730C1280 620 1460 710 1660 660" stroke-width="1.6"/>'+
+    '<path d="M-40 820C320 710 660 920 1040 790C1320 695 1480 765 1660 725" stroke-width="1.1"/>'+
+    '<circle cx="1280" cy="240" r="190" stroke-dasharray="4 10"/>'+
+    '<circle cx="1280" cy="240" r="130" style="stroke:var(--sakura);stroke-opacity:.26"/>'+
+  '</g>'+petals+
+  '<g transform="translate(1280 240)" fill="none" style="stroke:var(--accent);stroke-opacity:.38">'+
+    '<path d="M0-42L10-10L42 0L10 10L0 42L-10 10L-42 0L-10-10Z" style="fill:var(--sakura);fill-opacity:.14"/>'+
+  '</g>',vb);
 }
-/* ② 海图：从页外一点射出的恒向线 + 页边刻度 + 一只罗经花 + 经纬网。
-      这张最"制图"：擦开时是满屏细线扫过，线条感最强。 */
 function bgArtChart(sfx,vb){
-  const cx=300,cy=960;
-  let rays='';
-  for(let i=0;i<16;i++){ const a=-Math.PI/2+i*Math.PI/8;
-    rays+='M'+cx+' '+cy+'L'+(cx+Math.cos(a)*2600).toFixed(0)+' '+
-          (cy+Math.sin(a)*2600).toFixed(0)+' '; }
-  let ticks='';
-  for(let i=0;i<22;i++){ const y=96+i*42; ticks+='M1520 '+y+'h18 '; }
-  for(let i=0;i<15;i++){ const x=96+i*100; ticks+='M'+x+' 96v10 '; }
-  const roses=[];
-  for(let i=0;i<8;i++){ const a=i*Math.PI/4, L=(i%2?62:92);
-    roses.push('M1180 330L'+(1180+Math.cos(a)*L).toFixed(1)+' '+
-               (330+Math.sin(a)*L).toFixed(1)); }
+  const g1='azc-'+sfx;
+  let rings='';
+  for(const r of [120,210,320,450]){
+    rings+='<circle cx="1180" cy="360" r="'+r+'" stroke-dasharray="'+(r%200===0?'2 10':'none')+'"/>';
+  }
   return bgSvg(
-  '<g fill="none" style="stroke:var(--ink);vector-effect:non-scaling-stroke">'+
-    '<path d="'+rays+'" style="stroke-opacity:.2"/>'+
-    '<path d="M400 96V828M800 96V828M1200 96V828" style="stroke-opacity:.14"/>'+
-    '<path d="M96 300H1504M96 520H1504M96 700H1504" style="stroke-opacity:.1"/>'+
-    '<path d="'+ticks+'" style="stroke-opacity:.5"/>'+
-    '<circle cx="1180" cy="330" r="52" style="stroke-opacity:.55"/>'+
-    '<circle cx="1180" cy="330" r="150" style="stroke-opacity:.4;stroke-dasharray:1 7"/>'+
-    '<circle cx="1180" cy="330" r="210" style="stroke-opacity:.2;stroke-dasharray:4 8"/>'+
-    '<path d="'+roses.join('')+'" style="stroke-opacity:.55"/>'+
-    '<path d="M96 828H1504" style="stroke-opacity:.55"/>'+
-    '<path d="M1180 84v100M1180 476v96" style="stroke-opacity:.34"/>'+
+  '<defs><radialGradient id="'+g1+'" cx="74%" cy="36%" r="55%">'+
+    '<stop offset="0" style="stop-color:var(--accent);stop-opacity:.26"/>'+
+    '<stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></radialGradient></defs>'+
+  '<rect width="1600" height="1000" fill="url(#'+g1+')"/>'+
+  '<g fill="none" style="stroke:var(--accent);stroke-opacity:.24;vector-effect:non-scaling-stroke">'+rings+
+    '<path d="M0 360H1600M1180 0V1000" style="stroke-opacity:.14"/>'+
+    '<path d="M180 760L520 560L840 620L1180 360" style="stroke:var(--sakura);stroke-opacity:.38;stroke-dasharray:6 6"/>'+
   '</g>'+
-  '<circle cx="1180" cy="330" r="9" style="fill:var(--accent);fill-opacity:.95"/>'+
-  '<rect x="1508" y="648" width="22" height="22" style="fill:var(--accent);fill-opacity:.85"/>'+
-  '<text x="108" y="884" style="font-family:var(--font-mono);font-size:10px;'+
-    'letter-spacing:.26em;fill:var(--ink);fill-opacity:.6">26°09′N · 119°41′E / PORTOLAN 05</text>'+
-  '<text transform="translate(1566 560) rotate(-90)" style="font-family:var(--font-mono);'+
-    'font-size:10px;letter-spacing:.3em;fill:var(--ink);fill-opacity:.5">'+
-    'CHART · 海图 · № 05</text>'+
-  '<text x="1180" y="900" text-anchor="middle" style="font-family:var(--font-display);'+
-    'font-size:120px;letter-spacing:.08em;fill:var(--ink);fill-opacity:.06">PORTOLAN</text>',vb);
+  '<circle cx="1180" cy="360" r="10" style="fill:var(--sakura);fill-opacity:.7"/>'+
+  '<circle cx="520" cy="560" r="6" style="fill:var(--accent);fill-opacity:.65"/>'+
+  '<circle cx="840" cy="620" r="5" style="fill:var(--accent);fill-opacity:.5"/>',vb);
 }
-/* ③ 墨迹：一团洇开的墨 + 一道朱砂细锋 + 一枚小印 + 一个极大的幽灵「墨」。
-      这张最"文艺"，擦开像在宣纸上试笔。 */
 function bgArtInk(sfx,vb){
-  const id='bgi-'+sfx;
+  const g1='mist1-'+sfx, g2='mist2-'+sfx;
   return bgSvg(
-  '<defs><radialGradient id="'+id+'" cx="48%" cy="50%" r="52%">'+
-    '<stop offset="0" style="stop-color:var(--ink);stop-opacity:.3"/>'+
-    '<stop offset=".55" style="stop-color:var(--ink);stop-opacity:.12"/>'+
-    '<stop offset="1" style="stop-color:var(--ink);stop-opacity:0"/></radialGradient></defs>'+
-  '<ellipse cx="520" cy="640" rx="440" ry="250" fill="url(#'+id+')"/>'+
-  '<path d="M170 716C360 566 560 772 906 626" fill="none" '+
-    'style="stroke:var(--ink);stroke-opacity:.26;stroke-width:48;stroke-linecap:round"/>'+
-  '<path d="M210 706C380 596 560 760 840 646" fill="none" '+
-    'style="stroke:var(--ink);stroke-opacity:.1;stroke-width:16;stroke-linecap:round"/>'+
-  '<path d="M470 392C630 322 780 438 902 356" fill="none" '+
-    'style="stroke:var(--accent);stroke-opacity:.72;stroke-width:3;stroke-linecap:round"/>'+
-  '<path d="M470 412C630 348 770 452 890 378" fill="none" '+
-    'style="stroke:var(--accent);stroke-opacity:.24;stroke-width:1"/>'+
-  '<text x="1130" y="800" text-anchor="middle" style="font-family:var(--font-display);'+
-    'font-size:330px;fill:var(--ink);fill-opacity:.07">墨</text>'+
-  '<rect x="1330" y="300" width="27" height="27" style="fill:var(--accent);fill-opacity:.9"/>'+
-  '<rect x="1334" y="304" width="19" height="19" fill="none" '+
-    'style="stroke:var(--paper-3);stroke-opacity:.7"/>'+
-  '<path d="M1330 356h120" style="stroke:var(--ink);stroke-opacity:.45"/>'+
-  '<text transform="translate(1524 900) rotate(-90)" style="font-family:var(--font-mono);'+
-    'font-size:11px;letter-spacing:.34em;fill:var(--ink);fill-opacity:.55">INK · 墨 · MMXXVI</text>',vb);
+  '<defs>'+
+    '<radialGradient id="'+g1+'" cx="25%" cy="35%" r="52%">'+
+      '<stop offset="0" style="stop-color:var(--accent);stop-opacity:.25"/>'+
+      '<stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></radialGradient>'+
+    '<radialGradient id="'+g2+'" cx="78%" cy="68%" r="52%">'+
+      '<stop offset="0" style="stop-color:var(--sakura);stop-opacity:.24"/>'+
+      '<stop offset="1" style="stop-color:var(--sakura);stop-opacity:0"/></radialGradient>'+
+  '</defs>'+
+  '<ellipse cx="420" cy="380" rx="520" ry="300" fill="url(#'+g1+')"/>'+
+  '<ellipse cx="1220" cy="660" rx="520" ry="290" fill="url(#'+g2+')"/>'+
+  '<path d="M-40 600C340 460 660 720 1080 540C1320 440 1500 520 1660 470" fill="none" style="stroke:var(--accent);stroke-opacity:.22;stroke-width:3"/>'+
+  '<path d="M-40 640C340 500 660 760 1080 580C1320 480 1500 560 1660 510" fill="none" style="stroke:var(--sakura);stroke-opacity:.22;stroke-width:2"/>',vb);
 }
 const BG_ART={logbook:bgArtLogbook,chart:bgArtChart,ink:bgArtInk,paper:()=>''};
 
@@ -5525,7 +6127,7 @@ function bgPaperRgb(){
   const v=(getComputedStyle(document.body).getPropertyValue('--paper')||'').trim();
   const m=v.match(/#([0-9a-f]{6})/i);
   if(m){const n=parseInt(m[1],16);return [(n>>16)&255,(n>>8)&255,n&255];}
-  return [241,236,226];
+  return [238,246,255];
 }
 function bgSprite(){
   if(BG.sprite) return BG.sprite;
@@ -5939,8 +6541,8 @@ window.panelState=()=>S;
   var op=document.getElementById('liveOpen');
   if(op) op.addEventListener('click',function(){document.getElementById('bLive').click();});
   setTimeout(function(){
-    try{var box=document.getElementById('liveBox');
-      if(box && !box.open) document.getElementById('bLive').click();}catch(e){}
+    try{var lb=document.getElementById('liveBox');
+      if(lb && lb.hidden) document.getElementById('bLive').click();}catch(e){}
   },150);
 })();
 </script></body></html>
