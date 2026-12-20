@@ -2612,7 +2612,7 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
     <span class="badge-pill" id="brandStatus">Preview</span>
   </div>
   <div class="act">
-    <button id="bBg" class="ghost" title="B：背景（纯净画布 / 淡纹星弧 / 极简坐标 / 柔雾光晕 / 自定义图片）" aria-expanded="false">背景</button>
+    <button id="bBg" class="ghost" title="B：背景（银河星海 / 樱落星潮 / 极光幕帘 / 纯净画布 / 自定义图片）" aria-expanded="false">背景</button>
     <button id="bLive" class="ghost" title="切到第 1 步：拉取与核对实时更新">实时更新</button>
     <button id="bClean" class="ghost" aria-haspopup="dialog" title="盘面管理 · 清理中心：磁盘占用一目了然，可清理项在这里清">盘面管理</button>
     <button id="bDetail" class="ghost" title="D：展开证据（全部阶段 / 日志 / 对照表 / 指纹）">细节</button>
@@ -2759,14 +2759,14 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
 <!-- 背景选择器：纸面版式，不开全屏遮罩 —— 它不是关卡，改坏了随时能改回来。
      `B` 开关；五个格子由 JS 从 BG_ART 生成（图与选择器预览同一份正本，不抄两遍）。 -->
 <div id="bgpick" aria-hidden="true" role="dialog" aria-label="背景">
-  <div class="bghd"><span class="ph">BACKGROUND · 背景</span>
+  <div class="bghd"><span class="ph">背景</span>
     <button type="button" class="mini ghost" data-bgclose>关闭 ✕</button></div>
   <div id="bgpresets"></div>
   <div class="bgct">
     <label class="upl">↑ 选一张本机图片<input id="bgFile" type="file" accept="image/*" hidden></label>
     <button type="button" id="bgClear" class="mini ghost">恢复默认</button>
   </div>
-  <p id="bgpnote">默认纯净画布，深色自动切换炭黑。自定义图只存本机浏览器（≤1920px），不上传、不写盘。</p>
+  <p id="bgpnote">默认银河星海，切换时粒子平滑形变；自定义图只存本机浏览器（≤1920px），不上传、不写盘。</p>
 </div>
 
 <!-- 细节抽屉：证据全在这儿，且一律不透明 -->
@@ -6117,9 +6117,8 @@ hmApply();
    自定义图片则压暗（夜读）或微降饱和（日间），不把一张彩色照片糊在纸面上。 */
 const BG={art:null,cv:null,ctx:null,W:0,H:0,dpr:1,rgb:[255,255,255],preset:'paper',
           img:'',photo:false,stamps:[],raf:0,last:null,lastT:0,lastMs:0,sprite:null,LIFE:820};
-const BG_ORDER=['paper','logbook','chart','ink','custom'];
-const BG_NAME={paper:['纯净画布','CLEAN · 默认'],logbook:['淡纹星弧','SUBTLE ARC'],chart:['极简坐标','LIGHT GRID'],
-               ink:['柔雾光晕','SOFT MIST'],custom:['自定义','本机图片']};
+const BG_ORDER=['chart','logbook','ink','paper','custom'];
+const BG_NAME={chart:['银河星海','默认 · 双旋臂星环'],logbook:['樱落星潮','樱色星云流与花瓣波'],ink:['极光幕帘','垂直极光粒子光幕'],paper:['纯净画布','关闭粒子 · 极简省电'],custom:['自定义','本机图片']};
 const bgSvg=(inner,vb)=>'<svg viewBox="'+(vb||'0 0 1600 1000')+'" '+
   'preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" '+
   'style="display:block;width:100%;height:100%">'+inner+'</svg>';
@@ -6336,8 +6335,8 @@ addEventListener('blur',()=>{BG.last=null;bgResetTilt();});
 document.addEventListener('visibilitychange',()=>{BG.last=null;bgResetTilt();});
 
 function bgApply(id,save){
-  if(id!=='custom'&&!BG_ART[id]) id='logbook';
-  if(id==='custom'&&!BG.img) id='logbook';
+  if(id!=='custom'&&!BG_ART[id]) id='chart';
+  if(id==='custom'&&!BG.img) id='chart';
   BG.preset=id;BG.photo=(id==='custom');
   const a=BG.art; if(!a) return;
   a.dataset.bg=id;
@@ -6350,20 +6349,54 @@ function bgApply(id,save){
     a.style.backgroundImage='';
     a.innerHTML=BG_ART[id]('main');
   }
+  if(window.__starSeaFx&&window.__starSeaFx.setPreset) window.__starSeaFx.setPreset(id,!!save);
   if(save){try{localStorage.setItem('panel.bgpreset',id);}catch(e){}}
   $$('#bgpresets .bgtile').forEach(t=>
     t.setAttribute('aria-pressed',t.dataset.bg===id?'true':'false'));
+}
+function bgThumbSvg(id){
+  if(id==='chart'){
+    return '<svg viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:100%;background:radial-gradient(circle at 76% 30%,rgba(245,213,138,.28),transparent 42%),linear-gradient(155deg,#071022,#0d1f3c)">'+
+      '<path d="M-10 74 Q70 50 130 38 T230 16" fill="none" stroke="#7cc4fa" stroke-opacity=".55" stroke-width="11" stroke-linecap="round"/>'+
+      '<path d="M-10 74 Q70 50 130 38 T230 16" fill="none" stroke="#e0f2fe" stroke-opacity=".8" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round"/>'+
+      '<ellipse cx="168" cy="30" rx="28" ry="10" transform="rotate(-18 168 30)" fill="none" stroke="#f5d58a" stroke-opacity=".85" stroke-width="1.5"/>'+
+      '<ellipse cx="168" cy="30" rx="19" ry="7" transform="rotate(-18 168 30)" fill="none" stroke="#93c5fd" stroke-opacity=".6" stroke-width="1"/>'+
+      '<circle cx="168" cy="30" r="3" fill="#fff7d6"/>'+
+      '<path d="M0 78 Q45 72 90 79 T180 76 T220 80" fill="none" stroke="#60a5fa" stroke-opacity=".5" stroke-width="1.6"/>'+
+      '<path d="M0 86 Q55 81 110 87 T220 84" fill="none" stroke="#38bdf8" stroke-opacity=".38" stroke-width="1.2"/>'+
+    '</svg>';
+  }
+  if(id==='logbook'){
+    return '<svg viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:100%;background:radial-gradient(circle at 28% 72%,rgba(244,114,182,.28),transparent 46%),linear-gradient(155deg,#180e24,#2b1535)">'+
+      '<path d="M-10 62 C55 24,135 76,230 22" fill="none" stroke="#f9a8d4" stroke-opacity=".55" stroke-width="10" stroke-linecap="round"/>'+
+      '<path d="M-10 62 C55 24,135 76,230 22" fill="none" stroke="#fff1f7" stroke-opacity=".85" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round"/>'+
+      '<path d="M168 18 Q174 28 184 26 Q175 34 179 44 Q169 37 160 44 Q164 34 155 27 Q165 28 168 18Z" fill="#fbcfe8" fill-opacity=".85"/>'+
+      '<path d="M52 54 Q56 61 63 60 Q57 65 59 71 Q52 67 46 71 Q48 65 42 60 Q49 61 52 54Z" fill="#f472b6" fill-opacity=".75"/>'+
+      '<path d="M0 80 Q55 73 110 81 T220 77" fill="none" stroke="#f472b6" stroke-opacity=".48" stroke-width="1.5"/>'+
+      '<path d="M0 88 Q55 83 110 89 T220 86" fill="none" stroke="#c4b5fd" stroke-opacity=".4" stroke-width="1.2"/>'+
+    '</svg>';
+  }
+  if(id==='ink'){
+    return '<svg viewBox="0 0 220 96" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:100%;background:radial-gradient(circle at 50% 18%,rgba(45,212,191,.22),transparent 52%),linear-gradient(180deg,#06131c,#0b2230 72%,#071520)">'+
+      '<defs><linearGradient id="au1" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#34d399" stop-opacity=".92"/><stop offset=".55" stop-color="#38bdf8" stop-opacity=".48"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></linearGradient></defs>'+
+      '<path d="M0 44 Q55 24 110 42 T220 26 L220 0 L0 0Z" fill="url(#au1)" opacity=".8"/>'+
+      '<path d="M0 58 Q65 42 125 56 T220 40" fill="none" stroke="#5eead4" stroke-opacity=".85" stroke-width="2.2"/>'+
+      '<path d="M0 78 Q55 74 110 79 T220 75" fill="none" stroke="#38bdf8" stroke-opacity=".42" stroke-width="1.4"/>'+
+      '<path d="M0 86 Q60 83 120 87 T220 84" fill="none" stroke="#34d399" stroke-opacity=".28" stroke-width="1.2"/>'+
+    '</svg>';
+  }
+  return '<span class="add">素纸</span>';
 }
 function bgTiles(){
   const box=$('#bgpresets'); if(!box) return;
   box.innerHTML=BG_ORDER.map(id=>{
     const nm=BG_NAME[id];
     let th;
-    if(id==='paper') th='<span class="th"><span class="add">素纸</span></span>';
+    if(id==='paper') th='<span class="th"><span class="add">纯净无粒子</span></span>';
     else if(id==='custom')
       th=BG.img?('<span class="th"><img src="'+BG.img+'" alt=""></span>')
                :('<span class="th"><span class="add">+ 选图片</span></span>');
-    else th='<span class="th">'+BG_ART[id]('tile-'+id,BG_CROP[id])+'</span>';
+    else th='<span class="th">'+bgThumbSvg(id)+'</span>';
     return '<button type="button" class="bgtile" data-bg="'+id+'" aria-pressed="false">'+
            th+'<b>'+nm[0]+'</b><i>'+nm[1]+'</i></button>';
   }).join('');
@@ -6430,8 +6463,8 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
   if(clr) clr.onclick=()=>{
     BG.img='';
     try{localStorage.removeItem('panel.bgimg');}catch(e){}
-    bgTiles();bgApply('logbook',true);
-    bgNote('已恢复默认「航路版画」。');
+    bgTiles();bgApply('chart',true);
+    bgNote('已恢复默认「银河星海」。');
   };
   const bb=$('#bBg'); if(bb) bb.onclick=()=>bgPickToggle();
   $$('#bgpick [data-bgclose]').forEach(el=>el.onclick=()=>bgPickOpen(false));
@@ -6683,6 +6716,9 @@ window.panelState=()=>S;
   }
   const N = gl ? (isSW ? 14000 : 32000) : 3200;
   let W=0,H=0,dpr=1,raf=0,lastT=0,lastPx=-999,lastPy=-999,lastPt=0,dirty=false;
+  let curPreset = ((document.getElementById('bgart')||{}).dataset||{}).bg || 'chart';
+  if(!['chart','logbook','ink','paper','custom'].includes(curPreset)) curPreset='chart';
+  const starOff = () => off() || curPreset === 'paper';
 
   // Flat typed arrays（零对象 GC，直接 bufferSubData 上传 GPU）
   const hx=new Float32Array(N), hy=new Float32Array(N);
@@ -6758,12 +6794,28 @@ window.panelState=()=>S;
   }
   const ctx2d = (!prog) ? cv.getContext('2d') : null;
 
+  function clearCanvas(){
+    if(gl && prog){ gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    else if(ctx2d){ ctx2d.clearRect(0,0,W,H); }
+  }
   function applyPalette(){
     const dk=document.body.classList.contains('night');
-    const P = dk
-      ? [[0.86,0.92,1.00],[0.48,0.77,0.98],[0.95,0.83,0.54],[0.42,0.56,0.95]]
-      : [[0.26,0.44,0.72],[0.10,0.30,0.62],[0.68,0.49,0.16],[0.36,0.52,0.78]];
-    const aMul = dk ? 1.0 : 0.72;
+    let P, aMul = dk ? 1.0 : 0.72;
+    if(curPreset==='logbook'){
+      P = dk
+        ? [[1.00,0.90,0.96],[1.00,0.54,0.78],[0.98,0.32,0.64],[0.76,0.56,1.00]]
+        : [[0.62,0.30,0.46],[0.90,0.28,0.54],[0.78,0.16,0.42],[0.48,0.30,0.76]];
+      aMul = dk ? 1.38 : 0.78;
+    } else if(curPreset==='ink'){
+      P = dk
+        ? [[0.84,1.00,0.96],[0.10,0.95,0.66],[0.14,0.78,1.00],[0.56,0.42,1.00]]
+        : [[0.14,0.44,0.48],[0.02,0.58,0.44],[0.04,0.44,0.76],[0.34,0.24,0.72]];
+      aMul = dk ? 1.42 : 0.76;
+    } else {
+      P = dk
+        ? [[0.86,0.92,1.00],[0.48,0.77,0.98],[0.95,0.83,0.54],[0.42,0.56,0.95]]
+        : [[0.26,0.44,0.72],[0.10,0.30,0.62],[0.68,0.49,0.16],[0.36,0.52,0.78]];
+    }
     for(let i=0;i<N;i++){
       const c=P[kind[i]];
       const j=i*4;
@@ -6778,7 +6830,7 @@ window.panelState=()=>S;
     }
   }
 
-  function buildParticles(){
+  function buildParticles(animateMorph){
     W=Math.max(320,innerWidth); H=Math.max(240,innerHeight);
     dpr=Math.min(1.5,window.devicePixelRatio||1);
     cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
@@ -6791,121 +6843,221 @@ window.panelState=()=>S;
       ctx2d.setTransform(dpr,0,0,dpr,0,0);
     }
 
-    const rng=seededRand(20261220);
-    const nGal=Math.round(N*0.44);
-    const nRing=Math.round(N*0.16);
-    const nWave=Math.round(N*0.32);
+    if(curPreset==='paper'){
+      if(raf){ cancelAnimationFrame(raf); raf=0; }
+      for(let i=0;i<N;i++){ vx[i]=0; vy[i]=0; restT[i]=0; }
+      clearCanvas();
+      return;
+    }
+
+    const mode = curPreset==='custom' ? 'chart' : curPreset;
+    const rng=seededRand(mode==='logbook'?20261221:(mode==='ink'?20261222:20261220));
     let idx=0;
 
-    // ① 44% 斜穿天幕的银河旋臂星云（稠密柔和、带亮核结节与星雾扩散）
-    for(let i=0;i<nGal && idx<N;i++,idx++){
-      const u=rng();
-      const bx=u*W*1.04 - W*0.02;
-      const by=H*(0.62 - u*0.46) + Math.sin(u*5.4)*H*0.055;
-      const spread=(0.032 + 0.045*Math.sin(u*3.14))*H;
-      const g1=gauss(rng), g2=gauss(rng);
-      const px=bx + g2*W*0.018;
-      const py=by + g1*spread;
-      hx[idx]=px; hy[idx]=py;
-      const core=Math.exp(-g1*g1*1.4);
-      const pick=rng();
-      kind[idx] = pick<0.14 ? 2 : (pick<0.48 ? 3 : (pick<0.74 ? 1 : 0));
-      sizes[idx] = core>0.65 && rng()<0.18 ? (2.6+rng()*2.6) : (1.1+rng()*1.7);
-      alpha[idx] = Math.min(0.95, 0.14 + core*0.42 + rng()*0.22);
-      retRate[idx] = 0.022 + rng()*0.028;
-    }
-
-    // ② 16% 右上双层倾斜星环 + 耀眼北极星光芒聚簇
-    const rcx=W*0.79, rcy=H*0.29, rxOuter=Math.min(W*0.19,265), ryOuter=rxOuter*0.34;
-    const tilt=-0.34, ct=Math.cos(tilt), st=Math.sin(tilt);
-    for(let i=0;i<nRing && idx<N;i++,idx++){
-      let px,py,k=2,sz=1.5,al=0.45;
-      const p=rng();
-      if(p<0.62){
-        // 双椭圆星环
-        const ang=rng()*6.2831853;
-        const inner=rng()<0.34;
-        const rr=(inner?0.68:1.0) + gauss(rng)*0.035;
-        const lx=Math.cos(ang)*rxOuter*rr, ly=Math.sin(ang)*ryOuter*rr;
-        px=rcx + lx*ct - ly*st;
-        py=rcy + lx*st + ly*ct;
-        k=rng()<0.48?2:(rng()<0.82?0:1);
-        sz=1.2+rng()*1.8;
-        al=0.30+rng()*0.44;
-      } else if(p<0.86){
-        // 北极星密集光芒核
-        const r=Math.pow(rng(),2.1)*rxOuter*0.28;
-        const ang=rng()*6.2831853;
-        px=rcx+Math.cos(ang)*r; py=rcy+Math.sin(ang)*r;
-        k=rng()<0.6?0:2;
-        sz=1.6+rng()*2.6;
-        al=0.45+rng()*0.48;
-      } else {
-        // 纤细八芒星轨粒子射线
-        const arm=((rng()*8)|0)*0.785398;
-        const r=Math.pow(rng(),1.35)*rxOuter*((arm%1.57<0.1)?0.58:0.32);
-        px=rcx+Math.cos(arm)*r+gauss(rng)*1.8;
-        py=rcy+Math.sin(arm)*r+gauss(rng)*1.8;
-        k=0; sz=1.2+rng()*1.5; al=0.42+rng()*0.45;
+    if(mode==='logbook'){
+      // ① 樱落星潮：42% 双道 S 型樱色星河主脉
+      const nStream=Math.round(N*0.42);
+      const nBlossom=Math.round(N*0.22);
+      const nWave=Math.round(N*0.28);
+      for(let i=0;i<nStream && idx<N;i++,idx++){
+        const u=rng();
+        const lower=rng()<0.34;
+        const bx=u*W*1.06 - W*0.03;
+        const by=lower
+          ? H*(0.30 + u*0.36) + Math.cos(u*4.8)*H*0.06
+          : H*(0.64 - u*0.44) + Math.sin(u*5.2+0.6)*H*0.075;
+        const spread=(lower?0.026:0.042)*H;
+        const g1=gauss(rng), g2=gauss(rng);
+        hx[idx]=bx + g2*W*0.02;
+        hy[idx]=by + g1*spread;
+        const core=Math.exp(-g1*g1*1.3);
+        const pick=rng();
+        kind[idx]=pick<0.18?0:(pick<0.54?1:(pick<0.82?2:3));
+        sizes[idx]=core>0.65 && rng()<0.22 ? (2.6+rng()*2.6) : (1.15+rng()*1.75);
+        alpha[idx]=Math.min(0.95, 0.16 + core*0.42 + rng()*0.20);
+        retRate[idx]=0.024+rng()*0.026;
       }
-      hx[idx]=px; hy[idx]=py; kind[idx]=k; sizes[idx]=sz; alpha[idx]=al;
-      retRate[idx]=0.024+rng()*0.026;
-    }
-
-    // ③ 32% 五层透视星海波浪 + 垂直星光倒影
-    const layers=[
-      [0.67,0.022,0.0,0.0085],
-      [0.73,0.026,1.3,0.0095],
-      [0.80,0.030,2.6,0.0110],
-      [0.87,0.026,4.0,0.0125],
-      [0.94,0.022,5.1,0.0140],
-    ];
-    for(let i=0;i<nWave && idx<N;i++,idx++){
-      if(rng()<0.82){
+      // ② 22% 五瓣极坐标樱花漩涡（右上主花 + 左下小花）
+      const flowers=[[W*0.80,H*0.28,Math.min(W,H)*0.19,0.22],[W*0.18,H*0.34,Math.min(W,H)*0.11,-0.35]];
+      for(let i=0;i<nBlossom && idx<N;i++,idx++){
+        const fl=rng()<0.68?flowers[0]:flowers[1];
+        const ang=rng()*6.2831853;
+        const rose=0.42 + 0.58*Math.abs(Math.cos(2.5*(ang+fl[3])));
+        const shell=Math.pow(rng(),0.48);
+        const r=fl[2]*rose*shell;
+        const swirl=ang + shell*0.28;
+        hx[idx]=fl[0]+Math.cos(swirl)*r;
+        hy[idx]=fl[1]+Math.sin(swirl)*r;
+        kind[idx]=shell<0.24?0:(shell>0.78?2:1);
+        sizes[idx]=shell<0.24?(1.6+rng()*2.2):(1.15+rng()*1.85);
+        alpha[idx]=shell<0.24?(0.48+rng()*0.40):(0.24+rng()*0.42);
+        retRate[idx]=0.025+rng()*0.026;
+      }
+      // ③ 28% 底部柔粉花瓣潮浪
+      const layers=[[0.69,0.022,0.2,0.0085],[0.76,0.028,1.5,0.010],[0.84,0.024,2.8,0.0115],[0.92,0.020,4.1,0.013]];
+      for(let i=0;i<nWave && idx<N;i++,idx++){
         const L=layers[(rng()*layers.length)|0];
         const x=rng()*W;
-        const crest=H*L[0] + Math.sin(x*L[3]+L[2])*H*L[1] + Math.cos(x*L[3]*0.47-L[2])*H*L[1]*0.4;
-        const dy=Math.abs(gauss(rng))*H*0.022;
-        const y=crest + dy;
-        hx[idx]=x; hy[idx]=y;
-        const near=Math.exp(-dy/(H*0.012));
-        kind[idx]=near>0.72 && rng()<0.25 ? 0 : (rng()<0.14 ? 3 : 1);
-        sizes[idx]=1.1+rng()*1.65+near*0.7;
-        alpha[idx]=0.16+near*0.48+rng()*0.18;
-      } else {
-        // 海面星辉倒影柱
-        const x=W*(0.62 + gauss(rng)*0.11);
-        const y=H*(0.68 + rng()*0.30);
-        hx[idx]=x; hy[idx]=y;
-        kind[idx]=rng()<0.52?2:0;
-        sizes[idx]=1.2+rng()*1.9;
-        alpha[idx]=0.18+rng()*0.36;
+        const crest=H*L[0]+Math.sin(x*L[3]+L[2])*H*L[1]+Math.cos(x*L[3]*0.45-L[2])*H*L[1]*0.38;
+        const dy=Math.abs(gauss(rng))*H*0.024;
+        hx[idx]=x; hy[idx]=crest+dy;
+        const near=Math.exp(-dy/(H*0.013));
+        kind[idx]=near>0.72&&rng()<0.25?0:(rng()<0.35?3:1);
+        sizes[idx]=1.1+rng()*1.7+near*0.6;
+        alpha[idx]=0.15+near*0.44+rng()*0.18;
+        retRate[idx]=0.022+rng()*0.024;
       }
-      retRate[idx]=0.020+rng()*0.024;
+      // ④ 8% 飘散樱粉星屑
+      for(;idx<N;idx++){
+        hx[idx]=rng()*W; hy[idx]=rng()*H;
+        const bright=rng()>0.90;
+        kind[idx]=rng()<0.35?0:(rng()<0.72?1:2);
+        sizes[idx]=bright?(2.8+rng()*2.4):(1.1+rng()*1.4);
+        alpha[idx]=bright?(0.68+rng()*0.26):(0.20+rng()*0.32);
+        retRate[idx]=0.022+rng()*0.024;
+      }
+    } else if(mode==='ink'){
+      // ① 极光幕帘：64% 三道垂直拉丝光幕（下缘高亮、向上柔和淡出）
+      const nCurtain=Math.round(N*0.64);
+      const nMirror=Math.round(N*0.22);
+      const ribbons=[
+        {y:0.26,amp:0.055,freq:0.0042,ph:0.4,h:0.24,w:0.28},
+        {y:0.40,amp:0.068,freq:0.0036,ph:2.1,h:0.28,w:0.42},
+        {y:0.54,amp:0.048,freq:0.0048,ph:4.0,h:0.22,w:0.30},
+      ];
+      for(let i=0;i<nCurtain && idx<N;i++,idx++){
+        const p=rng();
+        const R=p<0.28?ribbons[0]:(p<0.70?ribbons[1]:ribbons[2]);
+        const x=rng()*W;
+        const yEdge=H*R.y + Math.sin(x*R.freq+R.ph)*H*R.amp + Math.cos(x*R.freq*2.1-R.ph*0.7)*H*R.amp*0.35;
+        const hFrac=Math.pow(rng(),1.85);
+        const y=yEdge - hFrac*H*R.h + gauss(rng)*3.5;
+        hx[idx]=x + Math.sin(hFrac*3.2)*6;
+        hy[idx]=y;
+        const edge=Math.exp(-hFrac*4.2);
+        kind[idx]=hFrac<0.10&&rng()<0.35?0:(hFrac<0.42?1:(hFrac<0.76?2:3));
+        sizes[idx]=edge>0.65?(1.5+rng()*1.9):(1.05+rng()*1.55);
+        alpha[idx]=Math.min(0.95, 0.10 + edge*0.56 + (1-hFrac)*0.18 + rng()*0.12);
+        retRate[idx]=0.024+rng()*0.026;
+      }
+      // ② 22% 极地静水倒影
+      for(let i=0;i<nMirror && idx<N;i++,idx++){
+        const x=rng()*W;
+        const d=rng();
+        const y=H*(0.72 + d*0.26);
+        const ripple=Math.sin(x*0.022 + d*16)*0.5 + 0.5;
+        hx[idx]=x; hy[idx]=y;
+        kind[idx]=ripple>0.72?1:(rng()<0.25?0:2);
+        sizes[idx]=1.05+rng()*1.45;
+        alpha[idx]=0.08 + (1-d)*0.24*ripple + rng()*0.10;
+        retRate[idx]=0.022+rng()*0.024;
+      }
+      // ③ 14% 高纬清晰远星
+      for(;idx<N;idx++){
+        hx[idx]=rng()*W; hy[idx]=rng()*H*0.78;
+        const bright=rng()>0.91;
+        kind[idx]=rng()<0.55?0:(rng()<0.82?2:1);
+        sizes[idx]=bright?(2.6+rng()*2.4):(1.0+rng()*1.25);
+        alpha[idx]=bright?(0.72+rng()*0.26):(0.18+rng()*0.30);
+        retRate[idx]=0.022+rng()*0.024;
+      }
+    } else {
+      // 银河星海（chart 默认 / custom 底星）：双旋臂银河 + 双层倾斜星环 + 五层星浪
+      const nGal=Math.round(N*0.44);
+      const nRing=Math.round(N*0.16);
+      const nWave=Math.round(N*0.32);
+      for(let i=0;i<nGal && idx<N;i++,idx++){
+        const u=rng();
+        const bx=u*W*1.04 - W*0.02;
+        const by=H*(0.62 - u*0.46) + Math.sin(u*5.4)*H*0.055;
+        const spread=(0.032 + 0.045*Math.sin(u*3.14))*H;
+        const g1=gauss(rng), g2=gauss(rng);
+        hx[idx]=bx + g2*W*0.018;
+        hy[idx]=by + g1*spread;
+        const core=Math.exp(-g1*g1*1.4);
+        const pick=rng();
+        kind[idx] = pick<0.14 ? 2 : (pick<0.48 ? 3 : (pick<0.74 ? 1 : 0));
+        sizes[idx] = core>0.65 && rng()<0.18 ? (2.6+rng()*2.6) : (1.1+rng()*1.7);
+        alpha[idx] = Math.min(0.95, 0.14 + core*0.42 + rng()*0.22);
+        retRate[idx] = 0.022 + rng()*0.028;
+      }
+      const rcx=W*0.79, rcy=H*0.29, rxOuter=Math.min(W*0.19,265), ryOuter=rxOuter*0.34;
+      const tilt=-0.34, ct=Math.cos(tilt), st=Math.sin(tilt);
+      for(let i=0;i<nRing && idx<N;i++,idx++){
+        let px,py,k=2,sz=1.5,al=0.45;
+        const p=rng();
+        if(p<0.62){
+          const ang=rng()*6.2831853;
+          const inner=rng()<0.34;
+          const rr=(inner?0.68:1.0) + gauss(rng)*0.035;
+          const lx=Math.cos(ang)*rxOuter*rr, ly=Math.sin(ang)*ryOuter*rr;
+          px=rcx + lx*ct - ly*st; py=rcy + lx*st + ly*ct;
+          k=rng()<0.48?2:(rng()<0.82?0:1); sz=1.2+rng()*1.8; al=0.30+rng()*0.44;
+        } else if(p<0.86){
+          const r=Math.pow(rng(),2.1)*rxOuter*0.28;
+          const ang=rng()*6.2831853;
+          px=rcx+Math.cos(ang)*r; py=rcy+Math.sin(ang)*r;
+          k=rng()<0.6?0:2; sz=1.6+rng()*2.6; al=0.45+rng()*0.48;
+        } else {
+          const arm=((rng()*8)|0)*0.785398;
+          const r=Math.pow(rng(),1.35)*rxOuter*((arm%1.57<0.1)?0.58:0.32);
+          px=rcx+Math.cos(arm)*r+gauss(rng)*1.8; py=rcy+Math.sin(arm)*r+gauss(rng)*1.8;
+          k=0; sz=1.2+rng()*1.5; al=0.42+rng()*0.45;
+        }
+        hx[idx]=px; hy[idx]=py; kind[idx]=k; sizes[idx]=sz; alpha[idx]=al;
+        retRate[idx]=0.024+rng()*0.026;
+      }
+      const layers=[[0.67,0.022,0.0,0.0085],[0.73,0.026,1.3,0.0095],[0.80,0.030,2.6,0.0110],[0.87,0.026,4.0,0.0125],[0.94,0.022,5.1,0.0140]];
+      for(let i=0;i<nWave && idx<N;i++,idx++){
+        if(rng()<0.82){
+          const L=layers[(rng()*layers.length)|0];
+          const x=rng()*W;
+          const crest=H*L[0] + Math.sin(x*L[3]+L[2])*H*L[1] + Math.cos(x*L[3]*0.47-L[2])*H*L[1]*0.4;
+          const dy=Math.abs(gauss(rng))*H*0.022;
+          hx[idx]=x; hy[idx]=crest+dy;
+          const near=Math.exp(-dy/(H*0.012));
+          kind[idx]=near>0.72 && rng()<0.25 ? 0 : (rng()<0.14 ? 3 : 1);
+          sizes[idx]=1.1+rng()*1.65+near*0.7;
+          alpha[idx]=0.16+near*0.48+rng()*0.18;
+        } else {
+          hx[idx]=W*(0.62 + gauss(rng)*0.11); hy[idx]=H*(0.68 + rng()*0.30);
+          kind[idx]=rng()<0.52?2:0; sizes[idx]=1.2+rng()*1.9; alpha[idx]=0.18+rng()*0.36;
+        }
+        retRate[idx]=0.020+rng()*0.024;
+      }
+      for(;idx<N;idx++){
+        hx[idx]=rng()*W; hy[idx]=rng()*H;
+        const bright=rng()>0.92;
+        kind[idx]=rng()<0.18?2:(rng()<0.52?0:1);
+        sizes[idx]=bright?(2.8+rng()*2.6):(1.0+rng()*1.3);
+        alpha[idx]=bright?(0.72+rng()*0.26):(0.20+rng()*0.36);
+        retRate[idx]=0.020+rng()*0.024;
+      }
     }
 
-    // ④ 剩余 8% 深空随机远星
-    for(;idx<N;idx++){
-      hx[idx]=rng()*W; hy[idx]=rng()*H;
-      const bright=rng()>0.92;
-      kind[idx]=rng()<0.18?2:(rng()<0.52?0:1);
-      sizes[idx]=bright?(2.8+rng()*2.6):(1.0+rng()*1.3);
-      alpha[idx]=bright?(0.72+rng()*0.26):(0.20+rng()*0.36);
-      retRate[idx]=0.020+rng()*0.024;
+    if(animateMorph && !starOff()){
+      for(let i=0;i<N;i++){ vx[i]=0; vy[i]=0; restT[i]=0; }
+      if(gl && prog){
+        gl.bindBuffer(gl.ARRAY_BUFFER,sizeBuf);
+        gl.bufferData(gl.ARRAY_BUFFER,sizes,gl.STATIC_DRAW);
+      }
+      applyPalette();
+      dirty=true;
+      if(!raf){ lastT=0; raf=requestAnimationFrame(tick); }
+    } else {
+      for(let i=0;i<N;i++){
+        pos[i*2]=hx[i]; pos[i*2+1]=hy[i];
+        vx[i]=0; vy[i]=0; restT[i]=0;
+      }
+      if(gl && prog){
+        gl.bindBuffer(gl.ARRAY_BUFFER,posBuf);
+        gl.bufferData(gl.ARRAY_BUFFER,pos,gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER,sizeBuf);
+        gl.bufferData(gl.ARRAY_BUFFER,sizes,gl.STATIC_DRAW);
+      }
+      applyPalette();
+      drawFrame();
     }
-
-    for(let i=0;i<N;i++){
-      pos[i*2]=hx[i]; pos[i*2+1]=hy[i];
-      vx[i]=0; vy[i]=0; restT[i]=0;
-    }
-    if(gl && prog){
-      gl.bindBuffer(gl.ARRAY_BUFFER,posBuf);
-      gl.bufferData(gl.ARRAY_BUFFER,pos,gl.DYNAMIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER,sizeBuf);
-      gl.bufferData(gl.ARRAY_BUFFER,sizes,gl.STATIC_DRAW);
-    }
-    applyPalette();
-    drawFrame();
   }
 
   function drawFrame(){
@@ -6944,7 +7096,7 @@ window.panelState=()=>S;
   // 划过散开：注入尾流+径向+随机角散射，零弹簧加速度 → 绝无果冻/橡皮泥回弹
   const MOVE_R=64, CLICK_R=92;
   function applyImpulse(cx, cy, radius, power, mvx, mvy){
-    if(off()||document.querySelector(modalSel)) return;
+    if(starOff()||document.querySelector(modalSel)) return;
     const R=radius||MOVE_R, R2=R*R, pwr=power||6.0;
     const wvx=mvx||0, wvy=mvy||0;
     let hit=false;
@@ -7006,7 +7158,7 @@ window.panelState=()=>S;
   }
 
   addEventListener('pointermove',e=>{
-    if(e.pointerType==='touch'||off()) return;
+    if(e.pointerType==='touch'||starOff()) return;
     const now=performance.now();
     const mvx=Math.max(-12,Math.min(12, lastPx>-900 ? (e.clientX-lastPx)*0.30 : 0));
     const mvy=Math.max(-12,Math.min(12, lastPy>-900 ? (e.clientY-lastPy)*0.30 : 0));
@@ -7015,16 +7167,25 @@ window.panelState=()=>S;
     applyImpulse(e.clientX, e.clientY, MOVE_R, Math.max(2.8, spd*0.52), mvx, mvy);
   },{passive:true});
   addEventListener('pointerdown',e=>{
-    if(e.button!==0||off()) return;
+    if(e.button!==0||starOff()) return;
     if(e.target.closest&&e.target.closest('input,textarea,select')) return;
     applyImpulse(e.clientX, e.clientY, CLICK_R, 8.5, 0, 0);
   },{passive:true});
 
-  new MutationObserver(()=>{ applyPalette(); drawFrame(); }).observe(document.body,{attributes:true,attributeFilter:['class']});
-  let rzT=0;
-  addEventListener('resize',()=>{ clearTimeout(rzT); rzT=setTimeout(buildParticles,180); },{passive:true});
+  function setPreset(id, animate){
+    const next=['chart','logbook','ink','paper','custom'].includes(id)?id:'chart';
+    const prev=curPreset;
+    if(next===prev && !animate) return curPreset;
+    curPreset=next;
+    buildParticles(!!animate && prev!=='paper' && next!=='paper');
+    return curPreset;
+  }
 
-  buildParticles();
+  new MutationObserver(()=>{ if(curPreset==='paper'){ clearCanvas(); return; } applyPalette(); drawFrame(); }).observe(document.body,{attributes:true,attributeFilter:['class']});
+  let rzT=0;
+  addEventListener('resize',()=>{ clearTimeout(rzT); rzT=setTimeout(()=>buildParticles(false),180); },{passive:true});
+
+  buildParticles(false);
   window.__starSeaFx={
     count:()=>N,
     webgl:()=>!!prog,
@@ -7033,6 +7194,8 @@ window.panelState=()=>S;
     rafActive:()=>!!raf,
     brushRadius:()=>MOVE_R,
     clickRadius:()=>CLICK_R,
+    preset:()=>curPreset,
+    setPreset,
     scatter:(x,y,r,p)=>applyImpulse(x,y,r||CLICK_R,p||8.5,0,0)
   };
 })();
