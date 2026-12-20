@@ -1,106 +1,100 @@
 /* ══════════════════════════════════════════════════════════════════════
-   清透樱海 · 全套 UI 的共享 token（2026-12-20 统一）
+   Gemini Clean · 全套 UI 的共享 token（2026-12-20）
 
-   与更新控制台（碧蓝资产工坊）同一套语言：晴空天海蓝 / 淡樱粉 / 轻盈玻璃 / 现代无衬线。
-     · 浅色（默认）= 晴空樱海（#EEF6FF → #FAEEF5 一族），深海靛蓝文字，晴海蓝（--brand）做主色，
-       樱花玫瑰粉（--pop）做选中亮点、收藏与美少女点缀；
-     · 深色 = 星夜樱海（更新台 body.night 同款 #0E1526 → #1A162D 一族），
-       文字转象牙蓝白，晴海蓝与樱粉提亮。
-   形状/动效/字号两边共用，切主题时只有配色在动。
+   参考 Google Gemini（Material 3 Clean）：零渐变按钮、零发光、零霓虹，
+   靠干净的色调表面阶梯（纯白 / #F0F4F9 昼；炭黑 #131314 / #1E1F20 夜）
+   区分层级；唯一克制主色 Google Blue。
+   画廊卡片与缩略区保持真透明，让站用舰娘壁纸自然穿透整个网格。
    ⚠️ 组件规则里**不许出现字面颜色**，否则另一套主题会漏色。新增控件请引用 token。
    ══════════════════════════════════════════════════════════════════════ */
 :root{
-  --r-card:14px; --r-panel:18px; --r-chip:999px; --r-in:10px;
-  /* 字体：现代清晰无衬线（与更新台同源）、标识与数字等宽 */
-  --font-display:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
-  --font-ui:"Microsoft YaHei UI","PingFang SC","Segoe UI",system-ui,sans-serif;
+  --r-card:16px; --r-panel:24px; --r-chip:999px; --r-in:12px;
+  --font-display:"Google Sans","MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+  --font-ui:"Google Sans","Microsoft YaHei UI","PingFang SC","Segoe UI",system-ui,sans-serif;
   --font-mono:"Cascadia Mono","Consolas",ui-monospace,monospace;
   --serif:var(--font-display); --font-sans:var(--font-ui);
-  /* 液态玻璃折射的几何旋钮（历史参数，保留给 liquid_glass.js） */
   --lg-depth:40; --lg-ring:12px; --lg-blur:1px; --lg-mpx:96;
-  /* 交互曲线：平滑无过冲 */
-  --ease-ios:cubic-bezier(.32,.72,0,1);
+  --ease-ios:cubic-bezier(.2,.0,0,1);
   --spring:var(--ease-ios); --spring-jelly:var(--ease-ios); --spring-slow:var(--ease-ios);
-  --t-col:.34s;                       /* 主题切换时配色过渡的时长 */
+  --t-col:.24s;
 }
 :root,[data-theme=light]{
   color-scheme:light;
-  --bg:#EEF6FF; --bg2:#FAEEF5; --panel:#FFFFFF; --panel2:#F4F8FE; --line:rgba(82,140,210,.22);
-  --txt:#1B2845; --txt2:#4A5D7E; --dim:#6C7F9E;
-  --brand:#2589F5; --brand-d:#1665C1; --brand-l:#E6F2FF;
-  --pop:#E85A8B; --pop-d:#B83566; --pop-l:#FDEBF2;
-  --ok:#1E9E76; --ok-d:#147457;
-  --acc:var(--pop); --acc2:var(--brand);
-  --sh1:0 2px 8px rgba(37,137,245,.07);
-  --sh2:0 10px 26px -12px rgba(37,137,245,.18),0 2px 8px -4px rgba(232,90,139,.10);
-  --sh3:0 20px 50px -18px rgba(27,40,69,.22);
-  --mask:rgba(20,34,62,.44);
-  --stage:repeating-linear-gradient(45deg,#F3F8FF 0 12px,#EAF2FC 12px 24px);
-  --bar:rgba(255,255,255,.88);
-  --chip:rgba(255,255,255,.82); --chip-line:rgba(82,140,210,.28); --rar-bg:#F2F7FE;
-  --grad-brand:linear-gradient(135deg,#2589F5 0%,#4AA8FF 70%,#F079A8 100%);
-  --grad-pop:linear-gradient(135deg,#F277A4 0%,#D84A7D 100%);
-  --grad-mint:linear-gradient(135deg,#34C295 0%,#1E9E76 100%);
-  /* 卡片名称条的压暗底（站用背景图时才用到） */
-  --scrim:linear-gradient(0deg,rgba(18,28,50,.86) 0%,rgba(18,28,50,.50) 48%,rgba(18,28,50,0) 100%);
-  --scrim-txt:#F8FBFF;
-  /* 水面着色参数：晴空天蓝浪花 + 淡樱高光 */
-  --w-foam:#7AC4FF; --w-glint:#FFC2DC; --w-deep:#2589F5;
-  --w-gain:13; --w-foamth:0.006; --w-alpha:0.95;
-  /* 轻盈玻璃卡片 */
-  --card-bg:rgba(255,255,255,.78);
-  --glass-line:rgba(120,175,235,.32);
-  --glass-blur:12px; --rim-blur:12px;
-  --rim-hi:rgba(255,255,255,.85); --spec:rgba(255,255,255,.32);
+  --bg:#FFFFFF; --bg2:#F0F4F9; --panel:#FFFFFF; --panel2:#F0F4F9; --line:#E1E3E1;
+  --txt:#1F1F1F; --txt2:#444746; --dim:#747775;
+  --brand:#0B57D0; --brand-d:#0842A0; --brand-l:#D3E3FD;
+  --pop:#B3261E; --pop-d:#8C1D18; --pop-l:#F9DEDC;
+  --ok:#146C2E; --ok-d:#0F5223;
+  --acc:var(--brand); --acc2:var(--brand);
+  --sh1:none;
+  --sh2:0 2px 8px rgba(0,0,0,.06);
+  --sh3:0 8px 28px rgba(0,0,0,.14);
+  --mask:rgba(0,0,0,.38);
+  --stage:repeating-linear-gradient(45deg,#F8F9FA 0 12px,#EFF2F5 12px 24px);
+  --bar:rgba(255,255,255,.94);
+  --chip:#F0F4F9; --chip-line:transparent; --rar-bg:#F0F4F9;
+  --grad-brand:#0B57D0;
+  --grad-pop:#B3261E;
+  --grad-mint:#146C2E;
+  --scrim:linear-gradient(0deg,rgba(19,19,20,.82) 0%,rgba(19,19,20,.44) 48%,rgba(19,19,20,0) 100%);
+  --scrim-txt:#FFFFFF;
+  /* 水面着色参数：克制清淡的浅灰蓝波纹 */
+  --w-foam:#8AB4F8; --w-glint:#E8F0FE; --w-deep:#4285F4;
+  --w-gain:11; --w-foamth:0.006; --w-alpha:0.9;
+  /* 真透明轻卡片：不挡站用背景 */
+  --card-bg:rgba(255,255,255,.14);
+  --glass-line:rgba(31,31,31,.11);
+  --glass-blur:0px; --rim-blur:0px;
+  --rim-hi:rgba(255,255,255,.55); --spec:transparent;
   --spec2:none;
   --body-tint:transparent;
-  --sh-float:0 14px 32px -12px rgba(37,137,245,.22);
-  --nav-bg:rgba(255,255,255,.78); --nav-line:rgba(82,140,210,.20);
-  --nav-blur:16px;
+  --sh-float:0 10px 26px rgba(0,0,0,.10);
+  --nav-bg:rgba(255,255,255,.88); --nav-line:#E1E3E1;
+  --nav-blur:12px;
   --title:var(--txt);
   --gloss:none;
-  --on-bg:#E3F0FF;
-  --on-ring:rgba(37,137,245,.45);
-  --on-txt:#124A8F;
-  --r0:#D98A1A; --r1:#C88A16; --r2:#8B5CF6; --r3:#2589F5; --r4:#64748B;
+  --on-bg:#D3E3FD;
+  --on-ring:transparent;
+  --on-txt:#041E49;
+  --r0:#B06000; --r1:#A85C00; --r2:#673AB7; --r3:#0B57D0; --r4:#5F6368;
 }
 [data-theme=dark]{
   color-scheme:dark;
-  --bg:#0E1526; --bg2:#1A162D; --panel:#162038; --panel2:#1D2A48; --line:rgba(132,184,255,.20);
-  --txt:#EDF4FF; --txt2:#B3C5E2; --dim:#7F96BA;
-  --brand:#5BB4FF; --brand-d:#8ACEFF; --brand-l:#193152;
-  --pop:#FF7BA9; --pop-d:#FFA3C4; --pop-l:#381F33;
-  --ok:#4FD8A8; --ok-d:#7CEAC3;
-  --acc:var(--pop); --acc2:var(--brand);
-  --sh1:0 2px 8px rgba(0,0,0,.35);
-  --sh2:0 10px 26px -12px rgba(0,0,0,.52);
-  --sh3:0 22px 54px -18px rgba(0,0,0,.68);
-  --mask:rgba(6,10,20,.72);
-  --stage:repeating-linear-gradient(45deg,#131C32 0 12px,#0E1628 12px 24px);
-  --bar:rgba(22,32,56,.90);
-  --chip:rgba(26,38,66,.82); --chip-line:rgba(132,184,255,.26); --rar-bg:#1A2642;
-  --grad-brand:linear-gradient(135deg,#399BFF 0%,#5BB4FF 60%,#FF7BA9 100%);
-  --grad-pop:linear-gradient(135deg,#FF8AB4 0%,#E85A8B 100%);
-  --grad-mint:linear-gradient(135deg,#5CE0B3 0%,#2EAD83 100%);
-  --scrim:linear-gradient(0deg,rgba(8,12,24,.92) 0%,rgba(8,12,24,.64) 48%,rgba(8,12,24,0) 100%);
-  --scrim-txt:#F0F6FF;
-  --w-foam:#7FD4FF; --w-glint:#FFB5D4; --w-deep:#1E4A80;
-  --w-gain:13; --w-foamth:0.006; --w-alpha:1.0;
-  --card-bg:rgba(22,32,56,.78);
-  --glass-line:rgba(140,194,255,.24);
-  --glass-blur:12px; --rim-blur:12px;
-  --rim-hi:rgba(210,235,255,.16); --spec:rgba(180,220,255,.10);
+  --bg:#131314; --bg2:#1E1F20; --panel:#1E1F20; --panel2:#282A2C; --line:#333537;
+  --txt:#E3E3E3; --txt2:#C4C7C5; --dim:#8E918F;
+  --brand:#A8C7FA; --brand-d:#C2E7FF; --brand-l:#004A77;
+  --pop:#F2B8B5; --pop-d:#F9DEDC; --pop-l:#3B2222;
+  --ok:#6DD58C; --ok-d:#8EE5A8;
+  --acc:var(--brand); --acc2:var(--brand);
+  --sh1:none;
+  --sh2:0 2px 10px rgba(0,0,0,.35);
+  --sh3:0 12px 32px rgba(0,0,0,.55);
+  --mask:rgba(0,0,0,.62);
+  --stage:repeating-linear-gradient(45deg,#1A1B1C 0 12px,#141516 12px 24px);
+  --bar:rgba(30,31,32,.94);
+  --chip:#1E1F20; --chip-line:transparent; --rar-bg:#282A2C;
+  --grad-brand:#A8C7FA;
+  --grad-pop:#F2B8B5;
+  --grad-mint:#6DD58C;
+  --scrim:linear-gradient(0deg,rgba(12,12,13,.88) 0%,rgba(12,12,13,.56) 48%,rgba(12,12,13,0) 100%);
+  --scrim-txt:#E3E3E3;
+  --w-foam:#8AB4F8; --w-glint:#C2E7FF; --w-deep:#1A73E8;
+  --w-gain:11; --w-foamth:0.006; --w-alpha:0.95;
+  --card-bg:rgba(19,19,20,.22);
+  --glass-line:rgba(227,227,227,.13);
+  --glass-blur:0px; --rim-blur:0px;
+  --rim-hi:rgba(255,255,255,.08); --spec:transparent;
   --spec2:none;
   --body-tint:transparent;
-  --sh-float:0 16px 38px -14px rgba(0,0,0,.62);
-  --nav-bg:rgba(16,24,44,.82); --nav-line:rgba(132,184,255,.18);
-  --nav-blur:16px;
+  --sh-float:0 12px 30px rgba(0,0,0,.48);
+  --nav-bg:rgba(19,19,20,.88); --nav-line:#333537;
+  --nav-blur:12px;
   --title:var(--txt);
   --gloss:none;
-  --on-bg:#1E3B63;
-  --on-ring:rgba(91,180,255,.52);
-  --on-txt:#DCEFFF;
-  --r0:#F7C35C; --r1:#F2B84B; --r2:#B794F6; --r3:#63B3FF; --r4:#94A3B8;
+  --on-bg:#004A77;
+  --on-ring:transparent;
+  --on-txt:#C2E7FF;
+  --r0:#FDD663; --r1:#FBC02D; --r2:#C5A3FF; --r3:#A8C7FA; --r4:#9AA0A6;
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -108,51 +102,50 @@
    折叠次区（.foldable）必须是所在栏的**最后一个子节点**（层叠上下文规则）。
    ══════════════════════════════════════════════════════════════════════ */
 .foldbtn{display:inline-flex;align-items:center;gap:7px;
-  background:var(--card-bg);color:var(--txt2);
-  border:1px solid var(--glass-line);
-  padding:6px 14px;border-radius:999px;font:600 12.5px/1.2 var(--font-ui);cursor:pointer;
-  box-shadow:inset 0 1px 0 var(--rim-hi),var(--sh1);
-  transition:border-color .16s var(--ease-ios),background .16s,color .16s}
-.foldbtn:hover{border-color:var(--brand);color:var(--brand-d);background:var(--brand-l)}
-.foldbtn:active{transform:scale(.97)}
-.foldbtn[aria-expanded=true]{background:var(--on-bg);color:var(--on-txt);border-color:var(--on-ring)}
+  background:var(--panel2);color:var(--txt2);
+  border:1px solid transparent;
+  padding:6px 14px;border-radius:999px;font:500 12.5px/1.2 var(--font-ui);cursor:pointer;
+  box-shadow:none;
+  transition:background .16s var(--ease-ios),color .16s}
+.foldbtn:hover{background:color-mix(in srgb,var(--txt) 8%,var(--panel2));color:var(--txt)}
+.foldbtn:active{opacity:.85}
+.foldbtn[aria-expanded=true]{background:var(--on-bg);color:var(--on-txt)}
 .foldbtn .n{font:600 10px/1 var(--font-mono);min-width:16px;height:16px;padding:0 5px;
   border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
-  background:var(--pop);color:#fff}
+  background:var(--brand);color:var(--panel)}
 .foldbtn .n[hidden]{display:none}
-.foldbtn .arw{font-style:normal;font-size:9px;color:var(--dim);transition:transform .24s var(--ease-ios)}
+.foldbtn .arw{font-style:normal;font-size:9px;color:var(--dim);transition:transform .2s var(--ease-ios)}
 .foldbtn[aria-expanded=true] .arw{transform:rotate(180deg)}
 .foldable[hidden]{display:none}
-.foldable.open{animation:foldin .26s var(--ease-ios)}
-@keyframes foldin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.foldable.open{animation:foldin .2s var(--ease-ios)}
+@keyframes foldin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.foldable.open{animation:none}}
 
 .infowrap{position:relative;display:inline-flex}
-.infobtn{width:22px;height:22px;border-radius:50%;
-  border:1px solid var(--glass-line);
-  background:var(--card-bg);color:var(--dim);
-  font:600 11px/1 var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
-  transition:color .16s var(--ease-ios),border-color .16s var(--ease-ios)}
-.infobtn:hover{color:var(--brand-d);border-color:var(--brand)}
+.infobtn{width:24px;height:24px;border-radius:50%;
+  border:0;background:transparent;color:var(--dim);
+  font:500 12px/1 var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:color .16s var(--ease-ios),background .16s var(--ease-ios)}
+.infobtn:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 8%,transparent)}
 .infopop{position:absolute;top:calc(100% + 8px);left:0;z-index:60;width:max-content;
-  max-width:min(360px,80vw);background:var(--panel);border:1px solid var(--glass-line);
-  border-radius:14px;box-shadow:var(--sh3);padding:12px 14px;font-size:12px;color:var(--txt2);
-  display:none;line-height:1.7}
-.infopop.on{display:block;animation:foldin .22s var(--ease-ios)}
+  max-width:min(360px,80vw);background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--sh3);padding:14px 16px;font-size:12.5px;color:var(--txt2);
+  display:none;line-height:1.65}
+.infopop.on{display:block;animation:foldin .18s var(--ease-ios)}
 .infopop .infoline{display:block;margin-top:6px;color:var(--dim)}
 
 .hudpill{position:absolute;left:14px;bottom:12px;z-index:4;
   display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;
-  background:var(--bar);border:1px solid var(--glass-line);color:var(--txt2);
-  font-size:11.5px;font-weight:600;cursor:pointer;box-shadow:var(--sh1);
-  transition:color .16s var(--ease-ios),border-color .16s var(--ease-ios)}
-.hudpill:hover{color:var(--on-txt);border-color:var(--on-ring)}
-.hudpill[aria-expanded=true]{background:var(--on-bg);color:var(--on-txt);border-color:var(--on-ring)}
+  background:var(--bar);border:1px solid var(--line);color:var(--txt2);
+  font-size:11.5px;font-weight:500;cursor:pointer;box-shadow:var(--sh2);
+  transition:color .16s var(--ease-ios),background .16s var(--ease-ios)}
+.hudpill:hover{color:var(--txt);background:var(--panel2)}
+.hudpill[aria-expanded=true]{background:var(--on-bg);color:var(--on-txt);border-color:transparent}
 
 /* 滚动条跟主题走 */
-html{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--brand) 36%,transparent) transparent}
+html{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dim) 45%,transparent) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--brand) 34%,transparent);
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--dim) 40%,transparent);
   border-radius:var(--r-chip);border:2px solid transparent;background-clip:content-box}
-::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--brand) 56%,transparent);background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--txt2) 60%,transparent);background-clip:content-box}
 ::-webkit-scrollbar-track{background:transparent}

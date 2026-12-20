@@ -502,191 +502,185 @@ main{position:relative;z-index:1}
   ::view-transition-new(root){animation:none}
 }
 /* ══════════════════════════════════════════════════════════════════════
-   2026-12-20 · 清透樱海视觉层（与更新控制台 / 音乐库 / 背景库同一套语言）
-   晴空天海蓝 / 淡樱粉 / 轻盈玻璃 / 现代无衬线。只覆盖视觉表现：
-   ID、类名、JS 钩子一律不动；静止卡片不挂 transform（严守 §143 性能规则）。
+   2026-12-20 · Gemini 极简通透层（零 AI 味 + 卡片真透明透出站用背景）
+   · 浅色：纯白底 #FFFFFF / #F0F4F9 色调容器 / #0B57D0 克制主色
+   · 深色：中性炭黑 #131314 / #1E1F20 容器 / #A8C7FA 主色
+   · 卡片与缩略区保持真透明（.thumb background:transparent!important），
+     只在底部文字条留轻半透护字底，背景舰娘原图完整透出。
+   · 严守 §143 性能规则：静止 .card 零 transform；#tMore 默认展开。
    ══════════════════════════════════════════════════════════════════════ */
-body{font-family:var(--font-ui);
-  background:
-    radial-gradient(62% 52% at 8% 8%,color-mix(in srgb,var(--brand) 16%,transparent),transparent 70%),
-    radial-gradient(54% 48% at 92% 90%,color-mix(in srgb,var(--pop) 18%,transparent),transparent 72%),
-    linear-gradient(155deg,var(--bg) 0%,var(--bg2) 100%) fixed}
-#bgfx .glow{opacity:.42!important}
-[data-theme=dark] #bgfx .glow{opacity:.46!important}
+body{font-family:var(--font-ui);background:var(--bg)}
+#bgfx .glow{opacity:.14!important}
+[data-theme=dark] #bgfx .glow{opacity:.18!important}
+html.has-sitebg header.main-toolbar{background:transparent;border-bottom:0;box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none}
 
-/* ── 顶栏：清透玻璃两行带（品牌/馆藏/搜索/配色 ｜ 类别/排序/筛选） ── */
-header.main-toolbar{padding:13px 24px 11px;gap:8px 14px;align-items:center;
-  background:var(--nav-bg);
-  border-bottom:1px solid var(--nav-line);
-  box-shadow:0 6px 24px -18px rgba(37,137,245,.26);
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+/* ── 顶栏：干净扁平，色调胶囊（无粗框无发光） ── */
+header.main-toolbar{padding:12px 24px 10px;gap:8px 12px;align-items:center;
+  background:var(--nav-bg);border-bottom:1px solid var(--nav-line);
+  box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 header.main-toolbar::after{content:'';flex-basis:100%;height:0;order:10}
-header h1{order:1;font-family:var(--font-display);font-size:20px;font-weight:700;
-  letter-spacing:.05em;color:var(--txt);line-height:1.1;
-  display:flex;flex-direction:column;align-items:flex-start;gap:3px;
-  background:linear-gradient(100deg,var(--txt) 0%,var(--brand-d) 65%,var(--pop-d) 100%);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-header h1::before{content:'AZUR LANE · SAKURA SEA';font:700 8px/1 var(--font-mono);
-  letter-spacing:.2em;color:var(--dim);-webkit-text-fill-color:var(--dim);order:-1}
+header h1{order:1;font-family:var(--font-display);font-size:19px;font-weight:500;
+  letter-spacing:.01em;color:var(--txt);line-height:1.15;
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+header h1::before{content:none}
 header .infowrap{order:2}
-header > .ctl.pagenav{order:3;display:flex;align-items:center;gap:8px;margin-left:8px}
-.navlab,.ctl label{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--dim);
+header > .ctl.pagenav{order:3;display:flex;align-items:center;gap:6px;margin-left:6px}
+.navlab,.ctl label{font-size:11.5px;font-weight:500;letter-spacing:.02em;color:var(--dim);
   padding:0 2px;text-shadow:none}
-.pagenav .opt{background:var(--card-bg);border:1px solid var(--glass-line);padding:2px;gap:2px;
-  border-radius:999px;box-shadow:inset 0 1px 0 var(--rim-hi)}
-.pagenav .opt button{font-family:var(--font-ui);font-size:13px;letter-spacing:.02em;
-  padding:5px 13px;border-radius:999px;color:var(--txt2)}
-.pagenav .opt button::before{display:none!important}
-.pagenav .opt button:hover{background:var(--brand-l);color:var(--brand-d)}
-.pagenav .opt button.on{background:var(--on-bg);color:var(--on-txt);font-weight:700;
-  box-shadow:inset 0 0 0 1px var(--on-ring);position:relative}
+html.has-sitebg .navlab,html.has-sitebg .ctl label{
+  color:var(--txt2);text-shadow:0 1px 6px color-mix(in srgb,var(--panel) 90%,transparent)}
+.pagenav .opt{background:var(--panel2);border:0;padding:3px;gap:2px;
+  border-radius:999px;box-shadow:none}
+.pagenav .opt button{font-family:var(--font-ui);font-size:13px;font-weight:500;letter-spacing:0;
+  padding:5px 14px;border-radius:999px;color:var(--txt2)}
+.pagenav .opt button::before,.pagenav .opt button.on::after,.pagenav .opt button.on::before{display:none!important}
+.pagenav .opt button:hover{background:color-mix(in srgb,var(--txt) 6%,transparent);color:var(--txt)}
+.pagenav .opt button.on{background:var(--on-bg);color:var(--on-txt);font-weight:500;box-shadow:none}
 .pagenav .opt button.on:hover{background:var(--on-bg)}
-.pagenav .opt button.on::after{content:'';position:absolute;left:14px;right:14px;bottom:2px;
-  height:2px;background:var(--grad-brand);border-radius:999px}
-.pagenav .opt button.on::before{display:none!important}
 header > .ctl:has(#search){order:4;position:relative;flex:0 1 auto}
-header > .ctl:has(#search)::before{content:'⌕';position:absolute;left:11px;top:50%;
-  transform:translateY(-54%);font-size:15px;line-height:1;color:var(--brand);pointer-events:none}
-#search{width:210px;height:33px;font-size:12.5px;padding:0 12px 0 30px;border-radius:999px;
-  background:var(--card-bg);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--rim-hi)}
-#search:focus{width:280px;border-color:var(--brand);background:var(--panel);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+header > .ctl:has(#search)::before{content:'⌕';position:absolute;left:13px;top:50%;
+  transform:translateY(-54%);font-size:15px;line-height:1;color:var(--dim);pointer-events:none}
+#search{width:220px;height:36px;font-size:13px;padding:0 14px 0 34px;border-radius:999px;
+  background:var(--panel2);border:1px solid transparent;box-shadow:none;font-weight:400}
+#search:hover{background:color-mix(in srgb,var(--txt) 6%,var(--panel2))}
+#search:focus{width:290px;background:var(--panel);border-color:var(--line);
+  box-shadow:0 2px 10px rgba(0,0,0,.08)}
 header .grow{order:5}
-#count{order:6;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;color:var(--dim)}
+#count{order:6;font-family:var(--font-ui);font-size:12px;color:var(--dim)}
 header > .ctl:has(#gTheme){order:7}
 header > .ctl:has(#fCat){order:11}
 header > .ctl:has(#fSort){order:12}
 #foldBtn{order:13}
-.t-more{order:14;flex-basis:100%;gap:8px 14px;padding:10px 0 2px;margin-top:2px;
-  border-top:1px dashed var(--line)}
+.t-more{order:14;flex-basis:100%;gap:8px 12px;padding:8px 0 2px;margin-top:0;
+  border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+html.has-sitebg .t-more{border-top-color:transparent}
 
-/* 控件：轻盈胶囊玻璃 */
-.seg,.opt,.dd-btn,select,input[type=text]{background:var(--card-bg);border:1px solid var(--glass-line);
-  box-shadow:inset 0 1px 0 var(--rim-hi);color:var(--txt);border-radius:999px;font-weight:600}
-.seg,.opt{padding:2px;border-radius:999px;gap:2px}
-.seg button,.opt button{border-radius:999px;padding:5px 12px;font:600 12.5px/1.2 var(--font-ui);
+/* 控件：Gemini 无边框色调胶囊 */
+.seg,.opt,.dd-btn,select,input[type=text]{background:var(--panel2);border:1px solid transparent;
+  box-shadow:none;color:var(--txt);border-radius:999px;font-weight:500}
+.seg,.opt{padding:3px;border-radius:999px;gap:2px}
+.seg button,.opt button{border-radius:999px;padding:5px 13px;font:500 12.5px/1.2 var(--font-ui);
   color:var(--txt2)}
-.seg button:hover,.opt button:hover{filter:none;color:var(--brand-d);background:var(--brand-l)}
-.seg button.on,.opt button.on{background:var(--on-bg);color:var(--on-txt);
-  box-shadow:inset 0 0 0 1px var(--on-ring)}
-.seg>span.segslide{background:var(--on-bg);box-shadow:inset 0 0 0 1px var(--on-ring);
-  border-radius:999px}
-select,input[type=text]{height:33px;padding:0 12px;font-size:12.5px}
-select:hover,input[type=text]:hover{border-color:var(--brand);background:var(--panel)}
-select:focus,input[type=text]:focus{border-color:var(--brand);background:var(--panel);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
-.dd-btn{min-width:102px;padding:6px 12px;font-size:12.5px;border-radius:999px;gap:8px}
-.dd-btn:hover{border-color:var(--brand);background:var(--panel)}
-.dd-btn[aria-expanded=true]{background:var(--panel);border-color:var(--brand);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
-.dd-panel{background:var(--panel);border:1px solid var(--glass-line);border-radius:14px;box-shadow:var(--sh3);padding:5px}
-.dd-opt{border-radius:9px;font-weight:500;color:var(--txt2)}
-.dd-opt:hover,.dd-opt.cur{background:var(--brand-l);color:var(--brand-d)}
+.seg button:hover,.opt button:hover{filter:none;color:var(--txt);
+  background:color-mix(in srgb,var(--txt) 6%,transparent)}
+.seg button.on,.opt button.on{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
+.seg>span.segslide{background:var(--on-bg);box-shadow:none;border-radius:999px}
+select,input[type=text]{height:34px;padding:0 13px;font-size:12.5px}
+select:hover,input[type=text]:hover{background:color-mix(in srgb,var(--txt) 6%,var(--panel2))}
+select:focus,input[type=text]:focus{background:var(--panel);border-color:var(--brand);box-shadow:none}
+.dd-btn{min-width:96px;padding:6px 13px;font-size:12.5px;border-radius:999px;gap:8px}
+.dd-btn:hover{background:color-mix(in srgb,var(--txt) 6%,var(--panel2))}
+.dd-btn[aria-expanded=true]{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
+.dd-panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh3);padding:6px}
+.dd-opt{border-radius:10px;font-weight:400;color:var(--txt2)}
+.dd-opt:hover,.dd-opt.cur{background:var(--on-bg);color:var(--on-txt)}
 
-/* ── 网格与卡片：轻盈玻璃卡（静止态严禁挂 transform） ── */
-main{padding:18px 24px 40px}
-.grid{grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:16px}
-.sec-hd{font-family:var(--font-display);font-size:16px;font-weight:700;letter-spacing:.04em;
-  color:var(--txt);margin:24px 2px 13px;gap:10px}
-.sec-hd::before{width:8px;height:8px;border-radius:50%;background:var(--grad-brand);box-shadow:none}
-.sec-hd .n{font:600 10px/1.6 var(--font-mono);background:var(--card-bg);color:var(--brand-d);
-  border:1px solid var(--glass-line);border-radius:999px;padding:0 9px;box-shadow:none}
+/* ── 网格与卡片：真透明，背景立绘完整透出（静止态严禁挂 transform） ── */
+main{padding:16px 24px 40px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:14px}
+.sec-hd{font-family:var(--font-display);font-size:15px;font-weight:500;letter-spacing:.01em;
+  color:var(--txt);margin:20px 2px 12px;gap:8px}
+.sec-hd::before{width:6px;height:6px;border-radius:50%;background:var(--brand);box-shadow:none}
+.sec-hd .n{font:500 11px/1.6 var(--font-ui);background:var(--panel2);color:var(--txt2);
+  border:0;border-radius:999px;padding:0 9px;box-shadow:none}
 
 .card{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:var(--r-card);
-  box-shadow:inset 0 1px 0 var(--rim-hi),var(--sh1);
-  transition:transform .2s var(--ease-ios),box-shadow .2s var(--ease-ios),border-color .2s var(--ease-ios);
-  animation:pop .3s var(--ease-ios) backwards;animation-delay:calc(min(var(--i,0),14)*12ms)}
+  box-shadow:none;
+  transition:transform .18s var(--ease-ios),border-color .18s var(--ease-ios),background .18s var(--ease-ios);
+  animation:pop .26s var(--ease-ios) backwards;animation-delay:calc(min(var(--i,0),14)*10ms)}
+html.has-sitebg .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.32)}
+[data-theme=dark] html.has-sitebg .card,
+html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-color:rgba(255,255,255,.14)}
 .card::after{display:none}
-/* 悬停：轻抬 4px + 天蓝樱粉柔光影；静止态保持无 transform */
-.card:hover,.card:active,.card:focus-visible{transform:translateY(-4px)}
-.card:hover{border-color:color-mix(in srgb,var(--brand) 52%,var(--pop) 26%);
-  box-shadow:0 16px 32px -12px rgba(37,137,245,.28),0 6px 16px -8px rgba(232,90,139,.18)}
-.card:active{transform:translateY(-1px);box-shadow:var(--sh1)}
-.card:focus-visible{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 24%,transparent)}
-.card .thumb{background:
-  radial-gradient(120% 88% at 50% 14%,color-mix(in srgb,var(--brand-l) 70%,transparent),transparent 72%),
-  linear-gradient(180deg,color-mix(in srgb,var(--panel2) 76%,transparent),color-mix(in srgb,var(--pop-l) 40%,var(--panel)))}
-.card .thumb img{transition:transform .35s var(--ease-ios),opacity .3s ease-out}
-.card:hover .thumb img,.card:focus-visible .thumb img{transform:scale(1.045)}
-.card .body{padding:10px 12px 12px;background:none;
-  border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.card .nm{font-family:var(--font-display);font-size:14.5px;font-weight:700;letter-spacing:.01em;line-height:1.25}
-.card .py{font-family:var(--font-mono);font-size:9.5px;color:var(--dim);margin-top:3px;letter-spacing:.02em}
-.tags{gap:7px;margin-top:7px;align-items:center}
-.tag{font:600 10.5px/1.4 var(--font-ui);padding:0;border:0!important;border-radius:0;
+/* 悬停：轻微抬起 2px，不发光不彩边 */
+.card:hover,.card:active,.card:focus-visible{transform:translateY(-2px)}
+.card:hover{border-color:color-mix(in srgb,var(--brand) 48%,var(--glass-line));
+  background:color-mix(in srgb,var(--panel) 18%,transparent);box-shadow:none}
+.card:active{transform:translateY(0);box-shadow:none}
+.card:focus-visible{border-color:var(--brand);box-shadow:0 0 0 2px var(--on-bg)}
+/* 立绘区域彻底透明，让背景立绘穿透整个卡片网格 */
+.card .thumb{background:transparent!important}
+.card .thumb img{transition:transform .28s var(--ease-ios),opacity .26s ease-out}
+.card:hover .thumb img,.card:focus-visible .thumb img{transform:scale(1.03)}
+/* 只在底部放文字的区域垫轻薄半透条，确保可读且不挡上方画面 */
+.card .body{padding:9px 12px 11px;
+  background:color-mix(in srgb,var(--panel) 72%,transparent);
+  border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+html.has-sitebg .card .body{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 54%,transparent),color-mix(in srgb,var(--panel) 84%,transparent) 58%)}
+.card .nm{font-family:var(--font-display);font-size:14px;font-weight:500;letter-spacing:0;line-height:1.25;color:var(--txt)}
+.card .py{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-top:2px;letter-spacing:0}
+.tags{gap:6px;margin-top:6px;align-items:center}
+.tag{font:500 10.5px/1.35 var(--font-ui);padding:0;border:0!important;border-radius:0;
   background:none!important;color:var(--txt2)}
 .tag.f{color:var(--txt2)} .tag.s{color:var(--txt2)}
 .tag.rar-海上传奇,.tag.rar-超稀有,.tag.rar-精锐,.tag.rar-稀有,.tag.rar-普通{
-  background:none!important;border:0!important;font-weight:700}
+  background:none!important;border:0!important;font-weight:600}
 .tag.rar-海上传奇::before,.tag.rar-超稀有::before,.tag.rar-精锐::before,.tag.rar-稀有::before,.tag.rar-普通::before{
   width:6px;height:6px;margin-right:4px;vertical-align:1px;border-radius:50%;background:currentColor}
 .badge{top:8px;right:8px;gap:4px}
-.badge span{font-family:var(--font-mono);font-size:8.5px;font-weight:700;letter-spacing:.04em;
-  padding:2px 6px;border-radius:999px;background:color-mix(in srgb,var(--panel) 90%,transparent);
-  border:1px solid var(--glass-line);box-shadow:var(--sh1);color:var(--txt2)}
-.b-spine{color:var(--brand-d)!important} .b-l2d{color:var(--pop-d)!important} .b-voice{color:var(--ok-d)!important}
-/* 收藏星标：圆润玻璃小丸，高亮樱粉 */
+.badge span{font-family:var(--font-mono);font-size:9px;font-weight:500;letter-spacing:.02em;
+  padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--panel) 78%,transparent);
+  border:1px solid var(--glass-line);box-shadow:none;color:var(--txt2)}
+.b-spine{color:var(--brand-d)!important} .b-l2d{color:var(--txt)!important} .b-voice{color:var(--ok-d)!important}
+/* 收藏星标：克制透明小圆标 */
 .card .favbtn.corner{width:26px;height:26px;border-radius:999px;color:var(--txt2);
-  border:1px solid var(--glass-line);background:color-mix(in srgb,var(--panel) 88%,transparent)}
-.card .favbtn.corner:hover{color:var(--pop);border-color:var(--pop);transform:scale(1.06)}
-.card .favbtn.on{color:#fff;background:var(--grad-pop);border-color:transparent}
+  border:1px solid var(--glass-line);background:color-mix(in srgb,var(--panel) 72%,transparent)}
+.card .favbtn.corner:hover{color:var(--brand);border-color:var(--brand);transform:scale(1.05)}
+.card .favbtn.on{color:var(--on-txt);background:var(--on-bg);border-color:transparent}
 .empty{color:var(--dim)}
-.more{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em}
-.more button{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:999px;color:var(--txt2)}
-.more button:hover{border-color:var(--brand);color:var(--brand-d);background:var(--brand-l)}
+.more{font-family:var(--font-ui);font-size:12px}
+.more button{background:var(--panel2);border:0;border-radius:999px;color:var(--txt);padding:8px 18px;font-weight:500}
+.more button:hover{background:var(--on-bg);color:var(--on-txt)}
 
-/* ── 查看器弹层：清透圆角玻璃双栏 ── */
-.mask{background:var(--mask);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
-.modal{background:var(--panel);border:1px solid var(--glass-line);border-radius:var(--r-panel);box-shadow:var(--sh3)}
+/* ── 查看器弹层：Gemini 扁平干净双栏 ── */
+.mask{background:var(--mask);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--sh3)}
 .side{width:274px;background:var(--panel2);border-right:1px solid var(--line)}
-.side .hd{padding:18px 16px 12px;gap:8px}
-.side .hd .t{font-family:var(--font-display);font-size:23px;font-weight:700;letter-spacing:.02em}
-.side .hd .p{font-family:var(--font-mono);font-size:10px;letter-spacing:.03em;margin-top:4px}
-.meta{padding:9px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--txt2);gap:6px}
+.side .hd{padding:18px 16px 12px;gap:6px}
+.side .hd .t{font-family:var(--font-display);font-size:22px;font-weight:500;letter-spacing:0}
+.side .hd .p{font-family:var(--font-mono);font-size:10.5px;margin-top:2px;color:var(--dim)}
+.meta{padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--txt2);gap:6px}
 .skinlist{padding:8px}
-.skin{border-radius:10px;padding:6px;border:1px solid transparent;
-  transition:background .16s var(--ease-ios),border-color .16s var(--ease-ios)}
-.skin:hover{background:var(--brand-l);transform:none}
-.skin.on{background:var(--on-bg);border-color:var(--on-ring);box-shadow:none}
-.skin .th{border-radius:8px;border:1px solid var(--glass-line);box-shadow:none}
+.skin{border-radius:12px;padding:6px;border:0;transition:background .15s var(--ease-ios)}
+.skin:hover{background:color-mix(in srgb,var(--txt) 6%,transparent);transform:none}
+.skin.on{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
+.skin .th{border-radius:8px;border:1px solid var(--line);box-shadow:none}
 .skin:hover .th{transform:none}
-.macts .bgbtn{border-radius:999px;font-family:var(--font-ui);font-weight:600;background:var(--panel);
-  border:1px solid var(--glass-line);color:var(--txt2)}
-.bgbtn:hover{border-color:var(--brand);color:var(--brand-d);transform:none}
-.bgbtn.on{background:var(--grad-brand);border-color:transparent;color:#fff}
-.bgbtn .bgtag{background:color-mix(in srgb,#fff 26%,transparent);border-radius:999px}
-.tabs{background:var(--panel2);border-bottom:1px solid var(--line);padding:7px 12px;gap:4px}
-.tab{border-radius:999px;font:600 13px/1.2 var(--font-ui);color:var(--txt2);padding:7px 14px}
-.tab:hover{background:var(--panel);color:var(--txt)}
+.macts .bgbtn{border-radius:999px;font-family:var(--font-ui);font-weight:500;background:var(--panel);
+  border:1px solid var(--line);color:var(--txt)}
+.bgbtn:hover{background:var(--on-bg);color:var(--on-txt);border-color:transparent;transform:none}
+.bgbtn.on{background:var(--brand);border-color:transparent;color:var(--panel)}
+.bgbtn .bgtag{background:color-mix(in srgb,var(--panel) 26%,transparent);border-radius:999px}
+.tabs{background:var(--panel2);border-bottom:1px solid var(--line);padding:8px 12px;gap:4px}
+.tab{border-radius:999px;font:500 13px/1.2 var(--font-ui);color:var(--txt2);padding:7px 14px}
+.tab:hover{background:color-mix(in srgb,var(--txt) 6%,transparent);color:var(--txt)}
 .tab.on{color:var(--on-txt)}
-.tslide{border-radius:999px;background:var(--on-bg);box-shadow:inset 0 0 0 1px var(--on-ring)}
-.kbhint{font-family:var(--font-mono);font-size:9.5px}
+.tslide{border-radius:999px;background:var(--on-bg);box-shadow:none}
+.kbhint{font-family:var(--font-mono);font-size:10px}
 .view{background:var(--stage)}
 .srcbar,.spine-bar{background:var(--bar);border-top:1px solid var(--line);box-shadow:none;gap:8px}
-.srcbar button,.spine-bar button,.vbox button{background:var(--panel);border:1px solid var(--glass-line);
-  color:var(--txt2);border-radius:999px;font-weight:600;padding:5px 13px}
-.srcbar button:hover,.spine-bar button:hover,.vbox button:hover{color:var(--brand-d);border-color:var(--brand);background:var(--brand-l)}
-.srcbar button.on,.spine-bar button.on,.vbox button.on{background:var(--on-bg);
-  border-color:var(--on-ring);color:var(--on-txt);box-shadow:none}
-.spine-bar select{border-radius:999px;border:1px solid var(--glass-line);background:var(--panel);font-weight:600}
-.pill{background:var(--panel);border:1px solid var(--glass-line);color:var(--txt2);
-  border-radius:999px;font-family:var(--font-mono);font-size:9.5px;padding:2px 8px}
-.talksub{background:color-mix(in srgb,var(--panel) 94%,transparent);
-  border:1px solid color-mix(in srgb,var(--pop) 36%,var(--glass-line));
-  border-radius:14px;box-shadow:var(--sh2);
-  font-family:var(--font-ui);font-size:15px;font-weight:500}
-.talksub .who{font-family:var(--font-ui);font-size:10.5px;letter-spacing:.06em;color:var(--pop-d)}
-.close{background:var(--panel);border:1px solid var(--glass-line);box-shadow:var(--sh1);border-radius:999px;
-  width:34px;height:34px;top:14px;right:14px;font-size:18px;transition:color .16s,border-color .16s,background .16s}
-.close:hover{background:var(--pop);border-color:var(--pop);color:#fff;transform:none}
-.l2panel{background:var(--panel);border:1px solid var(--glass-line);border-radius:14px;box-shadow:var(--sh2)}
-.l2panel .pf input{background:var(--panel2);border:1px solid var(--glass-line);border-radius:8px}
-.aud .tw{font-weight:500}
+.srcbar button,.spine-bar button,.vbox button{background:var(--panel2);border:0;
+  color:var(--txt2);border-radius:999px;font-weight:500;padding:6px 14px}
+.srcbar button:hover,.spine-bar button:hover,.vbox button:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 8%,var(--panel2))}
+.srcbar button.on,.spine-bar button.on,.vbox button.on{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
+.spine-bar select{border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:500}
+.pill{background:var(--panel2);border:0;color:var(--txt2);
+  border-radius:999px;font-family:var(--font-mono);font-size:10px;padding:3px 9px}
+.talksub{background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--sh3);
+  font-family:var(--font-ui);font-size:15px;font-weight:400}
+.talksub .who{font-family:var(--font-ui);font-size:11px;font-weight:500;letter-spacing:.03em;color:var(--brand)}
+.close{background:var(--panel2);border:0;box-shadow:none;border-radius:999px;
+  width:34px;height:34px;top:14px;right:14px;font-size:18px;color:var(--txt2);transition:background .15s,color .15s}
+.close:hover{background:var(--on-bg);color:var(--on-txt);transform:none}
+.l2panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh3)}
+.l2panel .pf input{background:var(--panel2);border:1px solid transparent;border-radius:8px}
+.aud .tw{font-weight:400}
 
-/* ── 载入遮罩的配色也归位 ── */
-#bootveil{background:linear-gradient(155deg,var(--bg),var(--bg2))}
+#bootveil{background:var(--bg)}
 
-/* 减少动效：缩掉新加的可选动画 */
 @media (prefers-reduced-motion: reduce){
   .card,.card:hover,.card:active{transition:none;transform:none;animation:none}
   .card .thumb img,.card:hover .thumb img{transition:none;transform:none}

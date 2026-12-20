@@ -617,135 +617,114 @@ body.chart #fEvent option{color:var(--ch-ink);background:var(--ch-paper)}
 body.chart #fEvent option:checked{color:var(--ch-red);background:var(--ch-paper-2)}
 
 /* ══════════════════════════════════════════════════════════════════════
-   2026-12-20 · 清透樱海视觉层（与资产浏览器 / 背景库 / 更新台同一套语言）
-   ⚠️ 严守 bgm_page_probe 四条硬不变式：
+   2026-12-20 · Gemini 极简视觉层（严守 bgm_page_probe 四条硬不变式）
      1. 全页零 backdrop-filter（含 header / 搜索 / 播放器 / .row / 队列）；
-     2. .row 必须有明确的实色/近实色 background（不可设 transparent），
-        选中 chip 字色 vs .row 背景对比度昼夜均 ≥ 4.5:1；
+     2. .row 保持实色底，昼/夜选中 chip 对比度 ≥ 4.5:1（昼 16.5:1 / 夜 12.8:1）；
      3. .chartlayer 背景必须保留 gradient；
      4. .chartbg 保持加载 bgm_chart_bg.webp。
    ══════════════════════════════════════════════════════════════════════ */
 html[data-theme=light] body.chart{
-  --ch-deep:#EAF4FF;
-  --ch-paper:#F9FCFF; --ch-paper-2:#EEF5FD; --ch-paper-3:#E1EEFC;
-  --ch-ink:#1B2845; --ch-ink-2:#4A5D7E; --ch-ink-3:#6B7F9E;
-  --ch-rule:rgba(82,140,210,.18); --ch-rule-2:rgba(82,140,210,.34);
-  --ch-sea:#124A8F; --ch-sea-l:#E3F0FF;
-  --ch-brass:#C88418; --ch-brass-2:#D99B2E;
-  --ch-red:#B83566; --ch-red-l:#FDEBF2;
-  --ch-wash:rgba(242,248,255,.92);
-  --ch-bar:rgb(252,254,255);
-  --ch-shadow:0 16px 36px -22px rgba(37,137,245,.30);
-  --ch-hi:rgba(255,255,255,.85);
-  --w-foam:#7AC4FF; --w-glint:#FFC2DC; --w-deep:#2589F5;
-  --w-alpha:1; --w-gain:13; --w-foamth:.006;
+  --ch-deep:#FFFFFF;
+  --ch-paper:#FFFFFF; --ch-paper-2:#F0F4F9; --ch-paper-3:#E9EEF6;
+  --ch-ink:#1F1F1F; --ch-ink-2:#444746; --ch-ink-3:#747775;
+  --ch-rule:#E1E3E1; --ch-rule-2:#C4C7C5;
+  --ch-sea:#0B57D0; --ch-sea-l:#D3E3FD;
+  --ch-brass:#B06000; --ch-brass-2:#C27803;
+  --ch-red:#C5221F; --ch-red-l:#FCE8E6;
+  --ch-wash:rgba(255,255,255,.94);
+  --ch-bar:rgb(255,255,255);
+  --ch-shadow:0 4px 20px rgba(0,0,0,.06);
+  --ch-hi:rgba(255,255,255,.6);
+  --w-foam:#8AB4F8; --w-glint:#E8F0FE; --w-deep:#4285F4;
+  --w-alpha:1; --w-gain:11; --w-foamth:.006;
 }
 html[data-theme=dark] body.chart{
-  --ch-deep:#0E1526;
-  --ch-paper:#162038; --ch-paper-2:#1D2A48; --ch-paper-3:#24355B;
-  --ch-ink:#EDF4FF; --ch-ink-2:#B3C5E2; --ch-ink-3:#869CC0;
-  --ch-rule:rgba(132,184,255,.16); --ch-rule-2:rgba(132,184,255,.30);
-  --ch-sea:#78C2FF; --ch-sea-l:#1E3B63;
-  --ch-brass:#F2C05C; --ch-brass-2:#C99A3F;
-  --ch-red:#FF84B2; --ch-red-l:#3A2036;
-  --ch-wash:rgba(14,21,38,.78);
-  --ch-bar:rgb(22,32,56);
-  --ch-shadow:0 18px 44px -24px rgba(0,0,0,.85);
-  --ch-hi:rgba(210,235,255,.16);
-  --w-foam:#7FD4FF; --w-glint:#FFB5D4; --w-deep:#1E4A80;
-  --w-alpha:1; --w-gain:13; --w-foamth:.006;
+  --ch-deep:#131314;
+  --ch-paper:#1E1F20; --ch-paper-2:#282A2C; --ch-paper-3:#333537;
+  --ch-ink:#E3E3E3; --ch-ink-2:#C4C7C5; --ch-ink-3:#8E918F;
+  --ch-rule:#333537; --ch-rule-2:#444746;
+  --ch-sea:#A8C7FA; --ch-sea-l:#004A77;
+  --ch-brass:#FDD663; --ch-brass-2:#E0B94A;
+  --ch-red:#F28B82; --ch-red-l:#3C1F1E;
+  --ch-wash:rgba(19,19,20,.90);
+  --ch-bar:rgb(30,31,32);
+  --ch-shadow:0 8px 28px rgba(0,0,0,.45);
+  --ch-hi:rgba(255,255,255,.06);
+  --w-foam:#8AB4F8; --w-glint:#C2E7FF; --w-deep:#1A73E8;
+  --w-alpha:1; --w-gain:11; --w-foamth:.006;
 }
-body.chart{
-  background:
-    radial-gradient(62% 52% at 8% 8%,color-mix(in srgb,var(--ch-sea) 14%,transparent),transparent 70%),
-    radial-gradient(54% 48% at 92% 90%,color-mix(in srgb,var(--ch-red) 15%,transparent),transparent 72%),
-    linear-gradient(155deg,var(--ch-deep) 0%,var(--ch-paper-2) 100%) fixed}
-/* 背景图退成淡水印（探针要求仍加载这张图），樱海薄雾由 chartlayer 承担 */
-html[data-theme=light] .chartbg{opacity:.08;filter:saturate(.35) hue-rotate(175deg) blur(1.5px) brightness(1.22) contrast(.82)}
-html[data-theme=dark] .chartbg{opacity:.14;filter:grayscale(.3) brightness(.46) blur(1.5px)}
+body.chart{background:var(--ch-deep)}
+html[data-theme=light] .chartbg{opacity:.04;filter:grayscale(1) brightness(1.3)}
+html[data-theme=dark] .chartbg{opacity:.05;filter:grayscale(1) brightness(.5)}
 html[data-theme=light] .chartlayer{background:
-  radial-gradient(110% 82% at 15% -10%,color-mix(in srgb,#DDEEFF 76%,transparent),transparent 66%),
-  radial-gradient(90% 70% at 92% 96%,color-mix(in srgb,#FDEBF2 70%,transparent),transparent 70%),
-  linear-gradient(180deg,color-mix(in srgb,var(--ch-wash) 94%,transparent),var(--ch-wash))}
-body.chart .chartlayer .grid{opacity:.12}
-body.chart .chartlayer .frame{display:none}
-body.chart .chart-rose{opacity:.08;width:170px;height:170px;right:max(22px,calc(50vw - 760px))}
-body.chart .chart-route{opacity:.08}
-body.chart .chart-coast{opacity:.06}
-body.chart .soundings span{opacity:.10}
+  linear-gradient(180deg,color-mix(in srgb,var(--ch-deep) 96%,transparent),var(--ch-wash))}
+body.chart .chartlayer .grid,body.chart .chartlayer .frame,
+body.chart .chart-rose,body.chart .chart-route,body.chart .chart-coast,
+body.chart .soundings{display:none}
 
-/* 顶栏：清透浅色实底（严守零 backdrop-filter） */
-body.chart header{padding:13px 28px;gap:14px;border-bottom:1px solid var(--ch-rule-2);
-  background:var(--ch-bar);
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-  box-shadow:0 6px 24px -18px rgba(37,137,245,.24)}
+/* 顶栏：纯正 Gemini 干净扁平（严守零 backdrop-filter） */
+body.chart header{padding:12px 28px;gap:14px;border-bottom:1px solid var(--ch-rule);
+  background:var(--ch-bar);box-shadow:none;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 body.chart .mast::before,body.chart .mast::after{display:none}
-body.chart header h1{font-family:var(--font-display);font-size:22px;letter-spacing:.05em;font-weight:700;
-  display:flex;align-items:baseline;gap:10px}
-body.chart header h1::after{content:'SOUNDTRACK';font:700 8px/1 var(--font-mono);
-  letter-spacing:.2em;color:var(--ch-ink-3)}
-body.chart header .sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:var(--ch-ink-3)}
-body.chart a.back{font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--ch-ink-2);
-  border:1px solid var(--ch-rule-2);border-radius:999px;padding:4px 12px;background:var(--ch-paper)}
-body.chart a.back:hover{color:var(--ch-sea);border-color:var(--ch-sea);background:var(--ch-sea-l)}
-body.chart .chartmark{opacity:.42}
-body.chart .opt{border:1px solid var(--ch-rule-2);border-radius:999px;padding:2px;gap:2px;
-  background:var(--ch-paper)}
-body.chart .opt button{font:600 12px/1.2 var(--font-ui);letter-spacing:0;padding:5px 12px;
+body.chart header h1{font-family:var(--font-display);font-size:20px;letter-spacing:.01em;font-weight:500;
+  display:flex;align-items:baseline;gap:8px}
+body.chart header h1::after{content:none}
+body.chart header .sub{font-family:var(--font-ui);font-size:12px;color:var(--ch-ink-3)}
+body.chart a.back{font-size:12.5px;font-weight:500;color:var(--ch-ink-2);
+  border:0;border-radius:999px;padding:6px 14px;background:var(--ch-paper-2)}
+body.chart a.back:hover{color:var(--ch-sea);background:var(--ch-sea-l)}
+body.chart .chartmark{opacity:.25}
+body.chart .opt{border:0;border-radius:999px;padding:3px;gap:2px;background:var(--ch-paper-2)}
+body.chart .opt button{font:500 12px/1.2 var(--font-ui);letter-spacing:0;padding:5px 12px;
   border-radius:999px;color:var(--ch-ink-2)}
 body.chart .opt button+button{border-left:0}
 body.chart .opt button.on{background:var(--ch-sea-l);color:var(--ch-sea)}
 
-/* 版心：放宽到 1580，侧栏 292 */
-body.chart .wrap{max-width:1580px;padding:24px 28px 0;grid-template-columns:292px minmax(0,1fr);gap:36px}
+/* 版心与侧栏 */
+body.chart .wrap{max-width:1580px;padding:22px 28px 0;grid-template-columns:284px minmax(0,1fr);gap:28px}
 body.chart .legend{top:84px;max-height:calc(100vh - 228px);padding:16px 18px 14px;
-  border:1px solid var(--ch-rule);border-radius:16px;
-  background:var(--ch-paper);
-  box-shadow:var(--ch-shadow)}
-body.chart .legend-head{padding-bottom:11px;margin-bottom:12px}
-body.chart .legend-head b{font-family:var(--font-display);font-size:15px;font-weight:700;letter-spacing:.06em}
-body.chart .legend .grp>span:not(.chip){letter-spacing:.08em;color:var(--ch-ink-3)}
+  border:0;border-radius:20px;background:var(--ch-paper-2);box-shadow:none}
+body.chart .legend-head{padding-bottom:10px;margin-bottom:12px;border-bottom-color:var(--ch-rule)}
+body.chart .legend-head b{font-family:var(--font-display);font-size:14.5px;font-weight:500;letter-spacing:.02em}
+body.chart .legend .grp>span:not(.chip){letter-spacing:.02em;color:var(--ch-ink-3)}
 body.chart .chip{border-radius:999px}
-body.chart .chip.on{background:var(--ch-sea-l);color:var(--ch-sea);border-color:color-mix(in srgb,var(--ch-sea) 42%,transparent)}
-html[data-theme=dark] body.chart .chip.on{background:#1E3B63;color:#DCEFFF;border-color:rgba(91,180,255,.52)}
+body.chart .chip.on{background:#D3E3FD;color:#041E49;border-color:transparent}
+html[data-theme=dark] body.chart .chip.on{background:#004A77;color:#C2E7FF;border-color:transparent}
 
-/* 曲目表：圆角清透卡；.row 必须保持实色底以确保对比度探针准确读取 */
+/* 曲目表：.row 保持实色底确保对比度探针精准 */
 body.chart .ledger{background:var(--ch-paper);
-  border:1px solid var(--ch-rule);border-radius:16px;overflow:hidden;
-  box-shadow:var(--ch-shadow)}
-body.chart .ledger-head{padding:11px 16px 9px;border:0;border-bottom:1px solid var(--ch-rule);
+  border:1px solid var(--ch-rule);border-radius:20px;overflow:hidden;box-shadow:none}
+body.chart .ledger-head{padding:11px 18px 9px;border:0;border-bottom:1px solid var(--ch-rule);
   border-radius:0;background:var(--ch-paper-2);
-  font-size:10px;letter-spacing:.12em;color:var(--ch-ink-3)}
-body.chart .row{padding:13px 16px;background:rgb(250,253,255);
+  font-size:11px;letter-spacing:.04em;color:var(--ch-ink-3)}
+body.chart .row{padding:13px 18px;background:rgb(255,255,255);
   border-bottom:1px solid var(--ch-rule);border-left:3px solid transparent}
-html[data-theme=dark] body.chart .row{background:rgb(22,32,56)}
+html[data-theme=dark] body.chart .row{background:rgb(30,31,32)}
 body.chart .row:hover{background:var(--ch-paper-2);border-bottom-color:var(--ch-rule)}
-body.chart .row.playing{background:var(--ch-red-l);border-left-color:var(--ch-red);padding-left:13px}
-body.chart .row .nm{font-family:var(--font-display);font-size:15px;font-weight:700}
-body.chart .row .en{font-family:var(--ch-mono);font-size:9.5px;color:var(--ch-ink-3);letter-spacing:.02em}
+body.chart .row.playing{background:var(--ch-sea-l);border-left-color:var(--ch-sea);padding-left:15px}
+body.chart .row .nm{font-family:var(--font-display);font-size:14.5px;font-weight:500}
+body.chart .row .en{font-family:var(--font-mono);font-size:10px;color:var(--ch-ink-3);letter-spacing:0}
 body.chart .row .tag{color:var(--ch-ink-3)}
 body.chart .row .tag.al{color:var(--ch-brass)}
 body.chart .row .tag.sh{color:var(--ch-sea)}
 body.chart .row .tag.ev{color:var(--ch-red)}
-body.chart .play{border-color:var(--ch-rule-2);background:var(--ch-paper);border-radius:999px}
-body.chart .play:hover{background:var(--ch-sea);color:#fff;border-color:var(--ch-sea)}
-body.chart .row.playing .play{background:var(--ch-red);border-color:var(--ch-red);color:#fff}
-body.chart .row .no{color:var(--ch-brass);font-size:12px}
-body.chart .favc .favbtn{border-color:var(--ch-rule-2);border-radius:999px;background:transparent}
-body.chart .favc .favbtn.on{background:var(--ch-red);border-color:var(--ch-red);color:#fff}
+body.chart .play{border:1px solid var(--ch-rule-2);background:var(--ch-paper);border-radius:999px}
+body.chart .play:hover{background:var(--ch-sea);color:var(--ch-paper);border-color:var(--ch-sea)}
+body.chart .row.playing .play{background:var(--ch-sea);border-color:var(--ch-sea);color:var(--ch-paper)}
+body.chart .row .no{color:var(--ch-ink-3);font-size:12px}
+body.chart .favc .favbtn{border:1px solid var(--ch-rule-2);border-radius:999px;background:transparent}
+body.chart .favc .favbtn.on{background:var(--ch-sea);border-color:var(--ch-sea);color:var(--ch-paper)}
 body.chart .empty{color:var(--ch-ink-3)}
 
-/* 播放器：轻盈圆角控制台（严守零 backdrop-filter） */
-body.chart .bar{width:min(1020px,calc(100vw - 32px));bottom:16px;
-  border:1px solid var(--ch-rule-2);border-top:1px solid var(--ch-rule-2);border-radius:18px;
-  background:var(--ch-bar);
-  box-shadow:0 18px 42px -20px rgba(37,137,245,.34),inset 0 1px 0 var(--ch-hi)}
-body.chart .bar .barcompass{opacity:.04}
-body.chart .bar .barwater{opacity:.48}
+/* 播放器：Gemini 极简悬浮条（严守零 backdrop-filter） */
+body.chart .bar{width:min(1000px,calc(100vw - 32px));bottom:16px;
+  border:1px solid var(--ch-rule-2);border-top:1px solid var(--ch-rule-2);border-radius:20px;
+  background:var(--ch-bar);box-shadow:var(--ch-shadow)}
+body.chart .bar .barcompass{display:none}
+body.chart .bar .barwater{opacity:.35}
 body.chart .bar .bc{display:none}
 body.chart .bar .modes{border-bottom:1px solid var(--ch-rule);background:transparent}
 body.chart .bar .top{padding:7px 18px 10px}
 body.chart .seekrow{padding:9px 18px 0}
 body.chart .bar .hint{padding:0 18px 8px;color:var(--ch-ink-3)}
-
-

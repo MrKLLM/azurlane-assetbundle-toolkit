@@ -244,83 +244,75 @@ html.has-sitebg .q{-webkit-backdrop-filter:blur(24px) saturate(1.6)!important;
 .empty{text-align:center;color:var(--dim);padding:60px 0;font-size:13px}
 @media (max-width:900px){.sheet{grid-template-columns:1fr}.sheet .side{border-left:0;border-top:1px solid var(--line)}}
 /* ══════════════════════════════════════════════════════════════════════
-   2026-12-20 · 清透樱海视觉层（与资产浏览器 / 音乐库 / 更新台同一套语言）
+   2026-12-20 · Gemini 极简通透层（零 AI 味 + 卡片通透透出背景）
    ══════════════════════════════════════════════════════════════════════ */
-body{font-family:var(--font-ui);
-  background:
-    radial-gradient(62% 52% at 8% 8%,color-mix(in srgb,var(--brand) 16%,transparent),transparent 70%),
-    radial-gradient(54% 48% at 92% 90%,color-mix(in srgb,var(--pop) 18%,transparent),transparent 72%),
-    linear-gradient(155deg,var(--bg) 0%,var(--bg2) 100%) fixed}
+body{font-family:var(--font-ui);background:var(--bg)}
 .amb{display:none}
-#bgfx .glow{opacity:.42!important}
-[data-theme=dark] #bgfx .glow{opacity:.46!important}
+#bgfx .glow{opacity:.14!important}
+[data-theme=dark] #bgfx .glow{opacity:.18!important}
 
-header{padding:13px 28px;gap:14px;background:var(--nav-bg);
-  border-bottom:1px solid var(--nav-line);
-  box-shadow:0 6px 24px -18px rgba(37,137,245,.26);
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-header h1{font-family:var(--font-display);font-size:20px;font-weight:700;letter-spacing:.05em;
-  color:var(--txt);line-height:1.1;display:flex;align-items:baseline;gap:10px;
-  background:linear-gradient(100deg,var(--txt) 0%,var(--brand-d) 65%,var(--pop-d) 100%);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-header h1::after{content:'BACKGROUNDS';font:700 8px/1 var(--font-mono);letter-spacing:.2em;
-  color:var(--dim);-webkit-text-fill-color:var(--dim)}
-header .back{font-size:12.5px;font-weight:600;color:var(--txt2);padding:5px 12px;
-  border:1px solid var(--glass-line);border-radius:999px;background:var(--card-bg)}
-header .back:hover{color:var(--brand-d);border-color:var(--brand);background:var(--brand-l)}
-header .sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:var(--dim)}
-.opt{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:999px;padding:2px;gap:2px}
-.opt button{border-radius:999px;font:600 12px/1.2 var(--font-ui);color:var(--txt2);padding:5px 12px}
-.opt button:hover{color:var(--brand-d);background:var(--brand-l)}
-.opt button.on{background:var(--on-bg);color:var(--on-txt);box-shadow:inset 0 0 0 1px var(--on-ring)}
-#clearBg{font:600 12px/1.2 var(--font-ui);color:var(--txt2);background:var(--card-bg);
-  border:1px solid var(--glass-line);border-radius:999px;padding:6px 13px;cursor:pointer}
-#clearBg:hover{border-color:var(--brand);color:var(--brand-d);background:var(--brand-l)}
+header{padding:12px 28px;gap:14px;background:var(--nav-bg);
+  border-bottom:1px solid var(--nav-line);box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+html.has-sitebg header{background:transparent;border-bottom-color:transparent}
+header h1{font-family:var(--font-display);font-size:19px;font-weight:500;letter-spacing:.01em;
+  color:var(--txt);line-height:1.15;display:flex;align-items:baseline;gap:8px}
+header h1::after{content:none}
+header .back{font-size:12.5px;font-weight:500;color:var(--txt2);padding:6px 14px;
+  border:0;border-radius:999px;background:var(--panel2)}
+header .back:hover{color:var(--txt);background:var(--on-bg)}
+header .sub{font-family:var(--font-ui);font-size:12px;color:var(--dim)}
+.opt{background:var(--panel2);border:0;border-radius:999px;padding:3px;gap:2px}
+.opt button{border-radius:999px;font:500 12px/1.2 var(--font-ui);color:var(--txt2);padding:5px 12px}
+.opt button:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 6%,transparent)}
+.opt button.on{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
+#clearBg{font:500 12px/1.2 var(--font-ui);color:var(--txt2);background:var(--panel2);
+  border:0;border-radius:999px;padding:6px 14px;cursor:pointer}
+#clearBg:hover{background:var(--on-bg);color:var(--on-txt)}
 
-.wrap{max-width:1880px;padding:22px 28px 64px}
+.wrap{max-width:1880px;padding:20px 28px 64px}
 .tools{grid-template-columns:max-content minmax(0,1fr);gap:10px;margin-bottom:12px}
-.q{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:999px;padding:10px 16px;
-  font-size:13.5px;box-shadow:inset 0 1px 0 var(--rim-hi);
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.q:hover{border-color:color-mix(in srgb,var(--brand) 55%,var(--line))}
-.q:focus{border-color:var(--brand);background:var(--panel);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+.q{background:var(--panel2);border:1px solid transparent;border-radius:999px;padding:11px 18px;
+  font-size:13.5px;box-shadow:none;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.q:hover{background:color-mix(in srgb,var(--txt) 6%,var(--panel2))}
+.q:focus{border-color:var(--line);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.08)}
 
-/* 筛选条：清透玻璃卡，chip 选中态用 --on-bg/--on-txt（昼 7.56:1 / 夜 9.51:1） */
-.fbar{background:var(--card-bg);border:1px solid var(--glass-line);
-  border-radius:14px;padding:12px 16px;gap:8px;margin-bottom:14px;
-  box-shadow:inset 0 1px 0 var(--rim-hi),var(--sh1)}
+/* 筛选条：Gemini 柔和色调容器，chip 选中态用 --on-bg/--on-txt（昼 12.5:1 / 夜 8.0:1） */
+.fbar{background:var(--panel2);border:0;border-radius:16px;padding:12px 16px;gap:8px;
+  margin-bottom:14px;box-shadow:none}
+html.has-sitebg .fbar{background:color-mix(in srgb,var(--panel) 62%,transparent);
+  border:1px solid var(--glass-line)}
 .grp{grid-template-columns:66px minmax(0,1fr);gap:10px}
-.grp>span:not(.chip){font:600 11px/1.4 var(--font-ui);letter-spacing:.08em;color:var(--dim);
+.grp>span:not(.chip){font:500 11.5px/1.4 var(--font-ui);letter-spacing:.02em;color:var(--dim);
   padding:0;background:none;border-radius:0;margin-top:5px}
 .grp>.chipset{gap:4px 6px}
-.chip{font:600 12px/1.4 var(--font-ui);color:var(--txt2);background:transparent;
-  border:1px solid transparent;border-radius:999px;padding:4px 11px}
-.chip:hover{transform:none;background:var(--panel);border-color:var(--glass-line);color:var(--txt)}
-.chip.on{background:var(--on-bg);color:var(--on-txt);border-color:var(--on-ring);box-shadow:none}
+.chip{font:500 12px/1.4 var(--font-ui);color:var(--txt2);background:transparent;
+  border:0;border-radius:999px;padding:4px 12px}
+.chip:hover{transform:none;background:color-mix(in srgb,var(--txt) 6%,transparent);color:var(--txt)}
+.chip.on{background:var(--on-bg);color:var(--on-txt);box-shadow:none}
 .chip.on:hover{color:var(--on-txt);background:var(--on-bg)}
-.chip b{font-family:var(--font-mono);font-size:10px;font-weight:400;opacity:.72;margin-left:5px}
+.chip b{font-family:var(--font-ui);font-size:11px;font-weight:400;opacity:.7;margin-left:5px}
 #cFav{font-family:var(--font-ui)}
-.sel{border-radius:999px;border:1px solid var(--glass-line);background:var(--card-bg);font-size:12px;
+.sel{border-radius:999px;border:0;background:var(--panel);font-size:12px;
   padding:5px 12px;color:var(--txt)}
-.hint{font-size:11px;color:var(--txt2)}
+.hint{font-size:11.5px;color:var(--txt2)}
 
-/* 网格：圆角玻璃卡 + 柔美天蓝樱粉悬停晕 */
-.grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.card{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:14px;
-  box-shadow:inset 0 1px 0 var(--rim-hi),var(--sh1);
-  transition:transform .2s var(--ease-ios),box-shadow .2s var(--ease-ios),border-color .2s var(--ease-ios)}
-.card:hover{transform:translateY(-4px);border-color:color-mix(in srgb,var(--brand) 52%,var(--pop) 26%);
-  box-shadow:0 16px 32px -12px rgba(37,137,245,.28),0 6px 16px -8px rgba(232,90,139,.18)}
-.card .ph{background:var(--panel2)}
-.card .nm{padding:10px 13px 12px}
-.card .t1{font-family:var(--font-display);font-size:14.5px;font-weight:700;letter-spacing:.01em;
+/* 网格：真透明轻框卡片，只护文字底 */
+.grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:16px;
+  box-shadow:none;
+  transition:transform .18s var(--ease-ios),border-color .18s var(--ease-ios)}
+html.has-sitebg .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.30)}
+html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-color:rgba(255,255,255,.14)}
+.card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--brand) 48%,var(--glass-line));box-shadow:none}
+.card .ph{background:transparent!important}
+.card .nm{padding:10px 13px 12px;background:color-mix(in srgb,var(--panel) 78%,transparent)}
+.card .t1{font-family:var(--font-display);font-size:14px;font-weight:500;letter-spacing:0;
   line-height:1.35;min-height:1.35em}
-.card .t2{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.02em;color:var(--dim);margin-top:4px}
-/* 命名档徽章：清透圆丸 + 色点 */
-.badge{font-family:var(--font-ui);font-size:10px;font-weight:600;letter-spacing:.02em;
+.card .t2{font-family:var(--font-mono);font-size:10px;letter-spacing:0;color:var(--dim);margin-top:3px}
+.badge{font-family:var(--font-ui);font-size:10.5px;font-weight:500;letter-spacing:0;
   padding:2px 8px;border-radius:999px;border:1px solid var(--glass-line);
-  background:color-mix(in srgb,var(--panel) 92%,transparent)!important;color:var(--txt2)!important;
+  background:color-mix(in srgb,var(--panel) 84%,transparent)!important;color:var(--txt2)!important;
   backdrop-filter:none;-webkit-backdrop-filter:none}
 .badge::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;
   margin-right:5px;vertical-align:1px;background:currentColor}
@@ -330,26 +322,26 @@ header .sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;col
 .badge.none{color:var(--dim)!important}
 .badge.var{color:var(--pop-d)!important}
 
-/* 详情层：清透圆角玻璃 */
-.ov{background:var(--mask);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
-.sheet{background:var(--panel);border:1px solid var(--glass-line);border-radius:var(--r-panel);box-shadow:var(--sh3)}
+/* 详情层：Gemini 扁平干净 */
+.ov{background:var(--mask);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--sh3)}
 .sheet .imgbox{background:var(--stage)}
 .sheet .side{padding:22px 20px;border-left:1px solid var(--line);background:var(--panel2)}
-.sheet h2{font-family:var(--font-display);font-size:20px;font-weight:700;letter-spacing:.02em;color:var(--txt)}
+.sheet h2{font-family:var(--font-display);font-size:20px;font-weight:500;letter-spacing:0;color:var(--txt)}
 .sheet .en{font-family:var(--font-mono);font-size:10.5px;color:var(--dim)}
-.kv{font-size:12px}
+.kv{font-size:12.5px}
 .kv dt{color:var(--dim)} .kv dd{color:var(--txt2)}
-.ev h3{font-size:11px;letter-spacing:.08em;color:var(--dim)}
-.ev .row{background:var(--panel);border:1px solid var(--glass-line);border-radius:10px}
-.nav .prim{background:var(--grad-brand);color:#fff;border:0;
-  border-radius:999px;font-weight:600;box-shadow:0 8px 20px -8px rgba(37,137,245,.45)}
-.nav .prim:hover{filter:brightness(1.05);box-shadow:0 10px 24px -8px rgba(232,90,139,.42)}
-.nav .prim.on{background:var(--brand-d);border-color:transparent;color:#fff}
-.nav2 button,.nav2 .dl{background:var(--panel);border:1px solid var(--glass-line);border-radius:999px;color:var(--txt2)}
-.nav2 button:hover,.nav2 .dl:hover{color:var(--brand-d);box-shadow:none;border-color:var(--brand);background:var(--brand-l)}
-.pn{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--glass-line);
-  box-shadow:var(--sh1);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:999px;width:38px;height:38px}
-.pn:hover{color:var(--brand-d);border-color:var(--brand);transform:translateY(-50%)}
+.ev h3{font-size:11.5px;font-weight:500;letter-spacing:.02em;color:var(--dim)}
+.ev .row{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.nav .prim{background:var(--brand);color:var(--panel);border:0;
+  border-radius:999px;font-weight:500;box-shadow:none}
+.nav .prim:hover{background:var(--brand-d);box-shadow:none}
+.nav .prim.on{background:var(--brand-d);border-color:transparent;color:var(--panel)}
+.nav2 button,.nav2 .dl{background:var(--panel);border:1px solid var(--line);border-radius:999px;color:var(--txt)}
+.nav2 button:hover,.nav2 .dl:hover{color:var(--on-txt);background:var(--on-bg);border-color:transparent;box-shadow:none}
+.pn{background:var(--panel);border:1px solid var(--line);box-shadow:var(--sh2);
+  backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:999px;width:38px;height:38px}
+.pn:hover{color:var(--on-txt);background:var(--on-bg);border-color:transparent;transform:translateY(-50%)}
 .zbadge{font-family:var(--font-mono)}
 .empty{color:var(--dim)}
 

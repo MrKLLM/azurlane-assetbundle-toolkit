@@ -13717,3 +13717,5 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 3. 音乐库换装「清透樱海」时严守既有四条不变式：全页零 `backdrop-filter`、`.row` 显式实色底（昼 `rgb(250,253,255)` / 夜 `rgb(22,32,56)`）、`.chartlayer` 保留渐变、`.chartbg` 保留 `bgm_chart_bg.webp`。
 
 **涉及文件**：`scripts/panel_page.html`、`scripts/diag/panel_live_probe.py`、`gallery_src/{theme.css,index.html,backgrounds.html,bgm_chart.css,cg_export.html}`、`docs/WORKFLOWS.md WF-97`。
+
+> **2026-12-20 二轮追加（站用背景被卡片遮死 + 去 AI 味）**：① 首轮 `theme.css` 把 `--card-bg` 设为 `rgba(255,255,255,.78)` 且 `index.html` 的 `.card .thumb` 铺了两层近实白渐变，`html.has-sitebg` 设了舰娘壁纸后整张网格几乎挡死背景 ⇒ 将 `.card .thumb` / `.card .ph` 显式设 `background:transparent!important`，`has-sitebg` 下 `.card` 降为 8%（昼）/ 16%（夜），只在底部 `.body` / `.nm` 留护字条，实测 `thumbBg=rgba(0,0,0,0)` 背景完整透出；② 蓝粉渐变按钮、渐变字、四角发光团与雷达圈是典型 AI 味指纹 ⇒ 改为 Gemini 扁平色调阶梯（昼 `#FFFFFF/#F0F4F9/#0B57D0`、夜 `#131314/#1E1F20/#A8C7FA`），默认背景预设切 `paper` 并隐藏 `#bggrid/#bggrain`。
