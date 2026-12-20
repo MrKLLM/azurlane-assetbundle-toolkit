@@ -2,7 +2,7 @@
 "schema": 1,
 "note": "场景背景「画面里有没有角色」的人工视觉标注合并正本（拼板逐格标注 + `2` 的全分辨率裁定）。这是**不可再生劳动的正本**，必须入库；.diag/bglabels 只是可重生成的临时拼板。",
 "adjudications_from": "annotations/bg_char_adjudications.json",
-"updated_at": "2026-12-15 19:51",
+"updated_at": "2026-12-18 15:13",
 "labels": {
 "bg/bg_2.5ds_cg1": 1,
 "bg/bg_aircraft_future": 0,
@@ -1327,6 +1327,22 @@
 "bg/storymap_taipingyang": 0,
 "bg/storymap_taipingyang_99": 0,
 "bg/vote_book_bg": 0,
-"bg/world_shop_bg": 0
+"bg/world_shop_bg": 0,
+"bg/bg_holyiris_1": 0,
+"bg/bg_holyiris_2": 0,
+"bg/bg_holyiris_cg_1": 1,
+"bg/bg_holyiris_cg_2": 1,
+"bg/bg_holyiris_3": 0,
+"bg/bg_holyiris_6": 0,
+"bg/bg_holyiris_cg_3": 1,
+"bg/bg_holyiris_4": 0,
+"bg/bg_holyiris_5": 0,
+"bg/bg_holyiris_cg_4": 1,
+"bg/bg_holyiris_cg_5": 1,
+"bg/bg_holyiris_cg_6": 1,
+"bg/bg_holyiris_cg_7": 1,
+"bg/bg_holyiris_cg_8": 1,
+"bg/bg_holyiris_cg_9": 1,
+"bg/bg_zhuiluo_1": 0
 }
 }
