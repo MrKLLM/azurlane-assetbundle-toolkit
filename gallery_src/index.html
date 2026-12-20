@@ -680,15 +680,68 @@ html.has-sitebg .card .body{
 .spine-bar select{border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:500}
 .pill{background:var(--panel2);border:0;color:var(--txt2);
   border-radius:999px;font-family:var(--font-mono);font-size:10px;padding:3px 9px}
-.talksub{background:rgba(255,255,255,.56);border:1px solid rgba(15,23,42,.14);color:#111827;
-  text-shadow:0 1px 2px rgba(255,255,255,.65);
-  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
-  border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.16);
-  font-family:var(--font-ui);font-size:15px;font-weight:400}
-[data-theme="dark"] .talksub{background:rgba(16,18,24,.44);border:1px solid rgba(255,255,255,.16);
-  color:#f3f6fb;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.talksub{background:rgba(255,255,255,.28);border:1px solid rgba(15,23,42,.08);color:rgba(17,24,39,.94);
+  text-shadow:0 1px 3px rgba(255,255,255,.92),0 0 6px rgba(255,255,255,.72);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  padding:6px 13px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.05);
+  font-family:var(--font-ui);font-size:13.5px;line-height:1.55;font-weight:400}
+[data-theme="dark"] .talksub{background:rgba(10,12,18,.22);border:1px solid rgba(255,255,255,.08);
+  color:rgba(246,248,252,.94);text-shadow:0 1px 4px rgba(0,0,0,.92),0 0 8px rgba(0,0,0,.55);
+  box-shadow:0 4px 14px rgba(0,0,0,.08)}
 .talksub .who{font-family:var(--font-ui);font-size:11px;font-weight:500;letter-spacing:.03em;color:var(--brand)}
 .spine-bar .pill.warn{background:rgba(217,119,6,.22);border:1px solid rgba(245,158,11,.6);color:var(--txt);cursor:pointer}
+/* 详情侧边栏 3D 翻牌（正面=皮肤列表 / 背面=Live2D 动作栏，零过冲曲线） */
+.side{position:relative;perspective:1200px;overflow:hidden}
+.side-card{position:relative;width:100%;height:100%;transform-style:preserve-3d;
+  transition:transform .42s cubic-bezier(.2,0,0,1)}
+.side.flipped .side-card{transform:rotateY(180deg)}
+.side-face{position:absolute;inset:0;display:flex;flex-direction:column;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--panel2)}
+.side-front{transform:rotateY(0deg)}
+.side.flipped .side-front{pointer-events:none}
+.side-back{transform:rotateY(180deg);pointer-events:none}
+.side.flipped .side-back{pointer-events:auto}
+.skinlist .lab{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mf-flip,.mb-flip{font:inherit;font-size:11px;font-weight:500;padding:3px 9px;border-radius:999px;
+  border:1px solid var(--line);background:var(--panel);color:var(--txt2);cursor:pointer;white-space:nowrap;
+  transition:background .15s cubic-bezier(.2,0,0,1),color .15s}
+.mf-flip:hover,.mb-flip:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 8%,var(--panel))}
+.mb-hd{display:flex;align-items:center;gap:8px;padding:15px 14px 10px;border-bottom:1px solid var(--line);flex:none}
+.mb-hd .mb-t{font-family:var(--font-display);font-size:18px;font-weight:500;color:var(--txt);line-height:1.2}
+.mb-hd .mb-sub{font-size:11px;color:var(--dim);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-tools{padding:8px 10px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line);flex:none}
+.mb-tools input{width:100%;box-sizing:border-box;font:inherit;font-size:12px;padding:6px 10px;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel);color:var(--txt);outline:none}
+.mb-tools input:focus{border-color:var(--brand)}
+.mb-acts{display:flex;gap:5px}
+.mb-acts button{flex:1;font:inherit;font-size:11.5px;padding:5px 6px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);color:var(--txt2);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.mb-acts button:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 8%,var(--panel))}
+.mb-acts button.on{background:var(--on-bg);color:var(--on-txt);border-color:transparent}
+.mb-list{flex:1;overflow:auto;padding:6px 8px 12px}
+.mb-grp{margin-bottom:6px}
+.mb-ghd{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;
+  font:inherit;font-size:11px;font-weight:600;color:var(--dim);background:transparent;border:0;border-radius:8px;
+  cursor:pointer;text-align:left}
+.mb-ghd:hover{color:var(--txt);background:color-mix(in srgb,var(--txt) 5%,transparent)}
+.mb-grp.closed .mb-items{display:none}
+.mb-ghd .mb-arr{font-size:10px;opacity:.7;transition:transform .16s cubic-bezier(.2,0,0,1)}
+.mb-grp.closed .mb-ghd .mb-arr{transform:rotate(-90deg)}
+.mb-items{display:flex;flex-direction:column;gap:2px;padding:2px 0 0}
+.mb-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;
+  font:inherit;text-align:left;border:0;border-radius:10px;background:transparent;color:var(--txt);cursor:pointer;
+  transition:background .14s cubic-bezier(.2,0,0,1)}
+.mb-item:hover{background:color-mix(in srgb,var(--txt) 6%,transparent)}
+.mb-item.on{background:var(--on-bg);color:var(--on-txt)}
+.mb-item .mb-main{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.mb-item .mb-cn{font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-item .mb-key{font-family:var(--font-mono);font-size:10px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-item.on .mb-key{color:inherit;opacity:.78}
+.mb-item .mb-v{flex:none;font-size:10px;padding:1px 6px;border-radius:999px;background:var(--panel);color:var(--txt2);border:1px solid var(--line)}
+.mb-item.on .mb-v{background:rgba(255,255,255,.2);color:inherit;border-color:transparent}
+.mb-empty{padding:18px 8px;text-align:center;font-size:12px;color:var(--dim)}
+.l2-sel-keep{display:none}
+#mView:fullscreen .l2-sel-keep{display:inline-block}
 .close{background:var(--panel2);border:0;box-shadow:none;border-radius:999px;
   width:34px;height:34px;top:14px;right:14px;font-size:18px;color:var(--txt2);transition:background .15s,color .15s}
 .close:hover{background:var(--on-bg);color:var(--on-txt);transform:none}
@@ -701,6 +754,7 @@ html.has-sitebg .card .body{
 @media (prefers-reduced-motion: reduce){
   .card,.card:hover,.card:active{transition:none;transform:none;animation:none}
   .card .thumb img,.card:hover .thumb img{transition:none;transform:none}
+  .side-card{transition:none}
 }
 </style>
 </head>
@@ -757,10 +811,30 @@ setTimeout(function(){var b=document.getElementById('bootveil');if(b&&!b.classLi
 <div class="mask" id="mask">
   <div class="modal">
     <button class="close" id="close">×</button>
-    <div class="side">
-      <div class="hd"><div class="t" id="mName"></div><div class="p" id="mPy"></div><div class="macts" id="mActs"></div></div>
-      <div class="meta" id="mMeta"></div>
-      <div class="skinlist" id="mSkins"></div>
+    <div class="side" id="mSide">
+      <div class="side-card">
+        <div class="side-face side-front">
+          <div class="hd"><div class="t" id="mName"></div><div class="p" id="mPy"></div><div class="macts" id="mActs"></div></div>
+          <div class="meta" id="mMeta"></div>
+          <div class="skinlist" id="mSkins"></div>
+        </div>
+        <div class="side-face side-back" id="mMotionSide">
+          <div class="mb-hd">
+            <div class="mb-t">动作栏</div>
+            <div class="mb-sub" id="mbSkinSub"></div>
+            <button class="mb-flip" id="mbFlipBack" type="button" title="翻回皮肤列表">⇄ 皮肤</button>
+          </div>
+          <div class="mb-tools">
+            <input type="search" id="mbSearch" placeholder="搜索动作（中文 / 英文）…">
+            <div class="mb-acts">
+              <button type="button" id="mbDemo" title="自动轮播核心语音与触摸动作">演示</button>
+              <button type="button" id="mbHome" title="回到默认待机态（快捷键 H）">回默认</button>
+              <button type="button" id="mbReplay" title="重播当前动作">重播</button>
+            </div>
+          </div>
+          <div class="mb-list" id="mbList"></div>
+        </div>
+      </div>
     </div>
     <div class="content">
       <div class="tabs" id="mTabs"></div>
@@ -1324,7 +1398,19 @@ function openShip(s,from){
   if(flyGeom(flySrc)){ m.classList.add('fly');
     m.addEventListener('animationend',function h(){ m.classList.remove('fly'); m.removeEventListener('animationend',h); }); }
 }
+function setSideFlipped(on){
+  const side=document.getElementById('mSide');
+  if(side) side.classList.toggle('flipped', !!on);
+  const fb=document.getElementById('l2FlipBtn');
+  if(fb) fb.classList.toggle('on', !!on);
+}
+function syncSideFlipAvailability(isL2d){
+  const ft=document.getElementById('mfFlipToMot');
+  if(ft) ft.hidden=!isL2d;
+  if(!isL2d) setSideFlipped(false);
+}
 function closeShip(){ if(curVM){ curVM.flush(); curVM=null; }
+  syncSideFlipAvailability(false);
   stopSpine(); stopLive2D(); hideSub();
   const done=()=>{ mask.classList.remove('on','closing'); viewEl.innerHTML=''; document.getElementById('mTabs').innerHTML='';
     const m=document.querySelector('.modal'); if(m) m.classList.remove('flyout','fly'); };
@@ -1364,7 +1450,10 @@ document.addEventListener('keydown',e=>{
 });
 
 function buildSkinList(s){
-  const el=document.getElementById('mSkins'); el.innerHTML='<div class="lab">皮肤 / 变体 ('+s.skins.length+')</div>';
+  const el=document.getElementById('mSkins');
+  el.innerHTML='<div class="lab"><span>皮肤 / 变体 ('+s.skins.length+')</span><button class="mf-flip" id="mfFlipToMot" type="button" title="翻转查看 Live2D 动作栏" hidden>⇄ 动作栏</button></div>';
+  const ft=document.getElementById('mfFlipToMot');
+  if(ft){ ft.hidden=(tab!=='live2d'); ft.onclick=()=>setSideFlipped(true); }
   s.skins.forEach(sk=>{
     const sp=s.spineSkins.includes(sk.key), l2=s.live2dSkins.includes(sk.key);
     const d=document.createElement('div'); d.className='skin'+(sk===curSkin?' on':''); d.dataset.k=sk.key;
@@ -1506,6 +1595,7 @@ function renderView(){
   /* 换标签/换皮肤时整块内容淡入一下：强制重排让 animation 每次都能重放 */
   viewEl.classList.remove('swap'); void viewEl.offsetWidth; viewEl.classList.add('swap');
   stopSpine(); stopLive2D(); stopSkinVoice(); const sk=curSkin;
+  syncSideFlipAvailability(tab==='live2d');
   if(tab==='painting'){
     const hasCg=!!sk.cg, hasRaw=!!sk.image;
     if(!hasCg&&!hasRaw){ viewEl.innerHTML='<div class="note">该皮肤无独立立绘，只有动态资源</div>'; }
@@ -1845,7 +1935,7 @@ async function renderLive2D(s, sk){
     const stayChains=sk.key==='gezi_2'?{touch_idle12:'idle12',touch_idle1:'idle7'}:Object.create(null);
     const stayLoops=new Set(Object.values(stayChains));
     let chainPending=null;
-    let demoOn=false, demoStop=null, demoOnFinish=null;
+    let demoOn=false, demoStop=null, demoOnFinish=null, sideSyncActive=null;
     /* ---------- 动作语音 ----------
        ⚠️ 不要走库的 `definitions[g][0].Sound`：那条通道由 SoundManager 托管，
        下一条动作一 startMotion 就把上一条 dispose 掉。而 idle 播完会自动回落 idle，
@@ -2037,7 +2127,9 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       chainPending=null;
       try{ playVoice(g);
         mm.startMotion(g,0,MP.FORCE);
-        if(g!==idleGroup) played.add(g); return true; }catch(e){ return false; } };
+        if(g!==idleGroup) played.add(g);
+        if(sideSyncActive) sideSyncActive(g, !!fromDemo);
+        return true; }catch(e){ return false; } };
     /* ---------- 非 idle 动作的参数残留复位（docs/TROUBLESHOOTING.md §21 末段） ----------
        touch_idle1（安土「午夜的瑰色电梯」）动画 252 条曲线，其中 15 条 idle 从不驱动；clip 播完
        没有任何曲线把它们写回去 → 整体位移停在末帧 → 57 个判定区全部被甩出画布，用户「进去就出不来」。
@@ -2243,17 +2335,84 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
        抱旧手势太久、其他动作更乱）。完整过程见 §145 / §147 与 `docs/HANDOFF_6.37_手不见了_2026-10-12.md`。 */
     /* Cubism 的 id 在有些版本里是 {string} 对象、有些是裸字符串；取名一律走这个（面板与暂停存档共用） */
     const idName=id=>(id&&id.string)||(typeof id==='string'?id:(id&&id.toString())||'?');
+    syncSideFlipAvailability(true);
     const bar=document.getElementById('l2bar');
-    bar.innerHTML=`<label>动作</label><button id="l2Prev" title="上一组动作">‹</button><select id="l2Motion"></select><button id="l2Next" title="下一组动作">›</button><button id="l2Replay">重播</button><button id="l2Demo" class="tg" title="依次自动演示该皮肤的核心语音与触摸动作">演示</button><button id="l2Home" title="回到默认待机态并复位交互状态（快捷键 H）">回默认</button><button id="l2Pause" class="tg">暂停</button><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label><button id="l2LinesBtn" class="tg" data-opt-k="lines" title="开关台词字幕">台词</button><button id="l2Fit">复位</button><button id="l2Full">全屏</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span><span class="hint">点部位=互动 · <b>H</b> 回默认 · <b>空格</b>暂停 · <b>Ctrl+滚轮</b>缩放 / 双击复位</span>`;
+    bar.innerHTML=`<button id="l2FlipBtn" class="tg" title="翻转左侧边栏打开动作列表">⇄ 动作栏</button><button id="l2Prev" title="上一组动作">‹</button><select id="l2Motion" class="l2-sel-keep"></select><button id="l2Next" title="下一组动作">›</button><button id="l2Replay">重播</button><button id="l2Demo" class="tg" title="依次自动演示该皮肤的核心语音与触摸动作">演示</button><button id="l2Home" title="回到默认待机态并复位交互状态（快捷键 H）">回默认</button><button id="l2Pause" class="tg">暂停</button><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label><button id="l2LinesBtn" class="tg" data-opt-k="lines" title="开关台词字幕">台词</button><button id="l2Fit">复位</button><button id="l2Full">全屏</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span><span class="hint">点部位=互动 · <b>H</b> 回默认 · <b>空格</b>暂停 · <b>Ctrl+滚轮</b>缩放 / 双击复位</span>`;
     const sel=document.getElementById('l2Motion');
     const hitPill=document.getElementById('l2Hit');
+    const mbListEl=document.getElementById('mbList');
+    const mbSearchEl=document.getElementById('mbSearch');
+    const mbSkinSubEl=document.getElementById('mbSkinSub');
+    const mbDemoBtn=document.getElementById('mbDemo');
+    const mbHomeBtn=document.getElementById('mbHome');
+    const mbReplayBtn=document.getElementById('mbReplay');
+    const mbFlipBackBtn=document.getElementById('mbFlipBack');
+    const l2FlipBtn=document.getElementById('l2FlipBtn');
+    const mSideEl=document.getElementById('mSide');
+    if(mbSkinSubEl) mbSkinSubEl.textContent=sk.label||sk.key;
+    if(mbSearchEl) mbSearchEl.value='';
+    const collapsedGrps=new Set();
     const CORE_ORDER=['idle','home','login','touch_head','touch_body','touch_special','Head','Body','Special','main_1','main_2','main_3','main_4','main_5','wedding','complete','mail','mission','mission_complete','detail','upgrade','feeling1','feeling2','feeling3','feeling4','feeling5'];
     const CN_ACT={idle:'默认待机',home:'回港',login:'登录',touch_head:'摸头',touch_body:'触摸身体',touch_special:'特殊触摸',Head:'摸头',Body:'触摸身体',Special:'特殊触摸',main_1:'主界面1',main_2:'主界面2',main_3:'主界面3',main_4:'主界面4',main_5:'主界面5',wedding:'誓约',complete:'委托完成',mail:'邮件',mission:'任务',mission_complete:'任务完成',detail:'详情',upgrade:'强化',effect:'环境层(已自动常驻)',change_in:'入场转场',change_out:'退场转场'};
     const DEMO_PREF=['login','home','touch_head','touch_body','touch_special','Head','Body','Special','main_1','main_2','main_3','main_4','main_5','wedding','complete','mail','mission','mission_complete'];
     const natCmp=(a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'});
     const cnOf=g=>(SW&&SW.L&&SW.L[g])||CN_ACT[g]||'';
     const optText=g=>{ const cn=cnOf(g); return g+(cn?' · '+cn:'')+(voice[g]?'（语音）':''); };
-    let orderedGroups=[];
+    let orderedGroups=[], curBuckets=[];
+    sideSyncActive=(g,scrollInto)=>{
+      if(mbListEl){
+        let target=null;
+        mbListEl.querySelectorAll('.mb-item').forEach(el=>{
+          const hit=el.dataset.g===g;
+          el.classList.toggle('on', hit);
+          if(hit) target=el;
+        });
+        if(scrollInto&&target&&target.scrollIntoView) try{ target.scrollIntoView({block:'nearest'}); }catch(e){}
+      }
+      if(mbDemoBtn){ mbDemoBtn.classList.toggle('on', demoOn); mbDemoBtn.textContent=demoOn?'停止演示':'演示'; }
+    };
+    const renderMotionSide=()=>{
+      if(!mbListEl) return;
+      const q=(mbSearchEl&&mbSearchEl.value||'').trim().toLowerCase();
+      let html='', matched=0;
+      for(const [lb,arr] of curBuckets){
+        const items=q?arr.filter(g=>g.toLowerCase().includes(q)||cnOf(g).toLowerCase().includes(q)):arr;
+        if(!items.length) continue;
+        matched+=items.length;
+        const closed=(!q&&collapsedGrps.has(lb))?' closed':'';
+        html+=`<div class="mb-grp${closed}" data-lb="${lb}">`
+          +`<button type="button" class="mb-ghd"><span>${lb} (${items.length})</span><span class="mb-arr">▾</span></button>`
+          +`<div class="mb-items">`
+          +items.map(g=>{
+            const cn=cnOf(g);
+            const active=(sel.value===g)?' on':'';
+            const vTag=voice[g]?'<span class="mb-v">语音</span>':'';
+            return `<button type="button" class="mb-item${active}" data-g="${g}">`
+              +`<span class="mb-main"><span class="mb-cn">${cn||g}</span>`
+              +(cn?`<span class="mb-key">${g}</span>`:'')
+              +`</span>${vTag}</button>`;
+          }).join('')
+          +`</div></div>`;
+      }
+      mbListEl.innerHTML=html||'<div class="mb-empty">未找到匹配动作</div>';
+      mbListEl.querySelectorAll('.mb-ghd').forEach(btn=>{
+        btn.onclick=()=>{
+          if(q) return;
+          const grp=btn.parentElement, lb=grp.dataset.lb;
+          const isClosed=grp.classList.toggle('closed');
+          if(isClosed) collapsedGrps.add(lb); else collapsedGrps.delete(lb);
+        };
+      });
+      mbListEl.querySelectorAll('.mb-item').forEach(btn=>{
+        btn.onclick=()=>{
+          const g=btn.dataset.g;
+          if(g===sel.value){ try{ mm.stopAllMotions(); }catch(e){} play(g); }
+          else{ sel.value=g; play(g); }
+          if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent=optText(g); }
+          sideSyncActive(g, false);
+        };
+      });
+    };
     const fillSel=()=>{ const cur=sel.value;
       const used=new Set();
       const pick=arr=>{ const out=[]; for(const g of arr) if(groups.includes(g)&&!used.has(g)){ used.add(g); out.push(g); } return out; };
@@ -2263,17 +2422,24 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       const gIV=groups.filter(g=>!used.has(g)&&/^idle\d+/i.test(g)).sort(natCmp); gIV.forEach(g=>used.add(g));
       const gTD=groups.filter(g=>!used.has(g)&&/^touch_drag/i.test(g)).sort(natCmp); gTD.forEach(g=>used.add(g));
       const gEtc=groups.filter(g=>!used.has(g)).sort(natCmp);
-      const buckets=[
+      curBuckets=[
         ['常用 · 语音与触摸', gCore],
         ['分支互动 (touch_idle)', gTI],
         ['分支待机态 (idle*)', gIV],
         ['拖拽与道具 (touch_drag)', gTD],
         ['转场与环境层', gEtc]
       ].filter(([,arr])=>arr.length);
-      sel.innerHTML=buckets.map(([lb,arr])=>`<optgroup label="${lb} (${arr.length})">`+arr.map(g=>`<option value="${g}">${optText(g)}</option>`).join('')+'</optgroup>').join('');
-      orderedGroups=buckets.flatMap(([,arr])=>arr).filter(g=>g.toLowerCase()!=='effect');
-      if(cur&&groups.includes(cur)) sel.value=cur; };
+      sel.innerHTML=curBuckets.map(([lb,arr])=>`<optgroup label="${lb} (${arr.length})">`+arr.map(g=>`<option value="${g}">${optText(g)}</option>`).join('')+'</optgroup>').join('');
+      orderedGroups=curBuckets.flatMap(([,arr])=>arr).filter(g=>g.toLowerCase()!=='effect');
+      if(cur&&groups.includes(cur)) sel.value=cur;
+      renderMotionSide(); };
     fillSel();
+    if(l2FlipBtn){
+      l2FlipBtn.classList.toggle('on', !!(mSideEl&&mSideEl.classList.contains('flipped')));
+      l2FlipBtn.onclick=()=>setSideFlipped(!(mSideEl&&mSideEl.classList.contains('flipped')));
+    }
+    if(mbFlipBackBtn) mbFlipBackBtn.onclick=()=>setSideFlipped(false);
+    if(mbSearchEl) mbSearchEl.oninput=()=>renderMotionSide();
     const linesBtn=document.getElementById('l2LinesBtn');
     if(linesBtn) linesBtn.onclick=()=>toggleOpt('lines');
     paintOpt();
@@ -2295,6 +2461,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       if(demoTimer){ clearTimeout(demoTimer); demoTimer=null; }
       clearDemoVoice();
       if(demoBtn){ demoBtn.classList.remove('on'); demoBtn.textContent='演示'; }
+      if(mbDemoBtn){ mbDemoBtn.classList.remove('on'); mbDemoBtn.textContent='演示'; }
       if(restoreMsg&&hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='点击角色部位可触发对应动作'; }
     };
     const advanceDemo=(token, waitMs)=>{
@@ -2347,8 +2514,10 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       if(l2Paused) l2SetPaused(false);
       demoOn=true; demoSeq++;
       demoBtn.classList.add('on'); demoBtn.textContent='停止演示';
+      if(mbDemoBtn){ mbDemoBtn.classList.add('on'); mbDemoBtn.textContent='停止演示'; }
       stepDemo(0, demoSeq);
     };
+    if(mbDemoBtn) mbDemoBtn.onclick=()=>{ if(demoBtn) demoBtn.click(); };
     /* 回默认：防卡死一键退出子状态/残留参数并回到基础待机 */
     const resetToDefault=()=>{
       if(demoOn) demoStop(false);
@@ -2363,12 +2532,15 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='已回到默认待机'; }
     };
     document.getElementById('l2Home').onclick=resetToDefault;
+    if(mbHomeBtn) mbHomeBtn.onclick=resetToDefault;
     if(hitPill) hitPill.onclick=()=>{ if(hitPill.classList.contains('warn')) resetToDefault(); };
     window.__l2UiDbg=()=>({
       optLines:!!OPT.lines,
       subOn:!!(document.getElementById('mSub')&&document.getElementById('mSub').classList.contains('on')),
       demoOn, demoLen:demoListOf().length, demoIdx,
       groupsCount:groups.length,
+      flipped:!!(mSideEl&&mSideEl.classList.contains('flipped')),
+      sideItems:mbListEl?mbListEl.querySelectorAll('.mb-item').length:0,
       optgroups:[...sel.querySelectorAll('optgroup')].map(o=>[o.label,o.children.length])
     });
     /* 表是异步来的（本地小文件），回填后只刷新下拉标签与语音计数，不阻塞模型加载主流程。
@@ -2391,6 +2563,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       try{ mm.stopAllMotions(); }catch(e){}
       play(sel.value);
     };
+    if(mbReplayBtn) mbReplayBtn.onclick=()=>document.getElementById('l2Replay').click();
     document.getElementById('l2Fit').onclick=resetFraming;
     document.getElementById('l2Full').onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else viewEl.requestFullscreen().catch(()=>{}); };
     /* ---------- 倍速播放（滑杆 0.1×–2×） ----------
@@ -2644,13 +2817,21 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     window.addEventListener('blur',onCancel);
     window.addEventListener('pointermove',onMove);
     window.addEventListener('pointerup',onUp);
-    my.off=()=>{ if(demoStop) demoStop(false); stopSkinVoice(); ro.disconnect(); wrap.removeEventListener('wheel',onWheel);
+    my.off=()=>{ if(demoStop) demoStop(false); sideSyncActive=null;
+      if(mbFlipBackBtn) mbFlipBackBtn.onclick=null;
+      if(mbSearchEl) mbSearchEl.oninput=null;
+      if(mbDemoBtn) mbDemoBtn.onclick=null;
+      if(mbHomeBtn) mbHomeBtn.onclick=null;
+      if(mbReplayBtn) mbReplayBtn.onclick=null;
+      if(tab!=='live2d') syncSideFlipAvailability(false);
+      stopSkinVoice(); ro.disconnect(); wrap.removeEventListener('wheel',onWheel);
       wrap.removeEventListener('pointerdown',onDown); wrap.removeEventListener('dblclick',onDbl);
       wrap.removeEventListener('pointercancel',onCancel);
       window.removeEventListener('pointercancel',onCancel); window.removeEventListener('blur',onCancel);
       window.removeEventListener('pointermove',onMove); window.removeEventListener('pointerup',onUp); };
     const def=idleGroup;
     if(sel.value!==def) sel.value=def||'';
+    if(sideSyncActive) sideSyncActive(def||'', false);
     /* 语音表回填之前先别开播：否则模型刚就绪那一瞬播的动作（含 idle）拿不到 Sound，
        表现成「第一个动作没声音，之后才有」。表是本地小文件，通常几毫秒就到。
        台词正文要一起等：只等到语音表会出现「有声没字幕」的第一下。 */
