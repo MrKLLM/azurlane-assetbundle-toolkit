@@ -740,8 +740,17 @@ html.has-sitebg .card .body{
 .mb-item .mb-v{flex:none;font-size:10px;padding:1px 6px;border-radius:999px;background:var(--panel);color:var(--txt2);border:1px solid var(--line)}
 .mb-item.on .mb-v{background:rgba(255,255,255,.2);color:inherit;border-color:transparent}
 .mb-empty{padding:18px 8px;text-align:center;font-size:12px;color:var(--dim)}
+.mb-body{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
 .l2-sel-keep{display:none}
-#mView:fullscreen .l2-sel-keep{display:inline-block}
+.l2fs-drawer{position:absolute;top:12px;left:12px;bottom:58px;width:274px;z-index:6;
+  display:none;flex-direction:column;border-radius:16px;overflow:hidden;
+  background:rgba(255,255,255,.78);border:1px solid rgba(15,23,42,.12);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 12px 32px rgba(0,0,0,.18);
+  transform:translateX(-115%);opacity:0;pointer-events:none;
+  transition:transform .28s cubic-bezier(.2,0,0,1),opacity .2s ease-out}
+[data-theme="dark"] .l2fs-drawer{background:rgba(18,21,28,.76);border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 32px rgba(0,0,0,.42)}
+#mView:fullscreen .l2fs-drawer{display:flex}
+#mView:fullscreen .l2fs-drawer.on{transform:translateX(0);opacity:1;pointer-events:auto}
 .close{background:var(--panel2);border:0;box-shadow:none;border-radius:999px;
   width:34px;height:34px;top:14px;right:14px;font-size:18px;color:var(--txt2);transition:background .15s,color .15s}
 .close:hover{background:var(--on-bg);color:var(--on-txt);transform:none}
@@ -754,7 +763,7 @@ html.has-sitebg .card .body{
 @media (prefers-reduced-motion: reduce){
   .card,.card:hover,.card:active{transition:none;transform:none;animation:none}
   .card .thumb img,.card:hover .thumb img{transition:none;transform:none}
-  .side-card{transition:none}
+  .side-card,.l2fs-drawer{transition:none}
 }
 </style>
 </head>
@@ -819,20 +828,22 @@ setTimeout(function(){var b=document.getElementById('bootveil');if(b&&!b.classLi
           <div class="skinlist" id="mSkins"></div>
         </div>
         <div class="side-face side-back" id="mMotionSide">
-          <div class="mb-hd">
-            <div class="mb-t">动作栏</div>
-            <div class="mb-sub" id="mbSkinSub"></div>
-            <button class="mb-flip" id="mbFlipBack" type="button" title="翻回皮肤列表">⇄ 皮肤</button>
-          </div>
-          <div class="mb-tools">
-            <input type="search" id="mbSearch" placeholder="搜索动作（中文 / 英文）…">
-            <div class="mb-acts">
-              <button type="button" id="mbDemo" title="自动轮播核心语音与触摸动作">演示</button>
-              <button type="button" id="mbHome" title="回到默认待机态（快捷键 H）">回默认</button>
-              <button type="button" id="mbReplay" title="重播当前动作">重播</button>
+          <div class="mb-body" id="mMotionBody">
+            <div class="mb-hd">
+              <div class="mb-t">动作栏</div>
+              <div class="mb-sub" id="mbSkinSub"></div>
+              <button class="mb-flip" id="mbFlipBack" type="button" title="翻回皮肤列表">⇄ 皮肤</button>
             </div>
+            <div class="mb-tools">
+              <input type="search" id="mbSearch" placeholder="搜索动作（中文 / 英文）…">
+              <div class="mb-acts">
+                <button type="button" id="mbDemo" title="自动轮播核心语音与触摸动作">演示</button>
+                <button type="button" id="mbHome" title="回到默认待机态（快捷键 H）">回默认</button>
+                <button type="button" id="mbReplay" title="重播当前动作">重播</button>
+              </div>
+            </div>
+            <div class="mb-list" id="mbList"></div>
           </div>
-          <div class="mb-list" id="mbList"></div>
         </div>
       </div>
     </div>
@@ -1398,18 +1409,43 @@ function openShip(s,from){
   if(flyGeom(flySrc)){ m.classList.add('fly');
     m.addEventListener('animationend',function h(){ m.classList.remove('fly'); m.removeEventListener('animationend',h); }); }
 }
+function isViewFullscreen(){ return document.fullscreenElement===viewEl; }
+function dockMotionSide(toFs){
+  const body=document.getElementById('mMotionBody'), sideBack=document.getElementById('mMotionSide');
+  const drawer=document.getElementById('l2FsDrawer'), flipBack=document.getElementById('mbFlipBack');
+  if(!body) return;
+  if(toFs&&drawer){
+    if(body.parentElement!==drawer) drawer.appendChild(body);
+    if(flipBack){ flipBack.textContent='× 收起'; flipBack.title='收起全屏动作栏'; }
+  }else{
+    if(sideBack&&body.parentElement!==sideBack) sideBack.appendChild(body);
+    if(drawer) drawer.classList.remove('on');
+    if(flipBack){ flipBack.textContent='⇄ 皮肤'; flipBack.title='翻回皮肤列表'; }
+  }
+}
+function syncFlipBtn(){
+  const fb=document.getElementById('l2FlipBtn');
+  if(!fb) return;
+  if(isViewFullscreen()){
+    const d=document.getElementById('l2FsDrawer');
+    fb.classList.toggle('on', !!(d&&d.classList.contains('on')));
+  }else{
+    const s=document.getElementById('mSide');
+    fb.classList.toggle('on', !!(s&&s.classList.contains('flipped')));
+  }
+}
 function setSideFlipped(on){
   const side=document.getElementById('mSide');
   if(side) side.classList.toggle('flipped', !!on);
-  const fb=document.getElementById('l2FlipBtn');
-  if(fb) fb.classList.toggle('on', !!on);
+  syncFlipBtn();
 }
 function syncSideFlipAvailability(isL2d){
   const ft=document.getElementById('mfFlipToMot');
   if(ft) ft.hidden=!isL2d;
-  if(!isL2d) setSideFlipped(false);
+  if(!isL2d){ dockMotionSide(false); setSideFlipped(false); }
 }
 function closeShip(){ if(curVM){ curVM.flush(); curVM=null; }
+  dockMotionSide(false);
   syncSideFlipAvailability(false);
   stopSpine(); stopLive2D(); hideSub();
   const done=()=>{ mask.classList.remove('on','closing'); viewEl.innerHTML=''; document.getElementById('mTabs').innerHTML='';
@@ -1826,7 +1862,7 @@ function mountSkinVoice(barEl, clickEl, keyOf){
 }
 /* ---------- Live2D（pixi 6.5.2 + pixi-live2d-display 0.4.0 + cubismcore 5.1.0，均为 vendor/live2d/ 本地脚本） ---------- */
 let l2State = null;
-function stopLive2D(){ if(l2State){ l2State.cancelled=true; if(l2State.off)try{l2State.off()}catch(e){}
+function stopLive2D(){ dockMotionSide(false); if(l2State){ l2State.cancelled=true; if(l2State.off)try{l2State.off()}catch(e){}
   if(l2State.app)try{l2State.app.destroy(true,{children:true,baseTexture:true,texture:true})}catch(e){} l2State=null; } }
 let _l2seq=0;
 function loadScriptOnce(src){
@@ -1856,7 +1892,7 @@ async function renderLive2D(s, sk){
   viewEl.innerHTML='<div class="note">'+(window.InkLoad?InkLoad.waitHTML('正在加载 Live2D 运行时…'):'正在加载 Live2D 运行时…')+'</div>';
   try{ await loadLive2DRuntime(); }catch(e){ if(my.cancelled||seq!==_l2seq)return; viewEl.innerHTML=`<div class="note">Live2D 运行时加载失败：${e.message}</div>`; return; }
   if(my.cancelled||seq!==_l2seq)return;
-  viewEl.innerHTML='<div id="l2wrap"></div><div class="l2panel" id="l2panel"></div><div class="spine-bar" id="l2bar"><span class="pill">Live2D：'+sk.key+'</span><span class="hint">加载中…</span></div>';
+  viewEl.innerHTML='<div id="l2wrap"></div><div class="l2fs-drawer" id="l2FsDrawer"></div><div class="l2panel" id="l2panel"></div><div class="spine-bar" id="l2bar"><span class="pill">Live2D：'+sk.key+'</span><span class="hint">加载中…</span></div>';
   const wrap=document.getElementById('l2wrap');
   wrap.style.cssText='position:absolute;inset:0;bottom:44px';
   try{
@@ -2434,11 +2470,38 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       if(cur&&groups.includes(cur)) sel.value=cur;
       renderMotionSide(); };
     fillSel();
+    const fsDrawerEl=document.getElementById('l2FsDrawer');
+    const onFsChange=()=>{
+      if(isViewFullscreen()){
+        dockMotionSide(true);
+        if(fsDrawerEl) fsDrawerEl.classList.remove('on');
+      }else{
+        dockMotionSide(false);
+      }
+      syncFlipBtn();
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    if(isViewFullscreen()) dockMotionSide(true);
     if(l2FlipBtn){
-      l2FlipBtn.classList.toggle('on', !!(mSideEl&&mSideEl.classList.contains('flipped')));
-      l2FlipBtn.onclick=()=>setSideFlipped(!(mSideEl&&mSideEl.classList.contains('flipped')));
+      syncFlipBtn();
+      l2FlipBtn.onclick=()=>{
+        if(isViewFullscreen()){
+          dockMotionSide(true);
+          if(fsDrawerEl) fsDrawerEl.classList.toggle('on');
+          syncFlipBtn();
+        }else{
+          setSideFlipped(!(mSideEl&&mSideEl.classList.contains('flipped')));
+        }
+      };
     }
-    if(mbFlipBackBtn) mbFlipBackBtn.onclick=()=>setSideFlipped(false);
+    if(mbFlipBackBtn) mbFlipBackBtn.onclick=()=>{
+      if(isViewFullscreen()){
+        if(fsDrawerEl) fsDrawerEl.classList.remove('on');
+        syncFlipBtn();
+      }else{
+        setSideFlipped(false);
+      }
+    };
     if(mbSearchEl) mbSearchEl.oninput=()=>renderMotionSide();
     const linesBtn=document.getElementById('l2LinesBtn');
     if(linesBtn) linesBtn.onclick=()=>toggleOpt('lines');
@@ -2540,6 +2603,9 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       demoOn, demoLen:demoListOf().length, demoIdx,
       groupsCount:groups.length,
       flipped:!!(mSideEl&&mSideEl.classList.contains('flipped')),
+      inFs:isViewFullscreen(),
+      fsDrawerOn:!!(fsDrawerEl&&fsDrawerEl.classList.contains('on')),
+      bodyParent:document.getElementById('mMotionBody')?.parentElement?.id||null,
       sideItems:mbListEl?mbListEl.querySelectorAll('.mb-item').length:0,
       optgroups:[...sel.querySelectorAll('optgroup')].map(o=>[o.label,o.children.length])
     });
@@ -2818,6 +2884,8 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     window.addEventListener('pointermove',onMove);
     window.addEventListener('pointerup',onUp);
     my.off=()=>{ if(demoStop) demoStop(false); sideSyncActive=null;
+      document.removeEventListener('fullscreenchange', onFsChange);
+      dockMotionSide(false);
       if(mbFlipBackBtn) mbFlipBackBtn.onclick=null;
       if(mbSearchEl) mbSearchEl.oninput=null;
       if(mbDemoBtn) mbDemoBtn.onclick=null;
