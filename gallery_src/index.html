@@ -680,10 +680,15 @@ html.has-sitebg .card .body{
 .spine-bar select{border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:500}
 .pill{background:var(--panel2);border:0;color:var(--txt2);
   border-radius:999px;font-family:var(--font-mono);font-size:10px;padding:3px 9px}
-.talksub{background:var(--panel);border:1px solid var(--line);
-  border-radius:16px;box-shadow:var(--sh3);
+.talksub{background:rgba(255,255,255,.56);border:1px solid rgba(15,23,42,.14);color:#111827;
+  text-shadow:0 1px 2px rgba(255,255,255,.65);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.16);
   font-family:var(--font-ui);font-size:15px;font-weight:400}
+[data-theme="dark"] .talksub{background:rgba(16,18,24,.44);border:1px solid rgba(255,255,255,.16);
+  color:#f3f6fb;text-shadow:0 1px 3px rgba(0,0,0,.75)}
 .talksub .who{font-family:var(--font-ui);font-size:11px;font-weight:500;letter-spacing:.03em;color:var(--brand)}
+.spine-bar .pill.warn{background:rgba(217,119,6,.22);border:1px solid rgba(245,158,11,.6);color:var(--txt);cursor:pointer}
 .close{background:var(--panel2);border:0;box-shadow:none;border-radius:999px;
   width:34px;height:34px;top:14px;right:14px;font-size:18px;color:var(--txt2);transition:background .15s,color .15s}
 .close:hover{background:var(--on-bg);color:var(--on-txt);transform:none}
@@ -818,8 +823,20 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)');   // 动效总开关�
 let OPT = {voice:true, lines:true, remember:true};
 try{ Object.assign(OPT, JSON.parse(localStorage.getItem(OPT_KEY) || '{}')); }catch(e){}
 function saveOpt(){ try{ localStorage.setItem(OPT_KEY, JSON.stringify(OPT)); }catch(e){} }
-function paintOpt(){ document.querySelectorAll('#gOpt button')
-  .forEach(b=>b.classList.toggle('on', !!OPT[b.dataset.k])); }
+function paintOpt(){
+  document.querySelectorAll('#gOpt button').forEach(b=>b.classList.toggle('on', !!OPT[b.dataset.k]));
+  document.querySelectorAll('button[data-opt-k]').forEach(b=>b.classList.toggle('on', !!OPT[b.dataset.optK]));
+}
+let _lastSub=null;
+function toggleOpt(k){
+  OPT[k]=!OPT[k]; saveOpt(); paintOpt();
+  if(k==='voice' && !OPT.voice) stopSkinVoice();   // 关掉就把手上正在播的那条停掉，别"关了还有声"
+  if(k==='lines'){
+    if(!OPT.lines) hideSub(false);
+    else if(_lastSub) showSub(_lastSub.name, _lastSub.text);
+  }
+  if(tab==='voice') renderVoice();                 // 台词列要随开关显隐，重画一次
+}
 
 /* 「去掉背景图」：一键取消站用背景（=背景库选中的那张），回到水面。
    没设背景时**置灰**：按钮点了没反应比按钮不存在更让人困惑。
@@ -1337,6 +1354,8 @@ document.addEventListener('keydown',e=>{
     if(b){ b.click(); e.preventDefault(); } return; }
   if(e.key==='r'||e.key==='R'){ const b=document.getElementById('zReset')||document.getElementById('spFit')||document.getElementById('l2Fit');
     if(b){ b.click(); e.preventDefault(); } return; }
+  if(e.key==='h'||e.key==='H'){ const b=document.getElementById('l2Home');
+    if(b){ b.click(); e.preventDefault(); } return; }
   /* 空格=暂停 Live2D（只有 live2d 标签页挂了这个按钮）。
      焦点可能停在刚点过的按钮上，而空格是在 keyup 才激活按钮的 ⇒ 先 blur，
      否则一次空格会「暂停 + 又点一次那个按钮」两件事。 */
@@ -1671,6 +1690,7 @@ function subEl(){ let el=document.getElementById('mSub');
   el=document.createElement('div'); el.className='talksub'; el.id='mSub';
   viewEl.appendChild(el); return el; }
 function showSub(name, text){ if(!viewEl) return; const el=subEl();
+  if(text) _lastSub={name, text};
   if(!OPT.lines || !text){ el.classList.remove('on'); el.innerHTML=''; return; }
   const who=document.createElement('span'); who.className='who';
   /* 「谁在说」这行用表里的中文类别名（SW.L，由 character_voice 的 voice_name 落过来），
@@ -1680,7 +1700,8 @@ function showSub(name, text){ if(!viewEl) return; const el=subEl();
   el.innerHTML=''; el.appendChild(who); el.appendChild(body); el.classList.add('on'); }
 /* 字幕**不自动消失**：换皮肤/换标签/点无正文的槽位时清（都走 stopSkinVoice→hideSub）。
    挂个定时器的话，用户在长语音播完前它就没了，截图取证也会撞上"刚好消失"的竞态。 */
-function hideSub(){ const el=document.getElementById('mSub');
+function hideSub(clearLast=true){ if(clearLast) _lastSub=null;
+  const el=document.getElementById('mSub');
   if(el){ el.classList.remove('on'); el.innerHTML=''; } }
 /* 「台词 N 条 · 正文 M 条」：M<N 是**游戏本来就没给这一档写词**（如部分船的摸头），
    M=0 且 N>0 时点下去只有声音没有字幕，这是数据事实，不是链路坏了。 */
@@ -1697,10 +1718,14 @@ function mountSkinVoice(barEl, clickEl, keyOf){
   const draw=()=>{ const t=skinTap(keyOf());
     const ks=Object.keys(TAP_LABEL).filter(k=>t&&t[k]);
     box.innerHTML=(ks.length?ks.map(k=>`<button data-vk="${k}">${TAP_LABEL[k]}</button>`).join('')
-                   :'<span class="pill">🔇 该皮肤无语音</span>')+talkPill(keyOf());
+                   :'<span class="pill">🔇 该皮肤无语音</span>')+talkPill(keyOf())
+                   +'<button class="tg" data-opt-k="lines" title="开关台词字幕">台词</button>';
     box.querySelectorAll('button[data-vk]').forEach(b=>b.onclick=()=>{
       playTap(keyOf(),b.dataset.vk);
-      b.classList.add('on'); setTimeout(()=>b.classList.remove('on'),900); }); };
+      b.classList.add('on'); setTimeout(()=>b.classList.remove('on'),900); });
+    const lb=box.querySelector('button[data-opt-k="lines"]');
+    if(lb) lb.onclick=()=>toggleOpt('lines');
+    paintOpt(); };
   if(clickEl){   // 拖动/缩放手势不算「点击」：位移超 6px 就不触发语音
     let px=0,py=0;
     clickEl.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY;});
@@ -1820,6 +1845,7 @@ async function renderLive2D(s, sk){
     const stayChains=sk.key==='gezi_2'?{touch_idle12:'idle12',touch_idle1:'idle7'}:Object.create(null);
     const stayLoops=new Set(Object.values(stayChains));
     let chainPending=null;
+    let demoOn=false, demoStop=null, demoOnFinish=null;
     /* ---------- 动作语音 ----------
        ⚠️ 不要走库的 `definitions[g][0].Sound`：那条通道由 SoundManager 托管，
        下一条动作一 startMotion 就把上一条 dispose 掉。而 idle 播完会自动回落 idle，
@@ -1904,7 +1930,9 @@ async function renderLive2D(s, sk){
     mm.groups.idle=idleGroup;
     const shouldRequestIdle=mm.state.shouldRequestIdleMotion.bind(mm.state);
     mm.state.shouldRequestIdleMotion=()=>!chainPending&&shouldRequestIdle();
-    mm.on('motionFinish',()=>{ const next=stayChains[mm.state.currentGroup];
+    mm.on('motionFinish',()=>{
+      if(demoOn&&demoOnFinish){ demoOnFinish(mm.state.currentGroup); return; }
+      const next=stayChains[mm.state.currentGroup];
       if(!next||chainPending) return;
       chainPending=next;
       mm.startMotion(next,0,MP.FORCE).then(()=>{ if(chainPending===next) chainPending=null; }); });
@@ -2003,7 +2031,8 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
        用户触发的动作一律 FORCE：库的 state.reserve() 会拒绝 ≤ 当前优先级的请求（idle 占 IDLE=1），
        不 FORCE 就连点第二个部位都放不出来。回落 idle 交给运行时（见 ②），不再需要定时器。 */
     const played=new Set();
-    const play=g=>{ if(!g) return false;
+    const play=(g,fromDemo)=>{ if(!g) return false;
+      if(!fromDemo&&demoOn&&demoStop) demoStop(false);
       if(l2Paused) l2SetPaused(false);         // 用户重新挑动作=明确要放开冻结（运行时自己回落 idle 不走这里）
       chainPending=null;
       try{ playVoice(g);
@@ -2215,12 +2244,133 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     /* Cubism 的 id 在有些版本里是 {string} 对象、有些是裸字符串；取名一律走这个（面板与暂停存档共用） */
     const idName=id=>(id&&id.string)||(typeof id==='string'?id:(id&&id.toString())||'?');
     const bar=document.getElementById('l2bar');
-    bar.innerHTML=`<label>动作</label><select id="l2Motion"></select><button id="l2Replay">重播</button><button id="l2Pause" class="tg">暂停</button><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label><button id="l2Fit">复位</button><button id="l2Full">全屏</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span><span class="hint">点头部/身体等部位=对应反应（同游戏） · <b>空格</b>暂停/继续 · <b>Ctrl+滚轮</b>缩放 / 拖拽平移 / 双击复位</span>`;
+    bar.innerHTML=`<label>动作</label><button id="l2Prev" title="上一组动作">‹</button><select id="l2Motion"></select><button id="l2Next" title="下一组动作">›</button><button id="l2Replay">重播</button><button id="l2Demo" class="tg" title="依次自动演示该皮肤的核心语音与触摸动作">演示</button><button id="l2Home" title="回到默认待机态并复位交互状态（快捷键 H）">回默认</button><button id="l2Pause" class="tg">暂停</button><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label><button id="l2LinesBtn" class="tg" data-opt-k="lines" title="开关台词字幕">台词</button><button id="l2Fit">复位</button><button id="l2Full">全屏</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span><span class="hint">点部位=互动 · <b>H</b> 回默认 · <b>空格</b>暂停 · <b>Ctrl+滚轮</b>缩放 / 双击复位</span>`;
     const sel=document.getElementById('l2Motion');
+    const hitPill=document.getElementById('l2Hit');
+    const CORE_ORDER=['idle','home','login','touch_head','touch_body','touch_special','Head','Body','Special','main_1','main_2','main_3','main_4','main_5','wedding','complete','mail','mission','mission_complete','detail','upgrade','feeling1','feeling2','feeling3','feeling4','feeling5'];
+    const CN_ACT={idle:'默认待机',home:'回港',login:'登录',touch_head:'摸头',touch_body:'触摸身体',touch_special:'特殊触摸',Head:'摸头',Body:'触摸身体',Special:'特殊触摸',main_1:'主界面1',main_2:'主界面2',main_3:'主界面3',main_4:'主界面4',main_5:'主界面5',wedding:'誓约',complete:'委托完成',mail:'邮件',mission:'任务',mission_complete:'任务完成',detail:'详情',upgrade:'强化',effect:'环境层(已自动常驻)',change_in:'入场转场',change_out:'退场转场'};
+    const DEMO_PREF=['login','home','touch_head','touch_body','touch_special','Head','Body','Special','main_1','main_2','main_3','main_4','main_5','wedding','complete','mail','mission','mission_complete'];
+    const natCmp=(a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'});
+    const cnOf=g=>(SW&&SW.L&&SW.L[g])||CN_ACT[g]||'';
+    const optText=g=>{ const cn=cnOf(g); return g+(cn?' · '+cn:'')+(voice[g]?'（语音）':''); };
+    let orderedGroups=[];
     const fillSel=()=>{ const cur=sel.value;
-      sel.innerHTML=groups.map(g=>`<option value="${g}">${g}${voice[g]?'（语音）':''}</option>`).join('');
-      if(cur) sel.value=cur; };
+      const used=new Set();
+      const pick=arr=>{ const out=[]; for(const g of arr) if(groups.includes(g)&&!used.has(g)){ used.add(g); out.push(g); } return out; };
+      const gCore=pick(CORE_ORDER);
+      const restG=groups.filter(g=>!used.has(g));
+      const gTI=restG.filter(g=>/^touch_idle/i.test(g)).sort(natCmp); gTI.forEach(g=>used.add(g));
+      const gIV=groups.filter(g=>!used.has(g)&&/^idle\d+/i.test(g)).sort(natCmp); gIV.forEach(g=>used.add(g));
+      const gTD=groups.filter(g=>!used.has(g)&&/^touch_drag/i.test(g)).sort(natCmp); gTD.forEach(g=>used.add(g));
+      const gEtc=groups.filter(g=>!used.has(g)).sort(natCmp);
+      const buckets=[
+        ['常用 · 语音与触摸', gCore],
+        ['分支互动 (touch_idle)', gTI],
+        ['分支待机态 (idle*)', gIV],
+        ['拖拽与道具 (touch_drag)', gTD],
+        ['转场与环境层', gEtc]
+      ].filter(([,arr])=>arr.length);
+      sel.innerHTML=buckets.map(([lb,arr])=>`<optgroup label="${lb} (${arr.length})">`+arr.map(g=>`<option value="${g}">${optText(g)}</option>`).join('')+'</optgroup>').join('');
+      orderedGroups=buckets.flatMap(([,arr])=>arr).filter(g=>g.toLowerCase()!=='effect');
+      if(cur&&groups.includes(cur)) sel.value=cur; };
     fillSel();
+    const linesBtn=document.getElementById('l2LinesBtn');
+    if(linesBtn) linesBtn.onclick=()=>toggleOpt('lines');
+    paintOpt();
+    const stepSel=delta=>{ if(!orderedGroups.length) return;
+      let idx=orderedGroups.indexOf(sel.value);
+      idx=idx<0?0:(idx+delta+orderedGroups.length)%orderedGroups.length;
+      const g=orderedGroups[idx]; sel.value=g; play(g);
+      if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent=optText(g); } };
+    document.getElementById('l2Prev').onclick=()=>stepSel(-1);
+    document.getElementById('l2Next').onclick=()=>stepSel(1);
+    /* 一键演示串烧：只播精选语音与触摸动作，等动作与语音结束后平滑接下一条 */
+    let demoIdx=0, demoTimer=null, demoVoiceEl=null, demoVoiceCb=null, demoSeq=0, demoAdvancing=false;
+    const clearDemoVoice=()=>{ if(demoVoiceEl&&demoVoiceCb){ try{ demoVoiceEl.removeEventListener('ended',demoVoiceCb); }catch(e){} } demoVoiceEl=null; demoVoiceCb=null; };
+    const demoListOf=()=>{ const d=DEMO_PREF.filter(g=>groups.includes(g));
+      return d.length>=2?d:orderedGroups.filter(g=>g!==idleGroup).slice(0,10); };
+    const demoBtn=document.getElementById('l2Demo');
+    demoStop=(restoreMsg=true)=>{
+      demoOn=false; demoSeq++; demoAdvancing=false;
+      if(demoTimer){ clearTimeout(demoTimer); demoTimer=null; }
+      clearDemoVoice();
+      if(demoBtn){ demoBtn.classList.remove('on'); demoBtn.textContent='演示'; }
+      if(restoreMsg&&hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='点击角色部位可触发对应动作'; }
+    };
+    const advanceDemo=(token, waitMs)=>{
+      if(!demoOn||token!==demoSeq||my.cancelled) return;
+      clearDemoVoice();
+      if(demoTimer){ clearTimeout(demoTimer); demoTimer=null; }
+      demoTimer=setTimeout(()=>{ if(!demoOn||token!==demoSeq||my.cancelled) return; stepDemo(demoIdx+1, token); }, waitMs);
+    };
+    const finishDemoItem=(token)=>{
+      if(!demoOn||token!==demoSeq||my.cancelled||demoAdvancing) return;
+      demoAdvancing=true;
+      if(demoTimer){ clearTimeout(demoTimer); demoTimer=null; }
+      const ve=_vEl;
+      if(ve&&!ve.ended&&!ve.paused){
+        clearDemoVoice();
+        demoVoiceEl=ve;
+        demoVoiceCb=()=>advanceDemo(token, 800);
+        ve.addEventListener('ended', demoVoiceCb, {once:true});
+        demoTimer=setTimeout(()=>advanceDemo(token, 400), 6000);
+      }else{
+        advanceDemo(token, 800);
+      }
+    };
+    demoOnFinish=()=>finishDemoItem(demoSeq);
+    const stepDemo=(idx, token)=>{
+      if(!demoOn||token!==demoSeq||my.cancelled) return;
+      const list=demoListOf();
+      if(!list.length){ demoStop(true); return; }
+      if(idx>=list.length){
+        demoStop(false);
+        if(idleGroup){ sel.value=idleGroup; play(idleGroup); }
+        if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='演示完成 · 已回默认'; }
+        return;
+      }
+      demoIdx=idx; demoAdvancing=false;
+      const g=list[idx], cn=cnOf(g);
+      sel.value=g;
+      if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent=`演示 ${idx+1}/${list.length} · ${cn||g}`; }
+      play(g, true);
+      let dur=6;
+      try{ const mg=mm.motionGroups&&mm.motionGroups[g]&&mm.motionGroups[g][0];
+        const md=mg&&typeof mg.getDuration==='function'?mg.getDuration():0;
+        if(md>0.5) dur=md; }catch(e){}
+      if(demoTimer){ clearTimeout(demoTimer); demoTimer=null; }
+      demoTimer=setTimeout(()=>finishDemoItem(token), Math.round((dur+4)*1000));
+    };
+    if(demoBtn) demoBtn.onclick=()=>{
+      if(demoOn){ demoStop(true); return; }
+      const list=demoListOf(); if(!list.length) return;
+      if(l2Paused) l2SetPaused(false);
+      demoOn=true; demoSeq++;
+      demoBtn.classList.add('on'); demoBtn.textContent='停止演示';
+      stepDemo(0, demoSeq);
+    };
+    /* 回默认：防卡死一键退出子状态/残留参数并回到基础待机 */
+    const resetToDefault=()=>{
+      if(demoOn) demoStop(false);
+      if(l2Paused) l2SetPaused(false);
+      chainPending=null; rest=null; snapHold=null; played.clear();
+      try{ mm.stopAllMotions(); }catch(e){}
+      stopSkinVoice();
+      try{ const cnt=cm.getParameterCount();
+        for(let i=0;i<cnt;i++) if(!ambIdx.has(i)) cm.setParameterValueByIndex(i, cm.getParameterDefaultValue(i));
+      }catch(e){}
+      if(idleGroup){ sel.value=idleGroup; play(idleGroup); }
+      if(hitPill){ hitPill.classList.remove('warn'); hitPill.textContent='已回到默认待机'; }
+    };
+    document.getElementById('l2Home').onclick=resetToDefault;
+    if(hitPill) hitPill.onclick=()=>{ if(hitPill.classList.contains('warn')) resetToDefault(); };
+    window.__l2UiDbg=()=>({
+      optLines:!!OPT.lines,
+      subOn:!!(document.getElementById('mSub')&&document.getElementById('mSub').classList.contains('on')),
+      demoOn, demoLen:demoListOf().length, demoIdx,
+      groupsCount:groups.length,
+      optgroups:[...sel.querySelectorAll('optgroup')].map(o=>[o.label,o.children.length])
+    });
     /* 表是异步来的（本地小文件），回填后只刷新下拉标签与语音计数，不阻塞模型加载主流程。
        计数只算「模型里真的有的组」，否则会把表里其它类别（战斗/强化…）算进来说话数虚高。 */
     Promise.all([loadVoiceMap(), loadWords()]).then(([m])=>{ const e=m[sk.key]||{}, map=e.l2d||{};
@@ -2299,6 +2449,17 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     document.getElementById('l2Pause').onclick=()=>{ l2SetPaused(!l2Paused); };
     app.ticker.add(()=>{ const g=mm.state&&mm.state.currentGroup;   // 「这条动作第几秒」的起点，随组切换重置
       if(g!==l2GroupLast){ l2GroupLast=g; l2GroupT0=l2Now(); } });
+    let _noHitT=0;
+    app.ticker.add(()=>{ if(!hitPill||demoOn||!hitAreas.length) return;
+      const now=performance.now(); if(now-_noHitT<400) return; _noHitT=now;
+      const curG=mm.state&&mm.state.currentGroup;
+      const inSub=!!(curG&&curG!==idleGroup)||stayLoops.has(curG);
+      const nVis=window.__L2_HITSHOW?window.__L2_HITSHOW().length:1;
+      if(inSub&&nVis===0){
+        if(!hitPill.classList.contains('warn')){ hitPill.classList.add('warn'); hitPill.textContent='当前状态无可点部位 · 点此或按 H 回默认'; }
+      }else if(hitPill.classList.contains('warn')){
+        hitPill.classList.remove('warn'); hitPill.textContent='点击角色部位可触发对应动作';
+      } });
     const ro=new ResizeObserver(()=>refit(true)); ro.observe(wrap);
     /* 部位命中：model3.json 的 HitAreas[].Name 就是动作组名（全库 768/768 精确匹配）。
        用「点击瞬间实时读取的部件包围盒」而不是加载时算好的三角面：框会随呼吸/物理位移动，缓存坐标会点空。
@@ -2483,7 +2644,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     window.addEventListener('blur',onCancel);
     window.addEventListener('pointermove',onMove);
     window.addEventListener('pointerup',onUp);
-    my.off=()=>{ stopSkinVoice(); ro.disconnect(); wrap.removeEventListener('wheel',onWheel);
+    my.off=()=>{ if(demoStop) demoStop(false); stopSkinVoice(); ro.disconnect(); wrap.removeEventListener('wheel',onWheel);
       wrap.removeEventListener('pointerdown',onDown); wrap.removeEventListener('dblclick',onDbl);
       wrap.removeEventListener('pointercancel',onCancel);
       window.removeEventListener('pointercancel',onCancel); window.removeEventListener('blur',onCancel);
@@ -3045,12 +3206,7 @@ paintTheme();
 paintClearBg();
   document.querySelectorAll('#gOpt button').forEach(b=>{
     const k=b.dataset.k;
-    b.onclick=()=>{
-      OPT[k]=!OPT[k]; saveOpt(); paintOpt();
-      if(k==='voice' && !OPT.voice) stopSkinVoice();   // 关掉就把手上正在播的那条停掉，别"关了还有声"
-      if(k==='lines' && !OPT.lines) hideSub();
-      if(tab==='voice') renderVoice();                 // 台词列要随开关显隐，重画一次
-    };
+    b.onclick=()=>toggleOpt(k);
   });
   loadVoiceMap(); loadWords();   // 预热两张表：首开皮肤时不必等两次 fetch
 })();

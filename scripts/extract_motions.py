@@ -16,7 +16,11 @@ extract_motions.py - 从 Unity AnimationClip 提取真实动作数据到 motion3
        旧产物另有一版按「curve idx == moc3 参数序号（从 0 连续）」取名，实测 0/8154 clip 满足
        dense 前提 → 3117 个“非空壳”文件的曲线名**全部错位**（眼睛数据写进眉毛参数等）。
 
-**生产配方（2026-10-17 固化）**: 默认即 `L2D_MOTION_LINEAR=1` + `L2D_MOTION_EMIT_CONST=1`。
+**生产配方（2026-12-20 升级）**: 默认即 `L2D_MOTION_POLY_BEZIER=1` + `L2D_MOTION_EMIT_CONST=1`。
+    Unity `m_StreamedClip` 4 浮点实为三次多项式系数，精确转 Cubism 均匀时间立方贝塞尔，
+    同时保留 `Stepped (type=2)` 瞬切与 `m_ConstantClip` 定值曲线（见 docs/TROUBLESHOOTING.md §267）。
+    旧折线配方仍可通过 `L2D_MOTION_POLY_BEZIER=0`（走 `L2D_MOTION_LINEAR=1`）逐字节复现。
+    历史记录（2026-10-17 固化）: 原默认 `L2D_MOTION_LINEAR=1` + `L2D_MOTION_EMIT_CONST=1`。
     这不是可选项：盘上 269 个模型的 motion 全部按这套配方生成（`L2D_MOTION_LINEAR` 写入
     Stepped/线性段，`EMIT_CONST` 补 `m_ConstantClip` 定值曲线，例如 `heitaizi_2/home`
     204 条里 43 条 PartOpacity 就来自它）。旧版本默认关闭 ⇒ 直接重跑会得到 118 条曲线的
@@ -73,7 +77,7 @@ USE_LINEAR = _env_flag("L2D_MOTION_LINEAR", True)
 # StreamedClip 每键 4 个 float (c1,c2,c3,c4) 实为多项式系数 a*tau^3 + b*tau^2 + c*tau + d，
 # 在 AreBeziersRestricted=True 下与 Cubism 均匀时间立方贝塞尔逐点精确恒等。
 # 3 样本试看期默认 False（对照组逐字节复现旧产出），待用户验收通过后切为默认生产配方。
-POLY_BEZIER = _env_flag("L2D_MOTION_POLY_BEZIER", False)
+POLY_BEZIER = _env_flag("L2D_MOTION_POLY_BEZIER", True)
 # 贝塞尔控制点裁剪阈值（历史护栏，2026-09-23 定性：**它是在掩盖下面的格式错误，不是优化**）
 #   旧实现把控制点写成归一化分数，运行时按绝对(时间,值)直读 → 每个贝塞尔都失控；
 #   当时观察到"贝塞尔抖"，于是加这条 >3 拉直的护栏，误打误撞把大部分坏段降级成了线性。
@@ -563,8 +567,8 @@ def main():
     # 配方必须**每次都打出来**：这是「产物可复现」的一部分，不能靠调用方记得设了哪些 env。
     recipe = ("poly-bezier" if POLY_BEZIER else ("linear" if USE_LINEAR else "bezier")) + ("+const" if EMIT_CONST else "")
     print(f"[*] 动作配方: {recipe}"
-          + ("  (试看配方：Unity 三次多项式精确转贝塞尔)" if POLY_BEZIER
-             else ("  (生产配方)" if USE_LINEAR and EMIT_CONST and not ABSOLUTE_CP else "  ⚠️ 非生产配方")))
+          + ("  (生产配方：Unity 三次多项式精确转贝塞尔)" if POLY_BEZIER and EMIT_CONST
+             else ("  (旧折线配方)" if USE_LINEAR and EMIT_CONST and not ABSOLUTE_CP and not POLY_BEZIER else "  ⚠️ 非生产配方")))
     if ABSOLUTE_CP:
         print("[*] L2D_MOTION_ABSOLUTE_CP=1 → 贝塞尔控制点写绝对(时间,值)【实验，未验收】")
 
