@@ -225,12 +225,7 @@ if (!document.getElementById('helenaPetCss')) {
       background:linear-gradient(180deg,#0f1830 0%,#0b1222 100%);
       border-right-color:rgba(148,186,245,.16);
     }
-    .hps-eyebrow{
-      font:700 10px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
-      letter-spacing:.2em;color:#4f79c7;text-transform:uppercase;
-    }
-    #hpStudioBackdrop.hp-dark .hps-eyebrow{color:#7cc4fa}
-    .hps-title-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px}
+    .hps-title-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
     #hpsName{font-size:20px;font-weight:700;letter-spacing:.01em;line-height:1.2}
     #hpsSkinLabel{
       font-size:11px;font-weight:600;color:#4b6488;
@@ -649,7 +644,6 @@ studioBackdrop.innerHTML = `
   <div id="hpStudio">
     <aside id="hpsLeft">
       <div>
-        <div class="hps-eyebrow">Chibi Studio · 实时预览</div>
         <div class="hps-title-row">
           <div id="hpsName">海伦娜</div>
           <div id="hpsSkinLabel">原皮</div>
@@ -671,7 +665,7 @@ studioBackdrop.innerHTML = `
       </div>
 
       <div class="hps-sec">
-        <div class="hps-lbl"><span>行动模式</span><span style="opacity:.7">拖到哪都能停</span></div>
+        <div class="hps-lbl"><span>行动模式</span></div>
         <div class="hps-row" id="hpsModes">
           <button type="button" class="hps-btn hps-btn-grow" data-mode="ground">地面漫步</button>
           <button type="button" class="hps-btn hps-btn-grow" data-mode="sky">空中漫游</button>

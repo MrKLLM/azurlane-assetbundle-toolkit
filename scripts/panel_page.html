@@ -2091,15 +2091,7 @@ body.night header .act button#bHelp{
 body.night header .act button#bHelp::after{background:#A8C7FA}
 body.night header .act button#bHelp:hover:not(:disabled){color:#062E6F!important;border-color:transparent!important}
 header .act #bSea.on::before{background:var(--accent)!important;border-radius:50%!important;width:6px!important;height:6px!important}
-header .kbd{
-  border-left:1px solid var(--rule)!important;
-  padding:2px 0 2px 10px!important;
-  margin-left:4px!important;
-  font:400 11px/1.4 var(--font-mono)!important;
-  color:var(--ink-3)!important;
-  white-space:nowrap!important;
-}
-@media (max-width:1360px){header .kbd{display:none!important}}
+header .kbd{display:none!important}
 #moreWrap{position:relative!important;overflow:visible!important}
 .act .moremenu{
   top:calc(100% + 10px)!important;
@@ -2151,21 +2143,7 @@ body.night header .act .moremenu button:hover{
   overflow-x:auto!important;
   scrollbar-width:none;
 }
-#stepsbar .rail-hd{
-  flex:0 0 auto!important;
-  display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;
-  padding:0 12px 0 0!important;margin:0 4px 0 0!important;
-  border:0!important;border-right:1px solid var(--rule)!important;
-}
-#stepsbar .rail-hd span{font:500 9.5px/1.2 var(--font-mono)!important;letter-spacing:.12em!important;color:var(--ink-3)!important}
-#stepsbar .rail-hd b{font:500 12px/1.2 var(--font-ui)!important;color:var(--ink)!important}
-#stepsbar .rail-ft{
-  flex:0 0 auto!important;
-  display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:2px!important;
-  padding:0 0 0 12px!important;margin:0 0 0 4px!important;
-  border:0!important;border-left:1px solid var(--rule)!important;
-  font:400 10.5px/1.2 var(--font-mono)!important;color:var(--ink-3)!important;white-space:nowrap;
-}
+#stepsbar .rail-hd,#stepsbar .rail-ft{display:none!important}
 #stepsbar .track{
   position:absolute!important;
   left:0!important;right:0!important;top:auto!important;bottom:0!important;
@@ -2364,12 +2342,8 @@ body:has(#bgart.is-photo) #mainNow.now{
   background:linear-gradient(180deg,transparent,var(--accent) 34%,var(--star-gold) 78%,transparent);
   pointer-events:none;opacity:.85;
 }
-#mainNow .folio-idx{
-  position:absolute;top:18px;right:24px;pointer-events:none;
-  font:500 10.5px/1 var(--font-mono);letter-spacing:.14em;
-  color:var(--ink-3);opacity:.82;
-}
-#mainNow .folio-idx b{color:var(--star-gold);font-weight:600}
+#mainNow .folio-idx{display:none!important}
+#liveBox .lv-brand small,#liveBox .lv-intro > small{display:none!important}
 #mainNow .eyebrow{
   font:500 12px/1.4 var(--font-ui)!important;
   letter-spacing:.02em!important;
