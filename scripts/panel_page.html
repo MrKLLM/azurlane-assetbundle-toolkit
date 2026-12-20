@@ -2002,7 +2002,23 @@ body.night header{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 36px rgba(0,0,0,.48)!important;
 }
 .brand{display:flex!important;align-items:center!important;gap:9px!important;flex:0 0 auto!important}
-.brand-emblem{width:22px;height:22px;flex:none;filter:none!important}
+.brand-emblem{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;flex:none;filter:drop-shadow(0 4px 10px rgba(59,130,246,.34)) drop-shadow(0 1px 3px rgba(244,63,94,.18))!important}
+.prism-star{display:inline-flex;align-items:center;justify-content:center;line-height:0;user-select:none}
+.prism-star svg{width:100%;height:100%;display:block;overflow:visible}
+.prism-hero{
+  position:absolute!important;top:26px;right:30px;width:54px;height:54px;z-index:5;cursor:pointer;
+  filter:drop-shadow(0 9px 18px rgba(59,130,246,.34)) drop-shadow(0 3px 8px rgba(52,211,153,.20)) drop-shadow(0 1px 3px rgba(244,63,94,.18));
+  transition:transform .28s cubic-bezier(.22,1,.36,1),filter .28s ease;
+}
+.prism-hero:hover{
+  transform:perspective(420px) rotateX(var(--px,0deg)) rotateY(var(--py,0deg)) scale(1.10);
+  filter:drop-shadow(0 12px 24px rgba(59,130,246,.46)) drop-shadow(0 4px 12px rgba(52,211,153,.28)) drop-shadow(0 2px 6px rgba(244,63,94,.26));
+}
+.prism-hero.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)}
+body.is-running .prism-hero{animation:gHeroFloat 3.4s ease-in-out infinite}
+@keyframes gHeroFloat{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-4px) rotate(6deg)}}
+@media (max-width:740px){.prism-hero{width:42px;height:42px;top:18px;right:18px}}
+#mainNow.now{position:relative!important}
 .brand h1{
   font:600 16px/1.1 var(--font-display)!important;
   letter-spacing:-.01em!important;
@@ -2286,7 +2302,9 @@ body:has(#bgart.is-photo) #mainNow.now{
 }
 #liveBox .lv-brand h2{font:500 18px/1.25 var(--font-display)!important;letter-spacing:0!important;color:var(--ink)!important}
 #liveBox .lv-brand small{color:var(--ink-3)!important;font-weight:500!important;letter-spacing:.08em!important}
-#liveBox .lv-seal{width:30px!important;color:var(--accent)!important}
+#liveBox .lv-seal{width:36px!important;height:36px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;cursor:pointer;filter:drop-shadow(0 5px 12px rgba(59,130,246,.34)) drop-shadow(0 2px 4px rgba(244,63,94,.16))!important;transition:transform .32s cubic-bezier(.22,1,.36,1)!important}
+#liveBox .lv-seal:hover{transform:scale(1.14) rotate(12deg)!important}
+#liveBox .lv-seal.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)!important}
 #liveSteps li[aria-current]{color:var(--accent)!important;font-weight:500!important}
 #liveSteps li[aria-current]:before{
   background:var(--cta-bg)!important;border-color:transparent!important;color:var(--cta-fg)!important;box-shadow:none!important;
@@ -2505,9 +2523,9 @@ body:has(#bgart.is-photo) #mainNow.now{
 .g-burst{position:fixed;pointer-events:none;z-index:9999;width:10px;height:10px;margin:-5px 0 0 -5px;
   animation:gBurst .58s cubic-bezier(.16,.84,.44,1) forwards}
 
-/* 品牌 Gemini ✦ 交互 */
-.brand-emblem{cursor:pointer!important;transition:transform .42s cubic-bezier(.2,0,0,1),filter .2s!important}
-.brand-emblem:hover{transform:rotate(90deg) scale(1.16)!important}
+/* 品牌 3D 彩虹琉璃星芒交互 */
+.brand-emblem{cursor:pointer!important;transition:transform .38s cubic-bezier(.22,1,.36,1),filter .24s ease!important}
+.brand-emblem:hover{transform:scale(1.16) rotate(14deg)!important;filter:drop-shadow(0 6px 14px rgba(59,130,246,.46)) drop-shadow(0 2px 5px rgba(244,63,94,.26))!important}
 .brand-emblem.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)!important}
 body.is-running .brand-emblem{animation:gBreathSpin 4.2s linear infinite!important}
 
@@ -2586,10 +2604,11 @@ body.calm #liveBox .lv-main::after,body.calm #liveBox .lpf-btn::after,body.calm 
 @media (prefers-reduced-motion:reduce){
   #gemDust,.g-rip,.g-burst,#engCross{display:none!important}
   .g-enter,#mainNow.is-running::before,.gauge.on::after,#liveBusy::before,
-  body.is-running .brand-emblem,::view-transition-new(root){animation:none!important}
+  body.is-running .brand-emblem,body.is-running .prism-hero,::view-transition-new(root){animation:none!important}
   header .act button::after,#mainNow .pact::after,#liveBox .lv-main::after,
   #liveBox .lpf-btn::after,#mainNow .link2::after{transition:none!important}
 }
+body.calm .prism-hero,body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
 </style></head><body>
 <dialog id="assetPreview" aria-labelledby="previewTitle">
   <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
@@ -2638,9 +2657,7 @@ body.calm #liveBox .lv-main::after,body.calm #liveBox .lpf-btn::after,body.calm 
 <div class="app">
 <header>
   <div class="brand">
-    <svg class="brand-emblem" width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M12 2C12.7 7.6 16.4 11.3 22 12C16.4 12.7 12.7 16.4 12 22C11.3 16.4 7.6 12.7 2 12C7.6 11.3 11.3 7.6 12 2Z" fill="var(--accent)"/>
-    </svg>
+    <span class="brand-emblem prism-star" id="brandPrism" aria-hidden="true"></span>
     <h1>碧蓝资产工坊</h1>
     <span class="badge-tag">STUDIO</span>
     <span class="badge-pill" id="brandStatus">Preview</span>
@@ -2671,6 +2688,7 @@ body.calm #liveBox .lv-main::after,body.calm #liveBox .lpf-btn::after,body.calm 
 
 <!-- 主屏：一句话 + 一个行动。整页只回答"现在该做什么"。 -->
 <main class="now" id="mainNow">
+  <span id="heroPrism" class="prism-hero prism-star" aria-hidden="true" title="点一下试试 ✦"></span>
   <div id="viewnote" class="viewnote" hidden>
     <span id="viewnoteTx"></span>
     <button id="bBackCur" type="button" class="link2">去待办步骤</button>
@@ -6662,8 +6680,87 @@ window.panelState=()=>S;
 (function(){
   const RM=window.matchMedia?window.matchMedia('(prefers-reduced-motion:reduce)'):{matches:false};
   const off=()=>RM.matches||document.body.classList.contains('calm');
-  const PAL=['#4285F4','#9B72CB','#D96570','#F4B400','#34A853','#8AB4F8'];
+  const PAL=['#FB7185','#FBBF24','#34D399','#3B82F6','#60A5FA','#A78BFA'];
   const STAR='M12 2C12.7 7.6 16.4 11.3 22 12C16.4 12.7 12.7 16.4 12 22C11.3 16.4 7.6 12.7 2 12C7.6 11.3 11.3 7.6 12 2Z';
+  const PRISM_D='M50 6 C54.5 6 56.5 14.5 60.8 25.0 C65.5 36.2 66.2 37.0 77.2 41.2 C86.8 44.8 94 46.2 94 50 C94 53.8 86.8 55.2 77.2 58.8 C66.2 63.0 65.5 63.8 60.8 75.0 C56.5 85.5 54.5 94 50 94 C45.5 94 43.5 85.5 39.2 75.0 C34.5 63.8 33.8 63.0 22.8 58.8 C13.2 55.2 6 53.8 6 50 C6 46.2 13.2 44.8 22.8 41.2 C33.8 37.0 34.5 36.2 39.2 25.0 C43.5 14.5 45.5 6 50 6 Z';
+  function prismStarSVG(uid){
+    const u=String(uid||'p').replace(/[^a-zA-Z0-9_-]/g,'');
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <clipPath id="cp-${u}"><path d="${PRISM_D}"/></clipPath>
+        <filter id="b-${u}" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="3.4"/></filter>
+        <filter id="sb-${u}" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="1.35"/></filter>
+        <radialGradient id="gBase-${u}" cx="58%" cy="52%" r="60%">
+          <stop offset="0%" stop-color="#1D4ED8"/>
+          <stop offset="48%" stop-color="#3B82F6"/>
+          <stop offset="85%" stop-color="#60A5FA"/>
+          <stop offset="100%" stop-color="#818CF8"/>
+        </radialGradient>
+        <radialGradient id="gTop-${u}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FF4D6D" stop-opacity="1"/>
+          <stop offset="45%" stop-color="#FB7185" stop-opacity=".95"/>
+          <stop offset="75%" stop-color="#F472B6" stop-opacity=".45"/>
+          <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gLeft-${u}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FDE047" stop-opacity="1"/>
+          <stop offset="48%" stop-color="#FBBF24" stop-opacity=".95"/>
+          <stop offset="78%" stop-color="#FB923C" stop-opacity=".42"/>
+          <stop offset="100%" stop-color="#FB923C" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gMint-${u}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#34D399" stop-opacity=".95"/>
+          <stop offset="55%" stop-color="#4ADE80" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gBot-${u}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#6EE7B7" stop-opacity="1"/>
+          <stop offset="48%" stop-color="#34D399" stop-opacity=".90"/>
+          <stop offset="78%" stop-color="#38BDF8" stop-opacity=".35"/>
+          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gRight-${u}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#93C5FD" stop-opacity=".92"/>
+          <stop offset="60%" stop-color="#60A5FA" stop-opacity=".42"/>
+          <stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gDome-${u}" cx="36%" cy="32%" r="60%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".30"/>
+          <stop offset="52%" stop-color="#FFFFFF" stop-opacity=".08"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="gSpec1-${u}" x1="51" y1="11" x2="89" y2="49" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".2"/>
+          <stop offset="18%" stop-color="#FFFFFF" stop-opacity=".98"/>
+          <stop offset="55%" stop-color="#FFFFFF" stop-opacity=".98"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".25"/>
+        </linearGradient>
+        <linearGradient id="gSpec2-${u}" x1="11" y1="51" x2="49" y2="89" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".2"/>
+          <stop offset="22%" stop-color="#FFFFFF" stop-opacity=".94"/>
+          <stop offset="62%" stop-color="#FFFFFF" stop-opacity=".94"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".22"/>
+        </linearGradient>
+      </defs>
+      <g clip-path="url(#cp-${u})">
+        <rect width="100" height="100" fill="url(#gBase-${u})"/>
+        <g filter="url(#b-${u})">
+          <circle cx="49" cy="14" r="35" fill="url(#gTop-${u})"/>
+          <circle cx="13" cy="49" r="33" fill="url(#gLeft-${u})"/>
+          <circle cx="32" cy="65" r="22" fill="url(#gMint-${u})"/>
+          <circle cx="50" cy="89" r="29" fill="url(#gBot-${u})"/>
+          <circle cx="88" cy="50" r="28" fill="url(#gRight-${u})"/>
+        </g>
+        <path d="${PRISM_D}" fill="url(#gDome-${u})"/>
+        <path d="${PRISM_D}" fill="none" stroke="rgba(255,255,255,.52)" stroke-width="2.4"/>
+        <path d="M 52.6 10.6 C 55.8 18.2 60.4 30.8 67.8 37.6 C 74.4 43.4 82.8 46.2 89.2 48.0" fill="none" stroke="rgba(255,255,255,.62)" stroke-width="4.4" stroke-linecap="round" filter="url(#sb-${u})"/>
+        <path d="M 52.6 10.6 C 55.8 18.2 60.4 30.8 67.8 37.6 C 74.4 43.4 82.8 46.2 89.2 48.0" fill="none" stroke="url(#gSpec1-${u})" stroke-width="2.3" stroke-linecap="round"/>
+        <path d="M 10.8 52.0 C 17.2 53.8 25.6 56.6 32.2 62.4 C 39.6 69.2 44.2 81.8 47.4 89.4" fill="none" stroke="rgba(255,255,255,.54)" stroke-width="3.8" stroke-linecap="round" filter="url(#sb-${u})"/>
+        <path d="M 10.8 52.0 C 17.2 53.8 25.6 56.6 32.2 62.4 C 39.6 69.2 44.2 81.8 47.4 89.4" fill="none" stroke="url(#gSpec2-${u})" stroke-width="2.05" stroke-linecap="round"/>
+      </g>
+      <path d="${PRISM_D}" fill="none" stroke="rgba(255,255,255,.32)" stroke-width=".9"/>
+    </svg>`;
+  }
   function burst(x,y,n,rad){
     if(off()) return;
     for(let i=0;i<(n||8);i++){
@@ -6697,15 +6794,40 @@ window.panelState=()=>S;
     rip.addEventListener('animationend',()=>rip.remove(),{once:true});
     setTimeout(()=>{if(rip.parentNode)rip.remove();},700);
   },{passive:true});
-  /* 品牌 ✦ 星芒点击彩蛋 */
-  const emb=document.querySelector('.brand-emblem');
-  if(emb){
-    emb.title='点一下试试 ✦';
-    emb.addEventListener('click',()=>{
-      emb.classList.remove('pop'); void emb.offsetWidth; emb.classList.add('pop');
-      const r=emb.getBoundingClientRect();
-      burst(r.left+r.width/2,r.top+r.height/2,8,44);
+  /* 3D 彩虹琉璃星芒挂载（顶栏 / 第 2~5 步主卡 / 第 1 步实时更新） */
+  function bindPrismPop(el, count, rad){
+    if(!el) return;
+    el.title='点一下试试 ✦';
+    el.addEventListener('click',()=>{
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+      const r=el.getBoundingClientRect();
+      burst(r.left+r.width/2,r.top+r.height/2,count,rad);
     });
+  }
+  const emb=document.getElementById('brandPrism');
+  if(emb){ emb.innerHTML=prismStarSVG('nav'); bindPrismPop(emb,8,44); }
+  const heroP=document.getElementById('heroPrism');
+  if(heroP){
+    heroP.innerHTML=prismStarSVG('hero');
+    bindPrismPop(heroP,10,56);
+    heroP.addEventListener('pointermove',e=>{
+      if(off()) return;
+      const r=heroP.getBoundingClientRect();
+      const dx=(e.clientX-r.left)/Math.max(1,r.width)-.5;
+      const dy=(e.clientY-r.top)/Math.max(1,r.height)-.5;
+      heroP.style.setProperty('--py',(dx*22).toFixed(1)+'deg');
+      heroP.style.setProperty('--px',(-dy*22).toFixed(1)+'deg');
+    },{passive:true});
+    heroP.addEventListener('pointerleave',()=>{
+      heroP.style.setProperty('--px','0deg');
+      heroP.style.setProperty('--py','0deg');
+    });
+  }
+  const lvSeal=document.querySelector('#liveBox .lv-seal');
+  if(lvSeal){
+    lvSeal.classList.add('prism-star');
+    lvSeal.innerHTML=prismStarSVG('live');
+    bindPrismPop(lvSeal,8,42);
   }
   /* 轻量指针星尘微粒层（停手淡净立刻 stop rAF + clearRect） */
   const cv=document.createElement('canvas'); cv.id='gemDust'; cv.setAttribute('aria-hidden','true');
@@ -6789,6 +6911,8 @@ window.panelState=()=>S;
   },{passive:true});
   window.__gemPanelFx={
     burst,
+    prismStarSVG,
+    prismCount:()=>document.querySelectorAll('.prism-star svg').length,
     activeDust:()=>ps.length,
     rafActive:()=>!!raf,
     crosshair:()=>({on:crossEl?crossEl.classList.contains('on'):false,hud:hudEl?hudEl.textContent:''}),

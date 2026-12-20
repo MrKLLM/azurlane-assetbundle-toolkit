@@ -15,7 +15,7 @@ if (window.__gemFxMounted) return;
 window.__gemFxMounted = true;
 
 const RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-const GEM_COLORS = ['#4285F4', '#9B72CB', '#D96570', '#F4B400', '#34A853', '#8AB4F8'];
+const GEM_COLORS = ['#FB7185', '#FBBF24', '#34D399', '#3B82F6', '#60A5FA', '#A78BFA'];
 const isDark = () => (document.documentElement.dataset.theme === 'dark') || document.body.classList.contains('night');
 
 /* ── 0. 注入零玻璃共享动效样式 ── */
@@ -32,11 +32,13 @@ if (!document.getElementById('gemfx-css')) {
     @keyframes gRipOut{to{transform:scale(1);opacity:0}}
 
     .gem-spark{display:inline-flex;align-items:center;justify-content:center;
-      width:24px;height:24px;margin-right:7px;vertical-align:middle;cursor:pointer;
-      color:var(--brand,#0B57D0);flex:none;border-radius:50%;
-      transition:transform .42s cubic-bezier(.2,0,0,1),color .2s;user-select:none}
-    .gem-spark svg{width:19px;height:19px;display:block}
-    .gem-spark:hover{transform:rotate(90deg) scale(1.16);color:#9B72CB}
+      width:26px;height:26px;margin-right:8px;vertical-align:middle;cursor:pointer;
+      flex:none;border-radius:50%;line-height:0;
+      filter:drop-shadow(0 4px 9px rgba(59,130,246,.30)) drop-shadow(0 1px 2px rgba(244,63,94,.16));
+      transition:transform .38s cubic-bezier(.22,1,.36,1),filter .24s ease;user-select:none}
+    .gem-spark svg{width:26px;height:26px;display:block;overflow:visible}
+    .gem-spark:hover{transform:scale(1.18) rotate(14deg);
+      filter:drop-shadow(0 6px 13px rgba(59,130,246,.42)) drop-shadow(0 2px 5px rgba(244,63,94,.24))}
     .gem-spark.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)}
     @keyframes gSparkPop{
       0%{transform:scale(1) rotate(0deg)}
@@ -172,6 +174,85 @@ document.addEventListener('click', (e) => {
 }, true);
 
 /* ── 4. 品牌 Gemini ✦ 星芒交互彩蛋 ── */
+const PRISM_D = 'M50 6 C54.5 6 56.5 14.5 60.8 25.0 C65.5 36.2 66.2 37.0 77.2 41.2 C86.8 44.8 94 46.2 94 50 C94 53.8 86.8 55.2 77.2 58.8 C66.2 63.0 65.5 63.8 60.8 75.0 C56.5 85.5 54.5 94 50 94 C45.5 94 43.5 85.5 39.2 75.0 C34.5 63.8 33.8 63.0 22.8 58.8 C13.2 55.2 6 53.8 6 50 C6 46.2 13.2 44.8 22.8 41.2 C33.8 37.0 34.5 36.2 39.2 25.0 C43.5 14.5 45.5 6 50 6 Z';
+function prismStarSVG(uid) {
+  const u = String(uid || 'g').replace(/[^a-zA-Z0-9_-]/g, '');
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <clipPath id="cp-${u}"><path d="${PRISM_D}"/></clipPath>
+      <filter id="b-${u}" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="3.4"/></filter>
+      <filter id="sb-${u}" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="1.35"/></filter>
+      <radialGradient id="gBase-${u}" cx="58%" cy="52%" r="60%">
+        <stop offset="0%" stop-color="#1D4ED8"/>
+        <stop offset="48%" stop-color="#3B82F6"/>
+        <stop offset="85%" stop-color="#60A5FA"/>
+        <stop offset="100%" stop-color="#818CF8"/>
+      </radialGradient>
+      <radialGradient id="gTop-${u}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FF4D6D" stop-opacity="1"/>
+        <stop offset="45%" stop-color="#FB7185" stop-opacity=".95"/>
+        <stop offset="75%" stop-color="#F472B6" stop-opacity=".45"/>
+        <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gLeft-${u}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FDE047" stop-opacity="1"/>
+        <stop offset="48%" stop-color="#FBBF24" stop-opacity=".95"/>
+        <stop offset="78%" stop-color="#FB923C" stop-opacity=".42"/>
+        <stop offset="100%" stop-color="#FB923C" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gMint-${u}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#34D399" stop-opacity=".95"/>
+        <stop offset="55%" stop-color="#4ADE80" stop-opacity=".55"/>
+        <stop offset="100%" stop-color="#34D399" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gBot-${u}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#6EE7B7" stop-opacity="1"/>
+        <stop offset="48%" stop-color="#34D399" stop-opacity=".90"/>
+        <stop offset="78%" stop-color="#38BDF8" stop-opacity=".35"/>
+        <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gRight-${u}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#93C5FD" stop-opacity=".92"/>
+        <stop offset="60%" stop-color="#60A5FA" stop-opacity=".42"/>
+        <stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gDome-${u}" cx="36%" cy="32%" r="60%">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".30"/>
+        <stop offset="52%" stop-color="#FFFFFF" stop-opacity=".08"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="gSpec1-${u}" x1="51" y1="11" x2="89" y2="49" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".2"/>
+        <stop offset="18%" stop-color="#FFFFFF" stop-opacity=".98"/>
+        <stop offset="55%" stop-color="#FFFFFF" stop-opacity=".98"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".25"/>
+      </linearGradient>
+      <linearGradient id="gSpec2-${u}" x1="11" y1="51" x2="49" y2="89" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".2"/>
+        <stop offset="22%" stop-color="#FFFFFF" stop-opacity=".94"/>
+        <stop offset="62%" stop-color="#FFFFFF" stop-opacity=".94"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".22"/>
+      </linearGradient>
+    </defs>
+    <g clip-path="url(#cp-${u})">
+      <rect width="100" height="100" fill="url(#gBase-${u})"/>
+      <g filter="url(#b-${u})">
+        <circle cx="49" cy="14" r="35" fill="url(#gTop-${u})"/>
+        <circle cx="13" cy="49" r="33" fill="url(#gLeft-${u})"/>
+        <circle cx="32" cy="65" r="22" fill="url(#gMint-${u})"/>
+        <circle cx="50" cy="89" r="29" fill="url(#gBot-${u})"/>
+        <circle cx="88" cy="50" r="28" fill="url(#gRight-${u})"/>
+      </g>
+      <path d="${PRISM_D}" fill="url(#gDome-${u})"/>
+      <path d="${PRISM_D}" fill="none" stroke="rgba(255,255,255,.52)" stroke-width="2.4"/>
+      <path d="M 52.6 10.6 C 55.8 18.2 60.4 30.8 67.8 37.6 C 74.4 43.4 82.8 46.2 89.2 48.0" fill="none" stroke="rgba(255,255,255,.62)" stroke-width="4.4" stroke-linecap="round" filter="url(#sb-${u})"/>
+      <path d="M 52.6 10.6 C 55.8 18.2 60.4 30.8 67.8 37.6 C 74.4 43.4 82.8 46.2 89.2 48.0" fill="none" stroke="url(#gSpec1-${u})" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M 10.8 52.0 C 17.2 53.8 25.6 56.6 32.2 62.4 C 39.6 69.2 44.2 81.8 47.4 89.4" fill="none" stroke="rgba(255,255,255,.54)" stroke-width="3.8" stroke-linecap="round" filter="url(#sb-${u})"/>
+      <path d="M 10.8 52.0 C 17.2 53.8 25.6 56.6 32.2 62.4 C 39.6 69.2 44.2 81.8 47.4 89.4" fill="none" stroke="url(#gSpec2-${u})" stroke-width="2.05" stroke-linecap="round"/>
+    </g>
+    <path d="${PRISM_D}" fill="none" stroke="rgba(255,255,255,.32)" stroke-width=".9"/>
+  </svg>`;
+}
 function mountSpark() {
   const h1 = document.querySelector('header h1');
   if (!h1 || h1.querySelector('.gem-spark')) return;
@@ -179,7 +260,7 @@ function mountSpark() {
   sp.className = 'gem-spark';
   sp.title = '点一下试试 ✦';
   sp.setAttribute('aria-hidden', 'true');
-  sp.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${sparkPath()}"/></svg>`;
+  sp.innerHTML = prismStarSVG('gal');
   sp.addEventListener('click', (ev) => {
     ev.preventDefault(); ev.stopPropagation();
     sp.classList.remove('pop'); void sp.offsetWidth; sp.classList.add('pop');
@@ -290,6 +371,7 @@ document.addEventListener('click', (e) => {
 
 window.GeminiFx = {
   burst,
+  prismStarSVG,
   spark: (x, y) => spawnDust(x, y, 6, 1.4),
   activeDust: () => parts.length,
   rafActive: () => !!dustRaf,
