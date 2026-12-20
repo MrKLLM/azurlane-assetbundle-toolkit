@@ -6692,206 +6692,370 @@ window.panelState=()=>S;
     setTimeout(()=>{if(rip.parentNode)rip.remove();},700);
   },{passive:true});
 
-  /* ── 粒子拟合「星辰大海」背景：划过散开 → 弹性归位 → 静止 0 CPU ── */
+  /* ── 万级 WebGL 粒子拟合「星辰大海」：划散无回弹（零果冻/零橡皮泥）、静止 0 CPU ── */
   const cv=document.getElementById('starSeaCv');
   if(!cv) return;
-  const ctx=cv.getContext('2d');
-  let W=0,H=0,dpr=1,ps=[],raf=0,lastPx=-999,lastPy=-999,lastPt=0;
   const modalSel='#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on';
+  const gl=cv.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,powerPreference:'high-performance'});
+  let isSW=false;
+  if(gl){
+    try{
+      const dbg=gl.getExtension('WEBGL_debug_renderer_info');
+      const rstr=dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)||'') : '';
+      isSW=/swiftshader|llvmpipe|mesa/i.test(rstr);
+    }catch(e){}
+  }
+  const N = gl ? (isSW ? 14000 : 32000) : 3200;
+  let W=0,H=0,dpr=1,raf=0,lastT=0,lastPx=-999,lastPy=-999,lastPt=0,dirty=false;
+
+  // Flat typed arrays（零对象 GC，直接 bufferSubData 上传 GPU）
+  const hx=new Float32Array(N), hy=new Float32Array(N);
+  const pos=new Float32Array(N*2);
+  const vx=new Float32Array(N), vy=new Float32Array(N);
+  const restT=new Float32Array(N), retRate=new Float32Array(N);
+  const sizes=new Float32Array(N);
+  const kind=new Uint8Array(N); // 0=星尘银白 1=海浪冰蓝 2=星环暖金 3=深空星云靛蓝
+  const alpha=new Float32Array(N);
+  const col=new Float32Array(N*4);
 
   function seededRand(seed){
     let s=seed>>>0;
     return ()=>{ s=(s*1664525+1013904223)>>>0; return s/4294967296; };
+  }
+  function gauss(rng){
+    const u=Math.max(1e-6,rng()), v=rng();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(6.2831853*v);
+  }
+
+  // ── WebGL 着色器初始化 ──
+  let prog=null, posBuf=null, sizeBuf=null, colBuf=null, uRes=null, uDpr=null;
+  if(gl){
+    const VS=`
+      attribute vec2 a_pos;
+      attribute float a_size;
+      attribute vec4 a_col;
+      uniform vec2 u_res;
+      uniform float u_dpr;
+      varying vec4 v_col;
+      void main(){
+        vec2 ndc = (a_pos / u_res) * 2.0 - 1.0;
+        gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
+        gl_PointSize = a_size * u_dpr;
+        v_col = a_col;
+      }`;
+    const FS=`
+      precision mediump float;
+      varying vec4 v_col;
+      void main(){
+        float r = length(gl_PointCoord - vec2(0.5));
+        if(r > 0.5) discard;
+        float core = exp(-r * r * 19.0);
+        float halo = pow(max(0.0, 1.0 - r * 2.0), 2.2) * 0.44;
+        float a = v_col.a * (core + halo);
+        gl_FragColor = vec4(v_col.rgb * a, a);
+      }`;
+    function compile(type,src){
+      const sh=gl.createShader(type); gl.shaderSource(sh,src); gl.compileShader(sh);
+      return gl.getShaderParameter(sh,gl.COMPILE_STATUS)?sh:null;
+    }
+    const vs=compile(gl.VERTEX_SHADER,VS), fs=compile(gl.FRAGMENT_SHADER,FS);
+    if(vs && fs){
+      prog=gl.createProgram(); gl.attachShader(prog,vs); gl.attachShader(prog,fs); gl.linkProgram(prog);
+      if(gl.getProgramParameter(prog,gl.LINK_STATUS)){
+        gl.useProgram(prog);
+        uRes=gl.getUniformLocation(prog,'u_res');
+        uDpr=gl.getUniformLocation(prog,'u_dpr');
+        posBuf=gl.createBuffer();
+        sizeBuf=gl.createBuffer();
+        colBuf=gl.createBuffer();
+        const aPos=gl.getAttribLocation(prog,'a_pos');
+        const aSize=gl.getAttribLocation(prog,'a_size');
+        const aCol=gl.getAttribLocation(prog,'a_col');
+        gl.bindBuffer(gl.ARRAY_BUFFER,posBuf);
+        gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos,2,gl.FLOAT,false,0,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER,sizeBuf);
+        gl.enableVertexAttribArray(aSize); gl.vertexAttribPointer(aSize,1,gl.FLOAT,false,0,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER,colBuf);
+        gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol,4,gl.FLOAT,false,0,0);
+      } else prog=null;
+    }
+  }
+  const ctx2d = (!prog) ? cv.getContext('2d') : null;
+
+  function applyPalette(){
+    const dk=document.body.classList.contains('night');
+    const P = dk
+      ? [[0.86,0.92,1.00],[0.48,0.77,0.98],[0.95,0.83,0.54],[0.42,0.56,0.95]]
+      : [[0.26,0.44,0.72],[0.10,0.30,0.62],[0.68,0.49,0.16],[0.36,0.52,0.78]];
+    const aMul = dk ? 1.0 : 0.72;
+    for(let i=0;i<N;i++){
+      const c=P[kind[i]];
+      const j=i*4;
+      col[j]=c[0]; col[j+1]=c[1]; col[j+2]=c[2]; col[j+3]=alpha[i]*aMul;
+    }
+    if(gl && prog){
+      gl.bindBuffer(gl.ARRAY_BUFFER,colBuf);
+      gl.bufferData(gl.ARRAY_BUFFER,col,gl.DYNAMIC_DRAW);
+      gl.enable(gl.BLEND);
+      if(dk) gl.blendFunc(gl.ONE, gl.ONE);
+      else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
   }
 
   function buildParticles(){
     W=Math.max(320,innerWidth); H=Math.max(240,innerHeight);
     dpr=Math.min(1.5,window.devicePixelRatio||1);
     cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-
-    // 离屏虚拟画布绘制「星辰大海」母图（右上星环北极星 + 星座弧 + 下方三层海浪波纹）
-    const sw=240, sh=135;
-    const offCv=document.createElement('canvas'); offCv.width=sw; offCv.height=sh;
-    const g=offCv.getContext('2d');
-    g.clearRect(0,0,sw,sh);
-    g.strokeStyle='#FFFFFF'; g.fillStyle='#FFFFFF';
-
-    // ① 右上倾斜星环（双层）
-    g.save();
-    g.translate(sw*0.77, sh*0.34);
-    g.rotate(-0.34);
-    g.lineWidth=3.0;
-    g.beginPath(); g.ellipse(0,0,46,16,0,0,Math.PI*2); g.stroke();
-    g.lineWidth=1.6;
-    g.beginPath(); g.ellipse(0,0,34,11,0,0,Math.PI*2); g.stroke();
-    g.restore();
-
-    // ② 北极星（八芒轮廓）
-    const nx=sw*0.77, ny=sh*0.34;
-    g.beginPath();
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4, r=(i%2===0)?14:4.5;
-      const px=nx+Math.cos(a)*r, py=ny+Math.sin(a)*r;
-      if(i===0) g.moveTo(px,py); else g.lineTo(px,py);
+    if(gl && prog){
+      gl.viewport(0,0,cv.width,cv.height);
+      gl.useProgram(prog);
+      gl.uniform2f(uRes,W,H);
+      gl.uniform1f(uDpr,dpr);
+    } else if(ctx2d){
+      ctx2d.setTransform(dpr,0,0,dpr,0,0);
     }
-    g.closePath(); g.fill();
 
-    // ③ 星座引导线 + 关键星点
-    const cst=[[0.14,0.24],[0.25,0.17],[0.36,0.27],[0.49,0.20],[0.61,0.29],[0.77,0.34]];
-    g.lineWidth=1.4;
-    g.beginPath();
-    cst.forEach(([cx,cy],idx)=>{ if(idx===0) g.moveTo(cx*sw,cy*sh); else g.lineTo(cx*sw,cy*sh); });
-    g.stroke();
-    cst.forEach(([cx,cy])=>{
-      g.beginPath(); g.arc(cx*sw,cy*sh,3.0,0,Math.PI*2); g.fill();
-    });
-
-    // ④ 左侧柔弯新月弧
-    g.lineWidth=2.6;
-    g.beginPath(); g.arc(sw*0.18, sh*0.36, 15, 0.7, Math.PI*1.65); g.stroke();
-
-    // ⑤ 下方三层流淌星海波浪
-    const waves=[[0.72,11,0.0,3.2],[0.80,10,1.6,2.8],[0.89,8,3.1,2.6]];
-    waves.forEach(([yf,amp,ph,lw])=>{
-      g.lineWidth=lw;
-      g.beginPath();
-      for(let x=0;x<=sw;x+=3){
-        const y=sh*yf + Math.sin(x*0.045+ph)*amp + Math.cos(x*0.021-ph)*amp*0.38;
-        if(x===0) g.moveTo(x,y); else g.lineTo(x,y);
-      }
-      g.stroke();
-    });
-
-    const data=g.getImageData(0,0,sw,sh).data;
     const rng=seededRand(20261220);
-    const out=[];
-    const stepX=2, stepY=2;
-    for(let y=0;y<sh;y+=stepY){
-      for(let x=0;x<sw;x+=stepX){
-        const a=data[(y*sw+x)*4+3];
-        if(a<80) continue;
-        // 控制密度：星环 / 星座 / 海浪饱满清晰，总量约 850~1150 粒
-        if(rng()>0.62) continue;
-        const hx=(x + (rng()-0.5)*1.4)/sw * W;
-        const hy=(y + (rng()-0.5)*1.4)/sh * H;
-        const isGold=(y<sh*0.48 && x>sw*0.66 && rng()<0.38) || (y<sh*0.42 && x<sw*0.26 && rng()<0.30);
-        const isWave=(y>=sh*0.64);
-        out.push({
-          hx, hy, x:hx, y:hy, vx:0, vy:0,
-          r: isGold ? (1.5+rng()*1.35) : (isWave ? (1.2+rng()*1.05) : (1.1+rng()*1.1)),
-          t: isGold ? 2 : (isWave ? 1 : 0),
-          al: isGold ? (0.76+rng()*0.22) : (isWave ? (0.50+rng()*0.36) : (0.52+rng()*0.38))
-        });
+    const nGal=Math.round(N*0.44);
+    const nRing=Math.round(N*0.16);
+    const nWave=Math.round(N*0.32);
+    let idx=0;
+
+    // ① 44% 斜穿天幕的银河旋臂星云（稠密柔和、带亮核结节与星雾扩散）
+    for(let i=0;i<nGal && idx<N;i++,idx++){
+      const u=rng();
+      const bx=u*W*1.04 - W*0.02;
+      const by=H*(0.62 - u*0.46) + Math.sin(u*5.4)*H*0.055;
+      const spread=(0.032 + 0.045*Math.sin(u*3.14))*H;
+      const g1=gauss(rng), g2=gauss(rng);
+      const px=bx + g2*W*0.018;
+      const py=by + g1*spread;
+      hx[idx]=px; hy[idx]=py;
+      const core=Math.exp(-g1*g1*1.4);
+      const pick=rng();
+      kind[idx] = pick<0.14 ? 2 : (pick<0.48 ? 3 : (pick<0.74 ? 1 : 0));
+      sizes[idx] = core>0.65 && rng()<0.18 ? (2.6+rng()*2.6) : (1.1+rng()*1.7);
+      alpha[idx] = Math.min(0.95, 0.14 + core*0.42 + rng()*0.22);
+      retRate[idx] = 0.022 + rng()*0.028;
+    }
+
+    // ② 16% 右上双层倾斜星环 + 耀眼北极星光芒聚簇
+    const rcx=W*0.79, rcy=H*0.29, rxOuter=Math.min(W*0.19,265), ryOuter=rxOuter*0.34;
+    const tilt=-0.34, ct=Math.cos(tilt), st=Math.sin(tilt);
+    for(let i=0;i<nRing && idx<N;i++,idx++){
+      let px,py,k=2,sz=1.5,al=0.45;
+      const p=rng();
+      if(p<0.62){
+        // 双椭圆星环
+        const ang=rng()*6.2831853;
+        const inner=rng()<0.34;
+        const rr=(inner?0.68:1.0) + gauss(rng)*0.035;
+        const lx=Math.cos(ang)*rxOuter*rr, ly=Math.sin(ang)*ryOuter*rr;
+        px=rcx + lx*ct - ly*st;
+        py=rcy + lx*st + ly*ct;
+        k=rng()<0.48?2:(rng()<0.82?0:1);
+        sz=1.2+rng()*1.8;
+        al=0.30+rng()*0.44;
+      } else if(p<0.86){
+        // 北极星密集光芒核
+        const r=Math.pow(rng(),2.1)*rxOuter*0.28;
+        const ang=rng()*6.2831853;
+        px=rcx+Math.cos(ang)*r; py=rcy+Math.sin(ang)*r;
+        k=rng()<0.6?0:2;
+        sz=1.6+rng()*2.6;
+        al=0.45+rng()*0.48;
+      } else {
+        // 纤细八芒星轨粒子射线
+        const arm=((rng()*8)|0)*0.785398;
+        const r=Math.pow(rng(),1.35)*rxOuter*((arm%1.57<0.1)?0.58:0.32);
+        px=rcx+Math.cos(arm)*r+gauss(rng)*1.8;
+        py=rcy+Math.sin(arm)*r+gauss(rng)*1.8;
+        k=0; sz=1.2+rng()*1.5; al=0.42+rng()*0.45;
       }
+      hx[idx]=px; hy[idx]=py; kind[idx]=k; sizes[idx]=sz; alpha[idx]=al;
+      retRate[idx]=0.024+rng()*0.026;
     }
-    // 补充适量均匀深空锚点星尘，营造「星辰大海」纵深
-    for(let i=0;i<110;i++){
-      const hx=rng()*W, hy=rng()*H*0.76;
-      out.push({
-        hx, hy, x:hx, y:hy, vx:0, vy:0,
-        r:0.9+rng()*1.1, t:rng()<0.22?2:0, al:0.25+rng()*0.40
-      });
+
+    // ③ 32% 五层透视星海波浪 + 垂直星光倒影
+    const layers=[
+      [0.67,0.022,0.0,0.0085],
+      [0.73,0.026,1.3,0.0095],
+      [0.80,0.030,2.6,0.0110],
+      [0.87,0.026,4.0,0.0125],
+      [0.94,0.022,5.1,0.0140],
+    ];
+    for(let i=0;i<nWave && idx<N;i++,idx++){
+      if(rng()<0.82){
+        const L=layers[(rng()*layers.length)|0];
+        const x=rng()*W;
+        const crest=H*L[0] + Math.sin(x*L[3]+L[2])*H*L[1] + Math.cos(x*L[3]*0.47-L[2])*H*L[1]*0.4;
+        const dy=Math.abs(gauss(rng))*H*0.022;
+        const y=crest + dy;
+        hx[idx]=x; hy[idx]=y;
+        const near=Math.exp(-dy/(H*0.012));
+        kind[idx]=near>0.72 && rng()<0.25 ? 0 : (rng()<0.14 ? 3 : 1);
+        sizes[idx]=1.1+rng()*1.65+near*0.7;
+        alpha[idx]=0.16+near*0.48+rng()*0.18;
+      } else {
+        // 海面星辉倒影柱
+        const x=W*(0.62 + gauss(rng)*0.11);
+        const y=H*(0.68 + rng()*0.30);
+        hx[idx]=x; hy[idx]=y;
+        kind[idx]=rng()<0.52?2:0;
+        sizes[idx]=1.2+rng()*1.9;
+        alpha[idx]=0.18+rng()*0.36;
+      }
+      retRate[idx]=0.020+rng()*0.024;
     }
-    ps=out;
+
+    // ④ 剩余 8% 深空随机远星
+    for(;idx<N;idx++){
+      hx[idx]=rng()*W; hy[idx]=rng()*H;
+      const bright=rng()>0.92;
+      kind[idx]=rng()<0.18?2:(rng()<0.52?0:1);
+      sizes[idx]=bright?(2.8+rng()*2.6):(1.0+rng()*1.3);
+      alpha[idx]=bright?(0.72+rng()*0.26):(0.20+rng()*0.36);
+      retRate[idx]=0.020+rng()*0.024;
+    }
+
+    for(let i=0;i<N;i++){
+      pos[i*2]=hx[i]; pos[i*2+1]=hy[i];
+      vx[i]=0; vy[i]=0; restT[i]=0;
+    }
+    if(gl && prog){
+      gl.bindBuffer(gl.ARRAY_BUFFER,posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER,pos,gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER,sizeBuf);
+      gl.bufferData(gl.ARRAY_BUFFER,sizes,gl.STATIC_DRAW);
+    }
+    applyPalette();
     drawFrame();
   }
 
-  function palette(){
-    return document.body.classList.contains('night')
-      ? ['#DCEAFE','#7CC4FA','#F3D38A']   // 深空月白 / 冰蓝星潮 / 淡星金
-      : ['#5D84BD','#1B4D9C','#B07D2B'];  // 晨雾蓝灰 / 深海靛蓝 / 暖航标金
-  }
-
   function drawFrame(){
-    ctx.clearRect(0,0,W,H);
-    const pal=palette();
-    const dk=document.body.classList.contains('night');
-    for(let i=0;i<ps.length;i++){
-      const p=ps[i];
-      ctx.globalAlpha=dk ? p.al : p.al*0.62;
-      ctx.fillStyle=pal[p.t];
-      ctx.beginPath();
-      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fill();
+    if(gl && prog){
+      gl.clearColor(0,0,0,0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if(dirty){
+        gl.bindBuffer(gl.ARRAY_BUFFER,posBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER,0,pos);
+        dirty=false;
+      }
+      gl.drawArrays(gl.POINTS,0,N);
+      return;
     }
-    ctx.globalAlpha=1;
+    if(ctx2d){
+      ctx2d.clearRect(0,0,W,H);
+      const dk=document.body.classList.contains('night');
+      for(let i=0;i<N;i++){
+        const j=i*4;
+        ctx2d.fillStyle=`rgba(${(col[j]*255)|0},${(col[j+1]*255)|0},${(col[j+2]*255)|0},${(col[j+3]*(dk?1:0.75)).toFixed(2)})`;
+        const s=sizes[i];
+        ctx2d.fillRect(pos[i*2]-s*0.5, pos[i*2+1]-s*0.5, s, s);
+      }
+    }
   }
 
   function countDisplaced(){
     let n=0;
-    for(let i=0;i<ps.length;i++){
-      const p=ps[i];
-      if(Math.hypot(p.x-p.hx, p.y-p.hy)>0.6) n++;
+    for(let i=0;i<N;i++){
+      const dx=pos[i*2]-hx[i], dy=pos[i*2+1]-hy[i];
+      if(dx*dx+dy*dy>2.25) n++;
     }
     return n;
   }
 
-  function applyImpulse(cx, cy, radius, power){
+  // 划过散开：注入尾流+径向+随机角散射，零弹簧加速度 → 绝无果冻/橡皮泥回弹
+  function applyImpulse(cx, cy, radius, power, mvx, mvy){
     if(off()||document.querySelector(modalSel)) return;
-    const R=radius||138, R2=R*R, pwr=power||8.5;
+    const R=radius||148, R2=R*R, pwr=power||9.5;
+    const wvx=mvx||0, wvy=mvy||0;
     let hit=false;
-    for(let i=0;i<ps.length;i++){
-      const p=ps[i];
-      const dx=p.x-cx, dy=p.y-cy;
+    for(let i=0;i<N;i++){
+      const j=i*2;
+      const dx=pos[j]-cx, dy=pos[j+1]-cy;
       const d2=dx*dx+dy*dy;
       if(d2>=R2||d2<0.01) continue;
       const d=Math.sqrt(d2);
-      const f=(1 - d/R);
-      const push=f*f*pwr;
-      // 径向推散 + 轻微切向旋涡
+      const f=1-d/R;
+      const push=f*f*pwr*(0.55 + ((i*2654435761)>>>24)/255 * 0.9);
+      const ang=((i*73856093)>>>20) * 0.00628318;
       const ux=dx/d, uy=dy/d;
-      p.vx += ux*push - uy*push*0.28;
-      p.vy += uy*push + ux*push*0.28;
+      vx[i] += ux*push + Math.cos(ang)*push*0.32 + wvx*f*0.38;
+      vy[i] += uy*push + Math.sin(ang)*push*0.32 + wvy*f*0.38;
+      const hang=0.14 + ((i*19349663)>>>24)/255 * 0.28;
+      if(hang>restT[i]) restT[i]=hang;
       hit=true;
     }
-    if(hit && !raf) raf=requestAnimationFrame(tick);
+    if(hit){ dirty=true; if(!raf){ lastT=0; raf=requestAnimationFrame(tick); } }
   }
 
-  function tick(){
+  function tick(now){
     raf=0;
-    let maxD=0, maxV=0;
-    for(let i=0;i<ps.length;i++){
-      const p=ps[i];
-      const dx=p.hx-p.x, dy=p.hy-p.y;
-      p.vx = (p.vx + dx*0.048) * 0.83;
-      p.vy = (p.vy + dy*0.048) * 0.83;
-      p.x += p.vx;
-      p.y += p.vy;
-      const d=Math.abs(p.hx-p.x)+Math.abs(p.hy-p.y);
-      const v=Math.abs(p.vx)+Math.abs(p.vy);
-      if(d>maxD) maxD=d;
-      if(v>maxV) maxV=v;
+    if(!lastT) lastT=now;
+    const dt=Math.min(0.08, Math.max(0.004, (now-lastT)/1000));
+    lastT=now;
+    const damp=Math.pow(0.895, dt*60);
+    const frameScale=dt*60;
+    let active=0;
+    for(let i=0;i<N;i++){
+      const j=i*2;
+      // 帧率无关纯单调阻尼衰减（无弹簧力，绝对零过冲零果冻！）
+      vx[i]*=damp;
+      vy[i]*=damp;
+      let px=pos[j]+vx[i]*frameScale;
+      let py=pos[j+1]+vy[i]*frameScale;
+      if(restT[i]>0){
+        restT[i]-=dt;
+        active++;
+      } else {
+        const dx=hx[i]-px, dy=hy[i]-py;
+        const dist=Math.abs(dx)+Math.abs(dy);
+        const spd=Math.abs(vx[i])+Math.abs(vy[i]);
+        if(dist>0.35 || spd>0.12){
+          const k=1 - Math.pow(1 - retRate[i]*1.45, frameScale);
+          px += dx*k;
+          py += dy*k;
+          active++;
+        } else {
+          px=hx[i]; py=hy[i]; vx[i]=0; vy[i]=0;
+        }
+      }
+      pos[j]=px; pos[j+1]=py;
     }
-    if(maxD<0.18 && maxV<0.06){
-      for(let i=0;i<ps.length;i++){ const p=ps[i]; p.x=p.hx; p.y=p.hy; p.vx=0; p.vy=0; }
-      drawFrame();
-      return; // 静止后彻底停帧，0 CPU
-    }
+    dirty=true;
     drawFrame();
-    raf=requestAnimationFrame(tick);
+    if(active>0) raf=requestAnimationFrame(tick);
   }
 
   addEventListener('pointermove',e=>{
     if(e.pointerType==='touch'||off()) return;
     const now=performance.now();
-    const spd=Math.min(18, Math.hypot(e.clientX-lastPx, e.clientY-lastPy) / Math.max(8, now-lastPt) * 14);
+    const mvx=Math.max(-22,Math.min(22, lastPx>-900 ? (e.clientX-lastPx)*0.45 : 0));
+    const mvy=Math.max(-22,Math.min(22, lastPy>-900 ? (e.clientY-lastPy)*0.45 : 0));
+    const spd=Math.min(18, Math.hypot(e.clientX-lastPx, e.clientY-lastPy)/Math.max(8,now-lastPt)*14);
     lastPx=e.clientX; lastPy=e.clientY; lastPt=now;
-    applyImpulse(e.clientX, e.clientY, 138, Math.max(4.5, spd*0.85));
+    applyImpulse(e.clientX, e.clientY, 148, Math.max(4.5, spd*0.8), mvx, mvy);
   },{passive:true});
   addEventListener('pointerdown',e=>{
     if(e.button!==0||off()) return;
     if(e.target.closest&&e.target.closest('input,textarea,select')) return;
-    applyImpulse(e.clientX, e.clientY, 165, 11.5);
+    applyImpulse(e.clientX, e.clientY, 195, 13.5, 0, 0);
   },{passive:true});
 
-  // 主题切换即时重绘配色
-  new MutationObserver(()=>drawFrame()).observe(document.body,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{ applyPalette(); drawFrame(); }).observe(document.body,{attributes:true,attributeFilter:['class']});
   let rzT=0;
-  addEventListener('resize',()=>{ clearTimeout(rzT); rzT=setTimeout(buildParticles,160); },{passive:true});
+  addEventListener('resize',()=>{ clearTimeout(rzT); rzT=setTimeout(buildParticles,180); },{passive:true});
 
   buildParticles();
-  window.__starSeaFx={ count:()=>ps.length, displaced:countDisplaced, rafActive:()=>!!raf, scatter:applyImpulse };
+  window.__starSeaFx={
+    count:()=>N,
+    webgl:()=>!!prog,
+    software:()=>isSW,
+    displaced:countDisplaced,
+    rafActive:()=>!!raf,
+    scatter:(x,y,r,p)=>applyImpulse(x,y,r||185,p||14,0,0)
+  };
 })();
 </script>
 <script src="/helena_pet.js" defer></script>

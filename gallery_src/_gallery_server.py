@@ -103,6 +103,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                          os.path.isfile(os.path.join(CG_DIR, name + ".png"))) else "0"
             self._reply(ok.encode(), "text/plain")
             return
+        req_path = urlparse(self.path).path
+        if req_path == "/api/chibis" or (req_path.startswith("/api/chibi/") and req_path.endswith(".webp")):
+            repo_root = os.path.dirname(os.path.abspath(ROOT))
+            scripts_dir = os.path.join(repo_root, "scripts")
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            import chibi_service
+            if req_path == "/api/chibis":
+                body = json.dumps(chibi_service.list_chibis(repo_root), ensure_ascii=False).encode("utf-8")
+                self._reply(body, "application/json; charset=utf-8")
+                return
+            bid = req_path[len("/api/chibi/"):-len(".webp")]
+            raw = chibi_service.render_chibi_webp(repo_root, bid)
+            if not raw:
+                self.send_response(404)
+                self.send_header("Content-Length", "9")
+                self.end_headers()
+                self.wfile.write(b"not found")
+                return
+            self._reply(raw, "image/webp", {"Cache-Control": "public, max-age=86400"})
+            return
         if self._serve_range():
             return
         super().do_GET()

@@ -986,6 +986,24 @@ class H(BaseHTTPRequestHandler):
             fp = os.path.join(ROOT, 'gallery_src', 'helena_pet.js')
             if os.path.isfile(fp):
                 return self._send(200, open(fp, 'rb').read(), 'application/javascript; charset=utf-8')
+        if u.path == '/api/chibis':
+            import chibi_service
+            data = chibi_service.list_chibis(ROOT)
+            return self._send(200, json.dumps(data, ensure_ascii=False).encode('utf-8'),
+                              'application/json; charset=utf-8')
+        if u.path.startswith('/api/chibi/') and u.path.endswith('.webp'):
+            import chibi_service
+            bid = u.path[len('/api/chibi/'):-len('.webp')]
+            raw = chibi_service.render_chibi_webp(ROOT, bid)
+            if not raw:
+                return self._send(404, b'not found', 'text/plain')
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/webp')
+            self.send_header('Content-Length', str(len(raw)))
+            self.send_header('Cache-Control', 'public, max-age=86400')
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         if u.path == '/api/asset-preview':
             return self._asset_preview(u)
         if u.path == '/api/state':
