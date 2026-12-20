@@ -34,6 +34,7 @@ extract_motions.py - 从 Unity AnimationClip 提取真实动作数据到 motion3
 import os
 import sys
 import json
+import math
 import struct
 import binascii
 import argparse
@@ -68,6 +69,11 @@ def _env_flag(name, default):
 
 
 USE_LINEAR = _env_flag("L2D_MOTION_LINEAR", True)
+# Unity m_StreamedClip 三次多项式精确转 Cubism 贝塞尔（2026-12-20 实证根因，见 §267）：
+# StreamedClip 每键 4 个 float (c1,c2,c3,c4) 实为多项式系数 a*tau^3 + b*tau^2 + c*tau + d，
+# 在 AreBeziersRestricted=True 下与 Cubism 均匀时间立方贝塞尔逐点精确恒等。
+# 3 样本试看期默认 False（对照组逐字节复现旧产出），待用户验收通过后切为默认生产配方。
+POLY_BEZIER = _env_flag("L2D_MOTION_POLY_BEZIER", False)
 # 贝塞尔控制点裁剪阈值（历史护栏，2026-09-23 定性：**它是在掩盖下面的格式错误，不是优化**）
 #   旧实现把控制点写成归一化分数，运行时按绝对(时间,值)直读 → 每个贝塞尔都失控；
 #   当时观察到"贝塞尔抖"，于是加这条 >3 拉直的护栏，误打误撞把大部分坏段降级成了线性。
@@ -290,6 +296,34 @@ def build_motion(clip, targets, verbose=False, const_info=None):
                 segs.extend([2, t, v])
                 total_seg += 1
                 n_pts += 1
+                continue
+            # 多项式精确转 Cubism 均匀时间立方贝塞尔（AreBeziersRestricted=True 下逐点恒等）
+            # parse_streamed_clip(..., with_t3=True) 返回 (idx, d=c4, a=c1, b=c2, c=c3)
+            if POLY_BEZIER:
+                a_cf, b_cf, c_cf = ins0, outs0, t3_0
+                if not (math.isfinite(a_cf) and math.isfinite(b_cf) and math.isfinite(c_cf)):
+                    segs.extend([0, t, v])
+                    total_seg += 1
+                    n_pts += 1
+                    continue
+                if (abs(a_cf) * dt * dt * dt + abs(b_cf) * dt * dt) <= 1e-5 * max(1.0, abs(v0), abs(v)):
+                    segs.extend([0, t, v])
+                    total_seg += 1
+                    n_pts += 1
+                    continue
+                c1x = t0 + dt / 3.0
+                c1y = v0 + c_cf * dt / 3.0
+                c2x = t - dt / 3.0
+                c2y = v0 + (2.0 * c_cf * dt + b_cf * dt * dt) / 3.0
+                if not (math.isfinite(c1y) and math.isfinite(c2y)):
+                    segs.extend([0, t, v])
+                    total_seg += 1
+                    n_pts += 1
+                    continue
+                segs.extend([1, c1x, c1y, c2x, c2y, t, v])
+                total_seg += 1
+                n_pts += 3
+                total_bezier += 1
                 continue
             # dv≈0 时贝塞尔控制点会飞到天上（实测 by1=14.93），反而抖 → 退化成线性
             scale = max(1.0, abs(v0), abs(v))
@@ -527,9 +561,10 @@ def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     print(f"[*] 输出目录: {OUTPUT_DIR}" + ("  (临时)" if os.environ.get("L2D_OUT_DIR") else ""))
     # 配方必须**每次都打出来**：这是「产物可复现」的一部分，不能靠调用方记得设了哪些 env。
-    recipe = ("linear" if USE_LINEAR else "bezier") + ("+const" if EMIT_CONST else "")
+    recipe = ("poly-bezier" if POLY_BEZIER else ("linear" if USE_LINEAR else "bezier")) + ("+const" if EMIT_CONST else "")
     print(f"[*] 动作配方: {recipe}"
-          + ("  (生产配方)" if USE_LINEAR and EMIT_CONST and not ABSOLUTE_CP else "  ⚠️ 非生产配方"))
+          + ("  (试看配方：Unity 三次多项式精确转贝塞尔)" if POLY_BEZIER
+             else ("  (生产配方)" if USE_LINEAR and EMIT_CONST and not ABSOLUTE_CP else "  ⚠️ 非生产配方")))
     if ABSOLUTE_CP:
         print("[*] L2D_MOTION_ABSOLUTE_CP=1 → 贝塞尔控制点写绝对(时间,值)【实验，未验收】")
 

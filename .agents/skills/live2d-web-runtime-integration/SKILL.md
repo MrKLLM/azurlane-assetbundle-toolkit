@@ -1,7 +1,7 @@
 ---
 name: live2d-web-runtime-integration
 description: 在网页里集成 Live2D Cubism Web 运行时做模型渲染与动作播放（pixi 6.5.2 + live2dcubismcore 5.1.0 + pixi-live2d-display 0.4.0 组合），覆盖 model3.json 加载、动作触发（startMotion 传参陷阱）、按部位点击触发（HitAreas 命中判定）、模型尺寸与 fit 基准、交互层反模式、内存销毁与无头 CDP 验证判据，**以及"点模型说话 + 台词字幕"层（§9：语音被下一条动作 dispose、首播竞态、按皮肤序号取词、正文与音频同源、字幕要在全屏目标内、开关验收要反向证据、"这一格没声"要先分清是没接上还是上游没下发）**。当需要让 .moc3/.model3 模型在浏览器里"真的动起来"、或反馈"模型不动/乱抖/点不出动作/显示不全"、或要在国内网络下载 Live2D 运行时库时使用。触发词：Live2D 网页播放、Cubism 运行时、pixi-live2d-display、Live2DModel 动作、模型点不动、idle 不播、HitAreas 点击、播完动作就卡死、判定区全丢、参数残留复位、模型画面是碎片堆、部件乱叠在一起、贴图错绑、Textures 顺序、加载成功但画面错乱、话没说完就被掐、一点声音都没有、台词字幕、点立绘出声、全屏没字幕、有声没字幕、audio 播放器看不见、花瓣掉到一半停住、动作后半段冻住、游戏里连续动我们这里不动、曲线超出量程、repeat 回绕标志、setParameterValueByIndex 硬钳、选某个动作时手会消失、部件在任何动作里都不动、切动作时某个部件闪一下、部件消失一下但 part 组读数恒定、同参数两次读出不同的显隐、扫出来的阈值表复现不了、按颜色认片把发光点判成金饰、同一会话跑两遍对照参数恒为默认值、动作中途的暗窗与换动作的淡化死区要分清、Live2D 当网站背景会不会卡、背景层限帧、fps 打满但实际耗多少主线程、swiftshader 量出来的 fps 能不能信、headless 拿不到 GPU。不适用于 Live2D 模型文件的 AssetBundle 逆向还原（那是 unity-assetbundle-painting-restore）与纯截图导出（headless-chrome-cdp-batch-export）。
-version: 1.7.55
+version: 1.7.56
 ---
 
 # Live2D 网页运行时集成
@@ -129,6 +129,17 @@ model3.json 里三处最容易自以为是：
 （含 Stepped 端点要用 `t < t1` 语义，否则会把正确数据误报成差异），再排除环境层、snap 钉值、
 硬切和可推状态链。若这些都不改变异常，才考虑 physics/draw 的运行时求值差异；任何物理改动都要
 有游戏同帧基准或源组件状态作依据，不能只凭“关了以后顺眼”。
+
+### 3.6c 物理引擎 `Meta.Fps` 定频累加器与中间帧防闪（2026-12-20，§267）
+
+`pixi-live2d-display-cubism4` 0.4.0 内置的老版物理积分器 `wt()` 每渲染帧直乘 `mobility` 阻尼，完全忽略
+`physics3.json` 的 `Meta.Fps`（缺省 30Hz，部分模型为 60/120Hz）。在 60/120/144Hz 浏览器中每秒会多乘
+2~5 倍阻尼，导致头发/裙摆/饰品摆动被提前刹死发硬。
+
+- **不改 vendored JS**（保护哈希台账），改为包装 `im.physics.evaluate(core, dt)` 维护固定步长累加器 `phyAcc`：
+  - 按 `physics3.json` 的 `Meta.Fps`（缺省 30、钳 `[15, 120]`）设 `phyStep = 1 / phyFps`，`dt` 钳 `[0, 0.1]` 防切后台爆步，单帧最多追 8 步；
+  - **中间帧必须回写上一帧缓存的物理输出参数**（从 `_physicsRig.outputs` 或 JSON `PhysicsSettings[].Outputs[].Destination.Id` 收集索引）：运行时在 `saveParameters()` 与 `loadParameters()` 之间调用物理，若未到步进阈值就空转 return，本帧物理输出会退回动作原始值导致高频闪烁；
+  - 若外层 `im.update(dt, el)` 已乘倍速且暂停时不调用，本包装天然兼容暂停与倍速；建议暴露 `window.__phyStepOff` 反向开关与 `window.__phyDbg()` 读数（核对 `fps / outputs / steps / skips`）。
 
 ### 3.7 销毁与泄漏
 

@@ -5,7 +5,7 @@ name_zh: Live2D 动作提取完整性与保真审计
 description: Integrity and fidelity audit for re-exporting Live2D motions from Unity AssetBundles (AnimationClip to motion3.json). Covers enumerating all three clip containers (m_StreamedClip / m_DenseClip / m_ConstantClip) with a binding-count assertion, constant-curve emission checks against moc3 defaults with audio-driven exemptions, unfalsifiable-anchor tests for key field layout, diffing against an external authoritative motion3.json baseline with ceiling-calibrated thresholds, and an env-switch plus byte-identical control-group protocol for removing legacy guardrails. Use when extracting or re-exporting Live2D motion data, when curves go missing, or when users report parts moving independently, unnatural transitions, jittering limbs, wrong easing. Trigger words include motion3.json audit, ConstantClip, genericBindings, bezier control point, tangent field layout, guardrail removal. Not for browser runtime playback (live2d-web-runtime-integration) or static painting restoration (unity-assetbundle-painting-restore).
 description_en: Integrity and fidelity audit for re-exporting Live2D motions from Unity AssetBundles (AnimationClip to motion3.json), covering three-container curve enumeration, constant-curve decisions, field-layout anchor tests, authoritative baseline diffing, and byte-identical control-group guardrail removal.
 description_zh: 从 Unity AssetBundle 重导 Live2D 动作（AnimationClip → motion3.json）时的完整性与保真审计流程。覆盖三容器曲线枚举（m_StreamedClip / m_DenseClip / m_ConstantClip，只读 streamed 会丢 60%+ 绑定）+ 绑定数求和断言、定值曲线可否补入（逐条比 moc3 默认值，音频驱动参数一律豁免）、键记录字段布局的不可钻空子锚点自证（附两个已被推翻的无效判据）、外部权威 motion3.json 基准比对与天花板校准阈值、以及拆历史护栏的 env 开关 + 逐字节对照组协议。当需要重导/校验 Live2D 动作数据、或用户反馈"部件各动各的/过渡像刚学建模的/小臂乱摆/动作太快/曲线少了/像抽一帧"时使用。触发词：Live2D 动作重导、motion3.json 审计、AnimationClip 丢曲线、ConstantClip、DenseClip、genericBindings、贝塞尔控制点、切线字段、参考版比对、拆护栏、A/B 逐字节、空壳动作。不适用：网页侧运行时播放集成（live2d-web-runtime-integration）、静态立绘/Spine 还原（unity-assetbundle-painting-restore）、通用管线安全落地方法论（safe-pipeline-fix-targeted-rerun，本技能第 5 步是它在动作数据场景的特化）。
-version: 1.0.4
+version: 1.0.5
 argument-hint: Point at the model/motion output directory and the clips to audit
 argument-hint-en: Point at the model/motion output directory and the clips to audit
 argument-hint-zh: 给出模型/动作产物目录与要审计的 clip 名
@@ -115,6 +115,17 @@ StreamedClip 的每条键记录是 `index(int32) + 4×float`。**谁是值、谁
 - **"阶梯段缺失"不是缺陷**：参考版 1070 条阶梯段里 1067 条两端值相同（与线性完全等价），真跳变仅 3 条且都在 1 帧内完成 → 补它零视觉收益。
 - **"源数据里的 1 帧硬翻"不是我们的偏差**：某参数一帧内 +10 → −10，参考版 27 处同类硬翻只把 2 处标阶梯，其余照样线性——游戏也做这一下。
 - **贝塞尔控制点推不出来就是天花板**：四种候选切线公式拟合参考控制点，最高命中 16.7%（且那是"切线 = 0"的平凡情形）。可达上限 = 曲线集合 100% 一致 + 关键帧时间/值 100% 一致 + 约 93% 段类型一致，剩余约 7% 用线性弦近似（表现为缓动略少，不会导致部件乱动）。**这一项别再攻**。
+
+### 更正（2026-12-20，§267）：`m_StreamedClip` 4 浮点实为三次多项式系数 `(a, b, c, d)`，旧「7% 天花板」结论作废
+
+上面第 3/4 步中把 4 浮点当成 `(inSlope, outSlope, t3, value)` 是误认。实测 8 个模型 **589,489 段非步进动画**，以 `τ = t - t0` 代入 `P(τ) = a·τ³ + b·τ² + c·τ + d`（`a=c1, b=c2, c=c3, d=c4`），`P(dt) == v1` 命中率 **100.00%**（误差仅 float32 舍入 `7.6e-6 ~ 2.5e-3`，`bad=0`）；且核心头/身/眼/呼吸/手部参数 **43.9% ~ 100%**（多数 **77% ~ 100%**）为非线性 Ease-In-Out 曲线。
+
+- **精确无损转换**（在 `Meta.AreBeziersRestricted=True`、运行时走均匀时间立方贝塞尔 `Z(t, e)` 时逐点恒等）：
+  - **先保留 `Stepped` 判定**（`abs(a)<=1e-6 and abs(b)<=1e-6 and abs(c)<=1e-6` → `type=2`，优先级最高）；
+  - 非有限系数或二次/三次项贡献可忽略时退回线性 `type=0`；
+  - 否则取 `c1 = (t0 + dt/3, v0 + c·dt/3)`、`c2 = (t1 - dt/3, v0 + (2c·dt + b·dt²)/3)` 输出 `type=1`。
+- **为何当年对照外部参考站误判成「天花板」**：参考站自身也是反解产物并把大量对称缓动错压成直线；而在其未压直的段（如 `antu_2/idle` `ParamzhengtiX2` 段 1）上，上述公式算出的控制点与参考版精确到小数点后 4 位一致。
+- **判据**：离线 50 点均匀采样对比 Unity 源多项式 `P(τ)` 最大误差应 `< 1e-3`（实测 3 样本 `6.93e-6 ~ 7.23e-5`），且 `Stepped` 段总数与对照组精确相等（零误伤）。
 
 ### 补充（2026-10-30，§196 修订）：精确配对只取得临时 A/B 资格，不等于可换入
 

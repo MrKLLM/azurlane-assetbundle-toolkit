@@ -1933,6 +1933,50 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
           Raycaster/Live2dChar）里根本没有 Breath，而 74~85% 的 idle 已自带动 ParamAngleX/Y/Z +
           ParamBodyAngleX 曲线，这层会在动作之后再叠 ±4~7.5° 的 3.2~6.5s 高频摆动 → 头部双驱动。 */
     if(im.breath&&im.breath.setParameters) im.breath.setParameters([]);
+    /* ④b 物理引擎 Meta.Fps 定频累加器（2026-12-20，§267）：
+          vendored pixi-live2d-display 0.4.0 的物理积分器 wt() 每渲染帧直乘 mobility 阻尼，
+          无视 physics3.json 的 Meta.Fps ⇒ 高刷屏（60/120/144Hz）下阻尼被多乘 2~5 倍，头发/裙摆发硬。
+          不改 vendored JS（保护 MANIFEST 哈希），改为包装 im.physics.evaluate 按定频步进；
+          未到步进阈值时回写上一帧缓存的物理输出参数，避免 save/loadParameters 间闪烁。
+          im.update 已将 dt*l2Speed 传入且暂停时不调用，天然兼容倍速与暂停。 */
+    if(im.physics&&typeof im.physics.evaluate==='function'){
+      const phySeen=new Set(), phyOutIdx=[];
+      const addPhyOut=id=>{ if(!id) return; let ix=-1; try{ ix=im.coreModel.getParameterIndex(id); }catch(e){}
+        if(ix>=0&&!phySeen.has(ix)){ phySeen.add(ix); phyOutIdx.push(ix); } };
+      try{ const outs=im.physics._physicsRig&&im.physics._physicsRig.outputs;
+        if(outs) for(const o of outs) addPhyOut(o&&o.destination&&o.destination.id); }catch(e){}
+      let phyFps=30, phyStep=1/30, phyAcc=0, phyCache=null, phySteps=0, phySkips=0;
+      const phyFile=im.settings&&im.settings.physics;
+      if(phyFile) (async()=>{ try{
+          const r=await fetch(P+model+'/'+phyFile); if(!r.ok) return; const j=await r.json();
+          const f=j&&j.Meta&&+j.Meta.Fps;
+          if(f>0){ phyFps=Math.min(120,Math.max(15,f)); phyStep=1/phyFps; }
+          if(!phyOutIdx.length&&j&&Array.isArray(j.PhysicsSettings)){
+            for(const ps of j.PhysicsSettings) for(const o of (ps.Outputs||[])) addPhyOut(o&&o.Destination&&o.Destination.Id); }
+        }catch(e){} })();
+      const origPhyEval=im.physics.evaluate.bind(im.physics);
+      im.physics.evaluate=function(core,dt){
+        if(window.__phyStepOff) return origPhyEval(core,dt);
+        const d=Math.min(Math.max(+dt||0,0),0.1);
+        phyAcc+=d;
+        if(!phyCache||phyAcc>=phyStep){
+          let n=0;
+          if(!phyCache){ origPhyEval(core,phyStep); phyAcc=Math.max(0,phyAcc-phyStep); n=1; }
+          else{ while(phyAcc>=phyStep&&n<8){ origPhyEval(core,phyStep); phyAcc-=phyStep; n++; }
+            if(phyAcc>=phyStep) phyAcc=phyAcc%phyStep; }
+          phySteps+=n;
+          const snap=[];
+          for(let k=0;k<phyOutIdx.length;k++){ const ix=phyOutIdx[k];
+            try{ snap.push([ix,core.getParameterValueByIndex(ix)]); }catch(e){} }
+          phyCache=snap;
+        }else{
+          phySkips++;
+          for(let k=0;k<phyCache.length;k++){
+            try{ core.setParameterValueByIndex(phyCache[k][0],phyCache[k][1]); }catch(e){} }
+        }
+      };
+      window.__phyDbg=()=>({fps:phyFps,step:+phyStep.toFixed(4),steps:phySteps,skips:phySkips,outputs:phyOutIdx.length,off:!!window.__phyStepOff});
+    }
     /* ⑤ 循环相位参数按量程**回绕**（取证见 docs/TROUBLESHOOTING.md §123）：Cubism 官方语义是
           "值超出 [min,max] 就按量程取模回绕"（Unity 原生 framework 走 CubismMath::ModF），而 vendored
           pixi-live2d-display 0.4.0 的 setParameterValueByIndex 只做 min/max 硬钳——整包 119,922 字节里

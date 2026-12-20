@@ -13731,3 +13731,31 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 > **2026-12-20 七轮追加（WebGL 粒子防果冻物理、`ship_meta` 皮肤归并）**：① 弹簧-阻尼归位（`vx += (hx - x) * k`）会让粒子在原点来回过冲，观感像果冻/橡皮泥；改成「速度只做 `dt*60` 帧率无关的单调指数衰减、短暂停留后直接 `x += (hx - x) * k` 渐近归位」，数学上保证零过冲且在 SwiftShader 与 60Hz 真机上收敛一致（`disp: 4488 → 0, raf=False`）；② `Output/ship_meta.json` 中皮肤条目的 `base_painting` 往往指向自己（如 `hailunna_2`），必须先按 `_` 前缀剥离比对 `all_ids` 才能将 2,525 套官方 SD 皮肤准确归并回 **826 位舰娘**（海伦娜 9 套、企业 13 套、绫波 16 套）；③ 桌宠控制面板 `#hpPanel` 激活按钮需加 `!important` 防控制台全局 `button` 规则淡化选中色。
 > **2026-12-20 八轮追加（预览舞台动画覆盖居中 `translateX(-50%)`）**：`#hpsActorWrap` 基础样式写 `left: 50%; transform: translate(-50%, 0)` 而 `@keyframes` 仅动画 `translateY(...)` 时，CSS 动画帧会覆盖基础 `transform`，导致角色略偏右于阴影；改为 `left: 0; right: 0; display: flex; justify-content: center;` 让布局居中与动画位移彻底解耦（截图核验已正中）。另：`helena_pet.js` 双栏设置页内所有 `.on` 激活态仍须保留 `!important` 防控制台全局 `button` 规则冲淡对比度。
 > **2026-12-20 九轮追加（改完 `panel_page.html` 后 `Ctrl+F5` 仍看到旧页）**：`pipeline_panel.py` 原先仅在启动时读一次 `panel_page.html` 进内存 `PAGE` / `BUILD`，常驻的 `127.0.0.1:8788` 进程（重启前启动）一直吐旧 HTML 与旧 `BUILD`，浏览器即使强刷也拿不到新页面。**修法**：新增 `_sync_page()` 按 `os.path.getmtime(_PAGE_PATH)` 热重载 `PAGE` 与 `BUILD`，并在 `page_html()` 与 `/api/state` 的 `'build'` 字段调用；之后改 `panel_page.html` 无需重启服务，已打开的标签页也会因 `__BUILD__` 变化自动刷新。
+
+## §267 Live2D 动作僵硬两大实证根因：Unity `StreamedClip` 三次多项式被压直 + 网页物理缺 `Meta.Fps` 定频积分（2026-12-20）
+
+**现象**：用户反馈画廊里的 Live2D 皮肤动作相对游戏内仍显机械僵硬。
+
+**根因一（最核心，推翻旧「7% 贝塞尔不可解天花板」）**：
+1. Unity `AnimationClip.m_StreamedClip` 每键 4 个 float `(c1, c2, c3, c4)` **并非**历史误认的 `(inSlope, outSlope, t3, value)`，而是以 `τ = t - t0` 为自变量的三次多项式系数 `P(τ) = a·τ³ + b·τ² + c·τ + d`（其中 `a=c1, b=c2, c=c3, d=c4`）。
+2. 实测 8 个代表模型（`antu_2`, `gezi_2`, `lingbo`, `aerbien_5`, `kongxiang_2`, `nuomandi_2`, `chaijun_3`, `ougen_5`）共 **589,489 段非步进动画**，`P(dt) == v1` 命中率 **100.00%**（仅 float32 舍入误差 `7.6e-6 ~ 2.5e-3`，`bad=0`）；核心头/身/眼/呼吸/手部参数 **43.9% ~ 100%**（多数 **77% ~ 100%**）在游戏内为平滑 Ease-In-Out 三次曲线。
+3. 现行 `scripts/extract_motions.py` 默认 `L2D_MOTION_LINEAR=1` 将全部非步进段压成折线（匀速直走 → 顶点急刹折返），造成肉眼可见的机械僵硬。
+4. 数学上在 `Meta.AreBeziersRestricted=True` 下（运行时 `Z(t, e)` 为均匀时间 de Casteljau 立方贝塞尔），取控制点 `c1 = (t0 + dt/3, v0 + c·dt/3)`、`c2 = (t1 - dt/3, v0 + (2c·dt + b·dt²)/3)` 即可与 `P(τ)` **逐点精确恒等（零误差）**。
+5. **翻案证据**：旧参考站 `l2d.su` 自身也是反解产物并把大量对称缓动压成了直线；在其未压直的段（如 `antu_2/idle` `ParamzhengtiX2` 段 1）上，上述公式算出的 `(5.994, 0.1800), (7.489, 0.0010)` 与参考版精确到 4 位小数完全一致。
+
+**根因二（叠加）**：
+1. `Output/gallery_v2/vendor/live2d/pixi-live2d-display-cubism4.min.js` 使用老版物理积分器 `wt()`，每渲染帧直接乘一次 `mobility` 阻尼，忽略 `physics3.json` 的 `Meta.Fps`（全库 276 模型分布：缺省/30Hz 159 个、`Fps:60` 112 个、`Fps:30` 4 个、`Fps:120` 1 个）。
+2. 在 60/120/144Hz 浏览器中每秒多乘 2~5 倍阻尼，导致头发/裙摆/饰品摆动被提前刹死。
+
+**修法（3 样本试看态，全量待用户确认）**：
+1. `scripts/extract_motions.py`：新增 `L2D_MOTION_POLY_BEZIER`（暂默认 `False` 保对照组逐字节一致），在 `Stepped (type=2)` 判定**之后**将多项式段精确输出为 `type=1` 贝塞尔段，保留全部 `Stepped` 与 `m_ConstantClip`。
+2. `gallery_src/index.html`：不改 vendored JS（保护 `MANIFEST.json` 哈希），在 `im.breath` 补丁后包装 `im.physics.evaluate` 实现按 `Meta.Fps`（缺省 30Hz、钳 `[15,120]`）的固定步长累加器；未达步进阈值时在 `saveParameters/loadParameters` 之间回写缓存的物理输出参数以防中间帧闪烁；兼容暂停/倍速并附 `window.__phyStepOff` 与 `window.__phyDbg()`。
+
+**3 样本验证（`antu_2`, `gezi_2`, `lingbo`）**：
+- 对照组（`L2D_MOTION_POLY_BEZIER=0`）与生产 sha256 差异：**0 / 175 文件**（`antu_2` 104、`gezi_2` 57、`lingbo` 14）。
+- 实验组（`L2D_MOTION_POLY_BEZIER=1`）50 点采样误差 vs Unity 源多项式：`antu_2` 最大 **`1.64e-05`**（新转贝塞尔 133,690 段）、`gezi_2` 最大 **`7.23e-05`**（99,563 段）、`lingbo` 最大 **`6.93e-06`**（1,234 段）；`Stepped` **16624/16624、14765/14765、1320/1320** 零误伤（`gezi_2/home` `Param25=27, Param27=26` 不变）。
+- `l2d_motion_audit.py` 3/3 `shell=0, misassign=0`；`hit_verify.py --only antu_2,gezi_2,lingbo` **`WIRING=0`、可点中率 89/89 = 100.0%**；`interact_verify.py` 4/4 `ALL PASS`；真浏览器 `window.__phyDbg()`：`antu_2` `fps=60 / outputs=70 / steps=81 / skips=77`、`gezi_2` `fps=60 / outputs=28 / steps=66 / skips=35`、`lingbo` `fps=30 / outputs=1 / steps=54 / skips=135`，`console_errors=0`。
+
+**回滚路径**：`Output/_OLD_bak/l2d_motion_pre_poly_20261220/`（含逐文件 before/after sha256 `MANIFEST.json`）；前端可设 `window.__phyStepOff=true` 或回退提交。
+
+**涉及文件**：`scripts/extract_motions.py`、`gallery_src/index.html`、`PROJECT_STATUS.md`、`.agents/skills/live2d-motion-extraction-audit/SKILL.md` (v1.0.5)、`.agents/skills/live2d-web-runtime-integration/SKILL.md` (v1.7.56)。
