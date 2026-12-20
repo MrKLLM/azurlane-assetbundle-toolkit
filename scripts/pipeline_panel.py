@@ -1067,7 +1067,7 @@ class H(BaseHTTPRequestHandler):
                 'skin_gap': skin_table_gap(),
                 # 页面版本戳：旧标签页拿它和内联的 __BUILD__ 比，不等就自己 reload
                 # （no-store 治不了"页面比服务旧"——见 §156）。
-                'build': BUILD,
+                'build': _sync_page(),
                 # 最近一次**已结束**的任务用了多久：进度台按契约跑完就收起（静止帧判据），
                 # 所以"这轮跑了多久 / 停在哪"要由主屏那句话带出来。
                 'last': _last_run(),
@@ -2251,7 +2251,13 @@ def scope_safe(fp=None):
 
 # 页面正本拆在 panel_page.html（原内联 PAGE 原样迁出）：PP.PAGE 属性与 BUILD 哈希口径不变，
 # panel_ui_probe / check_page_js 都认这份。
-PAGE = open(os.path.join(HERE, 'panel_page.html'), encoding='utf-8').read()
+_PAGE_PATH = os.path.join(HERE, 'panel_page.html')
+_PAGE_MTIME = 0.0
+PAGE = open(_PAGE_PATH, encoding='utf-8').read()
+try:
+    _PAGE_MTIME = os.path.getmtime(_PAGE_PATH)
+except OSError:
+    pass
 
 
 # ── 版本戳：让长驻标签页自己发现"服务已经重启过" ────────────────────────────
@@ -2261,6 +2267,21 @@ PAGE = open(os.path.join(HERE, 'panel_page.html'), encoding='utf-8').read()
 # ⇒ 光靠 no-store 治不了"页面比服务旧"。这里把 PAGE 的哈希同时下发（/api/state.build）
 # 并内联进页面（__BUILD__）；两者不等时页面自己 reload，用户什么都不用做。
 BUILD = hashlib.sha256(PAGE.encode('utf-8')).hexdigest()[:12]
+
+
+def _sync_page():
+    """按 mtime 热重载 panel_page.html，避免改完页面后旧服务进程继续吐旧 HTML。"""
+    global PAGE, BUILD, _PAGE_MTIME
+    try:
+        mt = os.path.getmtime(_PAGE_PATH)
+        if mt != _PAGE_MTIME:
+            raw = open(_PAGE_PATH, encoding='utf-8').read()
+            PAGE = raw
+            BUILD = hashlib.sha256(raw.encode('utf-8')).hexdigest()[:12]
+            _PAGE_MTIME = mt
+    except OSError:
+        pass
+    return BUILD
 
 
 def page_html(as_build=None):
@@ -2273,6 +2294,7 @@ def page_html(as_build=None):
     HTML 变成一个带引号的 JSON 字符串，浏览器里只剩一堆 `\"`（2026-10-17 22:55 实测：
     页面全裸、无样式无脚本，截图上是一屏引号）。
     """
+    _sync_page()
     return PAGE.replace('__BUILD__', as_build or BUILD).encode('utf-8')
 
 
