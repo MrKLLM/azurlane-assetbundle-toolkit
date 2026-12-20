@@ -299,13 +299,28 @@ html.has-sitebg .fbar{background:color-mix(in srgb,var(--panel) 62%,transparent)
 
 /* 网格：真透明轻框卡片，只护文字底 */
 .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.card{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:16px;
+.card{position:relative;overflow:hidden;background:var(--card-bg);border:1px solid var(--glass-line);border-radius:16px;
   box-shadow:none;
-  transition:transform .18s var(--ease-ios),border-color .18s var(--ease-ios)}
+  transition:transform .26s cubic-bezier(.2,.8,.2,1),border-color .22s var(--ease-ios),box-shadow .26s var(--ease-ios)}
 html.has-sitebg .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.30)}
 html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-color:rgba(255,255,255,.14)}
-.card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--brand) 48%,var(--glass-line));box-shadow:none}
+.card::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,30%),
+    color-mix(in srgb,var(--brand) 16%,transparent),
+    color-mix(in srgb,#9B72CB 8%,transparent) 42%,transparent 72%);
+  transition:opacity .26s var(--ease-ios)}
+.card.g-hov::before,.card:hover::before{opacity:1}
+.card::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.30) 48%,transparent 66%);
+  transform:translateX(-125%) skewX(-18deg);opacity:0;transition:none}
+.card:hover::after{opacity:1;transform:translateX(145%) skewX(-18deg);
+  transition:transform .68s cubic-bezier(.2,.75,.2,1),opacity .2s}
+.card:hover{transform:translateY(-4px) scale(1.012);border-color:color-mix(in srgb,var(--brand) 58%,var(--glass-line));
+  box-shadow:0 16px 32px -12px color-mix(in srgb,var(--brand) 26%,rgba(0,0,0,.18))}
+.card:active{transform:translateY(-1px) scale(.985);transition-duration:.1s}
 .card .ph{background:transparent!important}
+.card .ph img{transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+.card:hover .ph img{transform:scale(1.05)}
 .card .nm{padding:10px 13px 12px;background:color-mix(in srgb,var(--panel) 78%,transparent)}
 .card .t1{font-family:var(--font-display);font-size:14px;font-weight:500;letter-spacing:0;
   line-height:1.35;min-height:1.35em}
@@ -426,6 +441,7 @@ html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-colo
 
 <script src="loading.js"></script>
 <script src="favorites.js"></script>
+<script src="gemini_fx.js"></script>
 <script src="water_bg.js"></script>   <!-- 水面背景（三页共用，正本 gallery_src/water_bg.js） -->
 <script src="site_bg_live.js"></script>  <!-- 动态网站背景：Spine / Live2D（三页共用，正本 gallery_src/site_bg_live.js） -->
 <script>
@@ -801,9 +817,11 @@ document.addEventListener('sitebgchange',()=>{ paintClearBg(); syncBg(); });
 paintClearBg();
 $('q').addEventListener('input',e=>{q=e.target.value;apply()});
 $('gTheme').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  document.documentElement.dataset.theme=b.dataset.t;
-  try{localStorage.setItem('gallery.theme',b.dataset.t)}catch(_){}
-  $('gTheme').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));});
+  const run=()=>{document.documentElement.dataset.theme=b.dataset.t;
+    try{localStorage.setItem('gallery.theme',b.dataset.t)}catch(_){}
+    $('gTheme').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));};
+  const rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(!rm&&document.startViewTransition) document.startViewTransition(run); else run();});
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))close()});
 $('ovclose').addEventListener('click',close);
 $('ovfs').addEventListener('click',fsOpen);

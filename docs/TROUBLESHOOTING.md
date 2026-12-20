@@ -13719,3 +13719,5 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **涉及文件**：`scripts/panel_page.html`、`scripts/diag/panel_live_probe.py`、`gallery_src/{theme.css,index.html,backgrounds.html,bgm_chart.css,cg_export.html}`、`docs/WORKFLOWS.md WF-97`。
 
 > **2026-12-20 二轮追加（站用背景被卡片遮死 + 去 AI 味）**：① 首轮 `theme.css` 把 `--card-bg` 设为 `rgba(255,255,255,.78)` 且 `index.html` 的 `.card .thumb` 铺了两层近实白渐变，`html.has-sitebg` 设了舰娘壁纸后整张网格几乎挡死背景 ⇒ 将 `.card .thumb` / `.card .ph` 显式设 `background:transparent!important`，`has-sitebg` 下 `.card` 降为 8%（昼）/ 16%（夜），只在底部 `.body` / `.nm` 留护字条，实测 `thumbBg=rgba(0,0,0,0)` 背景完整透出；② 蓝粉渐变按钮、渐变字、四角发光团与雷达圈是典型 AI 味指纹 ⇒ 改为 Gemini 扁平色调阶梯（昼 `#FFFFFF/#F0F4F9/#0B57D0`、夜 `#131314/#1E1F20/#A8C7FA`），默认背景预设切 `paper` 并隐藏 `#bggrid/#bggrain`。
+
+> **2026-12-20 三轮追加（微交互层性能与探针约束）**：静态网页感来自缺少实时反馈；新增共享 `gemini_fx.js` 与控制台内联动效时严守三条线：① 指针星尘 `#gemDust` 淡净后必须 `cancelAnimationFrame` + `clearRect`（实测 `dust_end=0, raf_end=False`）；② `index.html` 悬停柔光与斜向扫光仅挂 `:hover` / `.g-hov`，静止 `.card` 零 `transform`（严守 §143）；③ `gemini_fx.js` 全程零 `backdrop-filter`，避免触发 `bgm_page_probe` 零玻璃红线。

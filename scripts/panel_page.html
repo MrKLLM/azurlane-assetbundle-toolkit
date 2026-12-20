@@ -2379,6 +2379,91 @@ body:has(#bgart.is-photo) #mainNow.now{
 }
 /* 互斥显示规则必须在所有 display:flex!important 之后，确保 hidden 绝对生效 */
 #liveBox.live-inline[hidden],#mainNow.now[hidden],#liveLanding{display:none!important}
+
+/* ── 2026-12-20 Gemini 标志性交互特效与小巧思（静时零开销） ── */
+@property --g-ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes gAngSpin{to{--g-ang:360deg}}
+@keyframes gFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+@keyframes gEnter{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
+@keyframes gRipOut{to{transform:scale(1);opacity:0}}
+@keyframes gBurst{
+  0%{transform:translate(0,0) scale(.35) rotate(0deg);opacity:1}
+  75%{opacity:1}
+  100%{transform:translate(var(--tx,0px),var(--ty,0px)) scale(1.15) rotate(var(--rot,140deg));opacity:0}
+}
+@keyframes gSparkPop{
+  0%{transform:scale(1) rotate(0deg)}
+  42%{transform:scale(1.38) rotate(130deg)}
+  100%{transform:scale(1) rotate(180deg)}
+}
+@keyframes gBreathSpin{from{transform:rotate(0deg) scale(.96)}50%{transform:rotate(180deg) scale(1.08)}to{transform:rotate(360deg) scale(.96)}}
+
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){animation:gThemeReveal .48s cubic-bezier(.2,0,0,1)}
+@keyframes gThemeReveal{
+  from{clip-path:circle(0% at var(--cx,78%) var(--cy,4%))}
+  to{clip-path:circle(150% at var(--cx,78%) var(--cy,4%))}
+}
+
+.g-enter{animation:gEnter .32s cubic-bezier(.2,.8,.2,1) both}
+.g-rip-host{position:relative!important;overflow:hidden!important}
+.g-rip{position:absolute;border-radius:50%;pointer-events:none;z-index:5;
+  transform:scale(0);opacity:.38;
+  background:radial-gradient(circle,color-mix(in srgb,var(--accent) 44%,transparent) 0%,
+    color-mix(in srgb,#9B72CB 22%,transparent) 58%,transparent 100%);
+  animation:gRipOut .56s cubic-bezier(.2,0,0,1) forwards}
+.g-burst{position:fixed;pointer-events:none;z-index:9999;width:10px;height:10px;margin:-5px 0 0 -5px;
+  animation:gBurst .58s cubic-bezier(.16,.84,.44,1) forwards}
+
+/* 品牌 Gemini ✦ 交互 */
+.brand-emblem{cursor:pointer!important;transition:transform .42s cubic-bezier(.2,0,0,1),filter .2s!important}
+.brand-emblem:hover{transform:rotate(90deg) scale(1.16)!important}
+.brand-emblem.pop{animation:gSparkPop .58s cubic-bezier(.2,0,0,1)!important}
+body.is-running .brand-emblem{animation:gBreathSpin 4.2s linear infinite!important}
+
+/* 仅在运行态亮起的 2.5px Gemini 四色流光条 */
+#mainNow.is-running,#liveBusy{position:relative!important;overflow:hidden!important}
+#mainNow.is-running::before,#liveBusy::before{
+  content:'';position:absolute;left:0;right:0;top:0;height:3px;z-index:6;pointer-events:none;
+  background:linear-gradient(90deg,#4285F4,#9B72CB,#D96570,#F4B400,#4285F4);
+  background-size:200% 100%;animation:gFlow 2.6s linear infinite;
+}
+.gauge.on{position:relative;overflow:hidden}
+.gauge.on::after{
+  content:'';position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,#4285F4,#9B72CB,#D96570,#F4B400,#4285F4);
+  background-size:200% 100%;animation:gFlow 2.4s linear infinite;
+}
+
+/* 主按钮：轻磁吸 + 柔光环 + 箭头滑动 + 按压弹性 */
+#mainNow .pact,#liveBox .lv-main{
+  position:relative!important;overflow:hidden!important;
+  transition:transform .22s cubic-bezier(.2,.8,.2,1),background .18s ease,box-shadow .24s ease!important;
+}
+#mainNow .pact:hover:not(:disabled),#liveBox .lv-main:hover:not(:disabled){
+  transform:translateY(-1px) scale(1.015)!important;
+  box-shadow:0 8px 22px -8px color-mix(in srgb,var(--accent) 52%,transparent),
+             0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)!important;
+}
+#mainNow .pact:active:not(:disabled),#liveBox .lv-main:active:not(:disabled){
+  transform:scale(.97)!important;transition-duration:.08s!important;
+}
+#stepsbar .snode{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease!important}
+#stepsbar .snode:hover{transform:translateY(-1px)!important}
+#stepsbar .snode:active{transform:scale(.985)!important}
+#liveBox #liveMode button{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease!important}
+#liveBox #liveMode button:hover{transform:translateY(-2px)!important}
+
+#gemDust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+body.calm #gemDust,body.calm .g-rip,body.calm .g-burst,body.calm .g-enter,
+body.calm #mainNow.is-running::before,body.calm .gauge.on::after,body.calm #liveBusy::before{
+  animation:none!important;display:none!important
+}
+@media (prefers-reduced-motion:reduce){
+  #gemDust,.g-rip,.g-burst{display:none!important}
+  .g-enter,#mainNow.is-running::before,.gauge.on::after,#liveBusy::before,
+  body.is-running .brand-emblem,::view-transition-new(root){animation:none!important}
+}
 </style></head><body>
 <dialog id="assetPreview" aria-labelledby="previewTitle">
   <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
@@ -3285,8 +3370,12 @@ function nightApply(){
   if(window.__bgRepaint) window.__bgRepaint();
 }
 $('#bSea').onclick=()=>{
-  NIGHT=!NIGHT; localStorage.setItem('panel.night',NIGHT?'1':'0');
-  nightApply();
+  const b=$('#bSea'), r=b.getBoundingClientRect(), h=document.documentElement;
+  h.style.setProperty('--cx',((r.left+r.width/2)/Math.max(1,h.clientWidth)*100).toFixed(2)+'%');
+  h.style.setProperty('--cy',((r.top+r.height/2)/Math.max(1,h.clientHeight)*100).toFixed(2)+'%');
+  const go=()=>{ NIGHT=!NIGHT; localStorage.setItem('panel.night',NIGHT?'1':'0'); nightApply(); };
+  const rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(!CALM&&!rm&&document.startViewTransition) document.startViewTransition(go); else go();
 };
 const bBackCur=$('#bBackCur');
 if(bBackCur) bBackCur.onclick=()=>{ step=currentStep(); render(); };
@@ -4218,9 +4307,18 @@ function render(){
   /* ── 一体化工作台视图互斥：第 1 步且空闲时直接展示内嵌实时更新 ─────────── */
   const showInlineLive = (step===1 && !S.running);
   const lb=$('#liveBox'), mn=$('#mainNow'), bl=$('#bLive');
+  const viewKey = (showInlineLive?'L':'M') + ':' + step + ':' + (S.running?'1':'0');
+  const viewChanged = (window.__lastPanelViewKey !== undefined && window.__lastPanelViewKey !== viewKey);
+  window.__lastPanelViewKey = viewKey;
+  document.body.classList.toggle('is-running', !!S.running);
+  if(mn) mn.classList.toggle('is-running', !!S.running);
   if(lb) lb.hidden = !showInlineLive;
   if(mn) mn.hidden = showInlineLive;
   if(bl) bl.classList.toggle('active', showInlineLive);
+  if(viewChanged && !CALM){
+    const tgt = showInlineLive ? lb : mn;
+    if(tgt){ tgt.classList.remove('g-enter'); void tgt.offsetWidth; tgt.classList.add('g-enter'); }
+  }
   if(showInlineLive){
     const barEl=$('#livePreflightBar');
     if(barEl){
@@ -6412,5 +6510,105 @@ window.panelState=()=>S;
     try{var lb=document.getElementById('liveBox');
       if(lb && lb.hidden) document.getElementById('bLive').click();}catch(e){}
   },150);
+})();
+/* ── 2026-12-20 控制台 Gemini 交互微动效（静时 0 CPU / body.calm 一键停用） ── */
+(function(){
+  const RM=window.matchMedia?window.matchMedia('(prefers-reduced-motion:reduce)'):{matches:false};
+  const off=()=>RM.matches||document.body.classList.contains('calm');
+  const PAL=['#4285F4','#9B72CB','#D96570','#F4B400','#34A853','#8AB4F8'];
+  const STAR='M12 2C12.7 7.6 16.4 11.3 22 12C16.4 12.7 12.7 16.4 12 22C11.3 16.4 7.6 12.7 2 12C7.6 11.3 11.3 7.6 12 2Z';
+  function burst(x,y,n,rad){
+    if(off()) return;
+    for(let i=0;i<(n||8);i++){
+      const a=(Math.PI*2*i/(n||8))+(Math.random()-.5)*.35;
+      const d=(rad||40)*(.7+Math.random()*.5);
+      const s=document.createElement('span');
+      s.className='g-burst'; s.style.left=x+'px'; s.style.top=y+'px';
+      s.style.setProperty('--tx',(Math.cos(a)*d).toFixed(1)+'px');
+      s.style.setProperty('--ty',(Math.sin(a)*d).toFixed(1)+'px');
+      s.style.setProperty('--rot',Math.round((Math.random()>.5?1:-1)*(90+Math.random()*140))+'deg');
+      s.innerHTML='<svg viewBox="0 0 24 24" width="11" height="11" fill="'+PAL[i%PAL.length]+'"><path d="'+STAR+'"/></svg>';
+      document.body.appendChild(s);
+      s.addEventListener('animationend',()=>s.remove(),{once:true});
+      setTimeout(()=>{if(s.parentNode)s.remove();},700);
+    }
+  }
+  /* Material 3 水波涟漪 */
+  document.addEventListener('pointerdown',e=>{
+    if(off()||e.button!==0) return;
+    const h=e.target.closest&&e.target.closest('button, .snode');
+    if(!h||h.disabled) return;
+    const cs=getComputedStyle(h);
+    if(cs.position==='static') h.classList.add('g-rip-host');
+    else if(cs.overflow==='visible') h.style.overflow='hidden';
+    const r=h.getBoundingClientRect(), sz=Math.max(r.width,r.height,44)*2.1;
+    const rip=document.createElement('span');
+    rip.className='g-rip'; rip.style.width=rip.style.height=sz+'px';
+    rip.style.left=(e.clientX-r.left-sz/2)+'px';
+    rip.style.top=(e.clientY-r.top-sz/2)+'px';
+    h.appendChild(rip);
+    rip.addEventListener('animationend',()=>rip.remove(),{once:true});
+    setTimeout(()=>{if(rip.parentNode)rip.remove();},700);
+  },{passive:true});
+  /* 品牌 ✦ 星芒点击彩蛋 */
+  const emb=document.querySelector('.brand-emblem');
+  if(emb){
+    emb.title='点一下试试 ✦';
+    emb.addEventListener('click',()=>{
+      emb.classList.remove('pop'); void emb.offsetWidth; emb.classList.add('pop');
+      const r=emb.getBoundingClientRect();
+      burst(r.left+r.width/2,r.top+r.height/2,8,44);
+    });
+  }
+  /* 轻量指针星尘微粒层（停手淡净立刻 stop rAF + clearRect） */
+  const cv=document.createElement('canvas'); cv.id='gemDust'; cv.setAttribute('aria-hidden','true');
+  document.body.appendChild(cv);
+  const ctx=cv.getContext('2d');
+  let W=0,H=0,dpr=1,raf=0,lastT=0,lx=-999,ly=-999; const ps=[];
+  function resize(){dpr=Math.min(1.5,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(ctx)ctx.setTransform(dpr,0,0,dpr,0,0);}
+  resize(); addEventListener('resize',resize,{passive:true});
+  function draw(c,x,y,r,rot,col,al){
+    c.save();c.translate(x,y);c.rotate(rot);c.globalAlpha=al;c.fillStyle=col;c.beginPath();
+    c.moveTo(0,-r);c.quadraticCurveTo(r*.16,-r*.16,r,0);c.quadraticCurveTo(r*.16,r*.16,0,r);
+    c.quadraticCurveTo(-r*.16,r*.16,-r,0);c.quadraticCurveTo(-r*.16,-r*.16,0,-r);
+    c.closePath();c.fill();c.restore();
+  }
+  function spawn(x,y,n,v0){
+    if(off()||!ctx) return;
+    const pal=document.body.classList.contains('night')
+      ?['#A8C7FA','#C5A3FF','#F2B8B5','#FFFFFF']:['#4285F4','#9B72CB','#D96570','#8AB4F8'];
+    for(let i=0;i<n;i++){
+      const a=Math.random()*Math.PI*2, v=(v0||.6)*(.4+Math.random()*.9);
+      ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.15,r:3+Math.random()*4,
+        rot:Math.random()*Math.PI,vr:(Math.random()-.5)*.08,t0:performance.now(),
+        life:540+Math.random()*220,col:pal[(Math.random()*pal.length)|0]});
+    }
+    if(ps.length>60) ps.splice(0,ps.length-60);
+    if(!raf) raf=requestAnimationFrame(tick);
+  }
+  function tick(now){
+    raf=0; if(!ctx) return;
+    ctx.clearRect(0,0,W,H);
+    const dk=document.body.classList.contains('night');
+    for(let i=ps.length-1;i>=0;i--){
+      const p=ps[i],age=now-p.t0; if(age>=p.life){ps.splice(i,1);continue;}
+      const k=age/p.life; p.x+=p.vx;p.y+=p.vy;p.vx*=.96;p.vy*=.96;p.rot+=p.vr;
+      draw(ctx,p.x,p.y,p.r*(1-k*.35),p.rot,p.col,(1-k)*(1-k)*(dk?.72:.55));
+    }
+    if(ps.length) raf=requestAnimationFrame(tick);
+  }
+  addEventListener('pointermove',e=>{
+    if(off()) return;
+    const now=performance.now();
+    if(Math.hypot(e.clientX-lx,e.clientY-ly)<18||now-lastT<40) return;
+    lx=e.clientX;ly=e.clientY;lastT=now;spawn(e.clientX,e.clientY,1,.5);
+  },{passive:true});
+  addEventListener('pointerdown',e=>{
+    if(off()||e.button!==0) return;
+    if(e.target.closest&&e.target.closest('input,textarea,select')) return;
+    spawn(e.clientX,e.clientY,5,1.4);
+  },{passive:true});
+  window.__gemPanelFx={burst,activeDust:()=>ps.length,rafActive:()=>!!raf};
 })();
 </script></body></html>

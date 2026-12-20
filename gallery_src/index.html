@@ -514,6 +514,9 @@ body{font-family:var(--font-ui);background:var(--bg)}
 [data-theme=dark] #bgfx .glow{opacity:.18!important}
 html.has-sitebg header.main-toolbar{background:transparent;border-bottom:0;box-shadow:none;
   backdrop-filter:none;-webkit-backdrop-filter:none}
+html.has-sitebg header h1{
+  text-shadow:0 1px 10px color-mix(in srgb,var(--panel) 95%,transparent),
+              0 0 2px color-mix(in srgb,var(--panel) 92%,transparent)}
 
 /* ── 顶栏：干净扁平，色调胶囊（无粗框无发光） ── */
 header.main-toolbar{padding:12px 24px 10px;gap:8px 12px;align-items:center;
@@ -587,22 +590,38 @@ main{padding:16px 24px 40px}
 
 .card{background:var(--card-bg);border:1px solid var(--glass-line);border-radius:var(--r-card);
   box-shadow:none;
-  transition:transform .18s var(--ease-ios),border-color .18s var(--ease-ios),background .18s var(--ease-ios);
+  transition:transform .26s cubic-bezier(.2,.8,.2,1),border-color .22s var(--ease-ios),
+             box-shadow .26s var(--ease-ios),background .2s var(--ease-ios);
   animation:pop .26s var(--ease-ios) backwards;animation-delay:calc(min(var(--i,0),14)*10ms)}
 html.has-sitebg .card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.32)}
 [data-theme=dark] html.has-sitebg .card,
 html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-color:rgba(255,255,255,.14)}
-.card::after{display:none}
-/* 悬停：轻微抬起 2px，不发光不彩边 */
-.card:hover,.card:active,.card:focus-visible{transform:translateY(-2px)}
-.card:hover{border-color:color-mix(in srgb,var(--brand) 48%,var(--glass-line));
-  background:color-mix(in srgb,var(--panel) 18%,transparent);box-shadow:none}
-.card:active{transform:translateY(0);box-shadow:none}
+/* 指针追踪柔光（仅悬停那一张显示，静止零开销） */
+.card::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;
+  background:radial-gradient(240px circle at var(--mx,50%) var(--my,30%),
+    color-mix(in srgb,var(--brand) 16%,transparent),
+    color-mix(in srgb,#9B72CB 8%,transparent) 42%,transparent 72%);
+  transition:opacity .26s var(--ease-ios)}
+.card.g-hov::before,.card:hover::before{opacity:1}
+/* 斜向抛光玻璃扫光（悬停时轻轻掠过一次） */
+.card::after{content:'';display:block;position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.34) 48%,transparent 66%);
+  transform:translateX(-125%) skewX(-18deg);opacity:0;transition:none}
+[data-theme=dark] .card::after{
+  background:linear-gradient(115deg,transparent 30%,rgba(168,199,250,.22) 48%,transparent 66%)}
+.card:hover::after{opacity:1;transform:translateX(145%) skewX(-18deg);
+  transition:transform .68s cubic-bezier(.2,.75,.2,1),opacity .2s}
+/* 悬停：轻盈弹起 + 细腻 Gemini 蓝描边与柔和层次影（静止态严禁挂 transform） */
+.card:hover,.card:focus-visible{transform:translateY(-5px) scale(1.012);z-index:4}
+.card:hover{border-color:color-mix(in srgb,var(--brand) 58%,var(--glass-line));
+  background:color-mix(in srgb,var(--panel) 18%,transparent);
+  box-shadow:0 16px 32px -12px color-mix(in srgb,var(--brand) 28%,rgba(0,0,0,.18))}
+.card:active{transform:translateY(-1px) scale(.985);transition-duration:.1s}
 .card:focus-visible{border-color:var(--brand);box-shadow:0 0 0 2px var(--on-bg)}
 /* 立绘区域彻底透明，让背景立绘穿透整个卡片网格 */
 .card .thumb{background:transparent!important}
-.card .thumb img{transition:transform .28s var(--ease-ios),opacity .26s ease-out}
-.card:hover .thumb img,.card:focus-visible .thumb img{transform:scale(1.03)}
+.card .thumb img{transition:transform .34s cubic-bezier(.2,.8,.2,1),opacity .26s ease-out}
+.card:hover .thumb img,.card:focus-visible .thumb img{transform:scale(1.055)}
 /* 只在底部放文字的区域垫轻薄半透条，确保可读且不挡上方画面 */
 .card .body{padding:9px 12px 11px;
   background:color-mix(in srgb,var(--panel) 72%,transparent);
@@ -754,6 +773,7 @@ setTimeout(function(){var b=document.getElementById('bootveil');if(b&&!b.classLi
 
 <script src="./loading.js"></script>
 <script src="./favorites.js"></script>
+<script src="./gemini_fx.js"></script>
 <script src="water_bg.js"></script>   <!-- 水面背景（三页共用，正本 gallery_src/water_bg.js） -->
 <script src="site_bg_live.js"></script>  <!-- 动态网站背景：Spine / Live2D（三页共用，正本 gallery_src/site_bg_live.js） -->
 <script src="./index.js"></script>

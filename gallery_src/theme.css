@@ -149,3 +149,19 @@ html{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dim) 45%,trans
   border-radius:var(--r-chip);border:2px solid transparent;background-clip:content-box}
 ::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--txt2) 60%,transparent);background-clip:content-box}
 ::-webkit-scrollbar-track{background:transparent}
+
+/* ── Gemini 共享动效 Token 与 View Transition 圆形扩散 ── */
+@property --g-ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root{
+  --gem-ring:conic-gradient(from var(--g-ang),#4285F4,#9B72CB,#D96570,#F4B400,#4285F4);
+}
+@keyframes gAngSpin{to{--g-ang:360deg}}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){animation:gThemeReveal .48s cubic-bezier(.2,0,0,1)}
+@keyframes gThemeReveal{
+  from{clip-path:circle(0% at var(--cx,92%) var(--cy,4%))}
+  to{clip-path:circle(150% at var(--cx,92%) var(--cy,4%))}
+}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-new(root){animation:none}
+}

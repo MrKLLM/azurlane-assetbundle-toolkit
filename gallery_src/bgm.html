@@ -782,6 +782,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
 </div>
 
 <script src="favorites.js"></script>
+<script src="gemini_fx.js"></script>
 <script src="water_bg.js"></script>
 <script>
 const P='';
@@ -1318,8 +1319,10 @@ document.querySelectorAll('.grp').forEach(g=>g.onclick=e=>{
   g.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.v===nv&&c.dataset.k===k));
   render()});
 $('gTheme').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  document.documentElement.dataset.theme=b.dataset.t;
-  try{localStorage.setItem('gallery.theme',b.dataset.t)}catch(_){}});
+  const run=()=>{document.documentElement.dataset.theme=b.dataset.t;
+    try{localStorage.setItem('gallery.theme',b.dataset.t)}catch(_){}};
+  const rm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(!rm&&document.startViewTransition) document.startViewTransition(run); else run();});
 document.onkeydown=e=>{
   if(e.target.tagName==='INPUT'&&e.target.id!=='vol')return;
   if(e.code==='Space'){e.preventDefault();$('pp').click()}
