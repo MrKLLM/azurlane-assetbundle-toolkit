@@ -3022,13 +3022,13 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
 }
 
 /* ---------- Spine 引擎（复用 spine-all.js，单皮肤加载） ---------- */
-let spState = null; // {cancelled, raf}
-function stopSpine(){ if(spState){ spState.cancelled=true; if(spState.raf)cancelAnimationFrame(spState.raf); spState=null; } }
+let spState = null; // {cancelled, raf, dispose}
+function stopSpine(){ if(spState){ spState.cancelled=true; if(spState.raf)cancelAnimationFrame(spState.raf); if(spState.dispose)try{spState.dispose();}catch(e){} spState=null; } }
 async function startSpine(s, sk){
   const info=sk.spine||{}; const folder=info.folder||sk.key; const parts=(info.parts&&info.parts.length)?info.parts:[folder];
   const base=P+'Spine_v2/'+folder+'/';
   stopSpine();
-  const my={cancelled:false, raf:0}; spState=my;
+  const my={cancelled:false, raf:0, dispose:null}; spState=my;
   try{
     viewEl.innerHTML='<div id="spcwrap"></div>';
     const wrap=document.getElementById('spcwrap'); wrap.style.cssText='position:absolute;inset:0';
@@ -3038,7 +3038,14 @@ async function startSpine(s, sk){
     const scene=new spine.SceneRenderer(cv,glctx,false);
     const gl=glctx.gl; gl.clearColor(0,0,0,0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 
-    async function loadPart(pn,cfg){
+    async function loadPart(pn,cfg,hasImage){
+      if(cfg && cfg.type==='image'){
+        const img=new Image(); img.crossOrigin='anonymous';
+        await new Promise((rs,rj)=>{img.onload=rs;img.onerror=()=>rj(new Error('bg '+cfg.imageFile));img.src=base+cfg.imageFile;});
+        const tex=new spine.GLTexture(glctx,img,false);
+        return {type:'image',tex,img,rect:cfg.rect||[0,0,0,0],color:cfg.color||[1,1,1,1],
+                rotZ:cfg.rotZ||0,anims:[],skinNames:[],bestSkin:null,skin:null,cov:0,startAnim:'',cfg};
+      }
       const skelR=await fetch(base+pn+'.skel'); if(!skelR.ok)throw new Error('skel '+pn+' 404');
       const bytes=new Uint8Array(await skelR.arrayBuffer());
       const atlasR=await fetch(base+pn+'.atlas'); if(!atlasR.ok)throw new Error('atlas '+pn+' 404');
@@ -3081,23 +3088,44 @@ async function startSpine(s, sk){
          整目录统一缩放会被 fit() 的取景归一化吃掉。必须在 updateWorldTransform 之前设 ——
          根骨骼那条分支才乘 skeleton.scaleX/Y。 */
       if(cfg&&cfg.localScale){ skeleton.scaleX=cfg.localScale[0]||1; skeleton.scaleY=cfg.localScale[1]||1; }
+      if(hasImage && cfg && cfg.anchoredPosition){
+        skeleton.x=cfg.anchoredPosition[0]||0;
+        skeleton.y=cfg.anchoredPosition[1]||0;
+      }
       skeleton.updateWorldTransform(spine.Physics.update);
       const anim=new spine.AnimationState(new spine.AnimationStateData(data));
       const anims=(data.animations||[]).filter(a=>a.duration>0.01).map(a=>({name:a.name||a,dur:+a.duration.toFixed(1)}));
-      return {skeleton,anim,data,anims,skinNames,bestSkin,skin:bestSkin,cov:bestCov,
+      return {type:'skeleton',skeleton,anim,data,anims,skinNames,bestSkin,skin:bestSkin,cov:bestCov,
               startAnim:(cfg&&cfg.startingAnimation)||''};
     }
 
     /* 分层的权威清单只有一份：`Spine_v2/<目录>/parts.json`（extract_spine_v2.py 从 prefab 落盘）。
        拿不到就报错，**绝不回落到"目录里有哪些 .skel"** —— 那个 glob 正是把本体与和谐版
        叠在一起画、造出 15 对逐像素相同 CG 的根因（docs/TROUBLESHOOTING.md §58）。 */
-    const pcfg={};
+    const pcfg={}; let partList=parts, hasImageLayer=false;
     {const r=await fetch(base+'parts.json');
      if(!r.ok) throw new Error('缺 parts.json（先跑 py -3 scripts/extract_spine_v2.py --parts-only 补）');
-     for(const l of ((await r.json()).layers||[])) pcfg[l.layer]=l;}
+     const pj=(await r.json()).layers||[];
+     for(const l of pj) pcfg[l.layer]=l;
+     const act=pj.filter(l=>l.active!==false);
+     if(act.length && act.every(l=>Number.isInteger(l.order)))
+       partList=act.slice().sort((a,b)=>a.order-b.order).map(l=>l.layer);
+     hasImageLayer=act.some(l=>l.type==='image');}
     const layers=[]; let loadFail=0;
-    for(const pn of parts){ try{ const L=await loadPart(pn,pcfg[pn]); L.name=pn; layers.push(L); if(my.cancelled)return; }catch(e){ loadFail++; console.warn('part fail',pn,e); } }
-    if(!layers.length)throw new Error('部件加载失败（'+parts.join(',')+'）');
+    for(const pn of partList){ try{ const L=await loadPart(pn,pcfg[pn],hasImageLayer); L.name=pn; layers.push(L); if(my.cancelled){ if(L.tex)try{L.tex.dispose();}catch(e){} return; } }catch(e){ loadFail++; console.warn('part fail',pn,e); } }
+    if(!layers.length)throw new Error('部件加载失败（'+partList.join(',')+'）');
+    const hasImg=layers.some(L=>L.type==='image');
+    my.dispose=()=>{ layers.forEach(L=>{ if(L.tex)try{L.tex.dispose();}catch(e){} }); };
+    function drawLayer(L){
+      if(L.hidden===true) return;
+      if(L.type==='image'){
+        const c=L.color||[1,1,1,1], r=L.rect;
+        scene.batcher.setBlendMode(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+        scene.drawTexture(L.tex,r[0],r[1],r[2],r[3],new spine.Color(c[0],c[1],c[2],c[3]));
+      }else{
+        scene.drawSkeleton(L.skeleton);
+      }
+    }
     /* 诊断出口：逐层隔离截图（`scripts/diag/spine_layer_isolate.py`）——
        回答「画面里这块东西到底是哪一层画的」。判取景之前先看这个，别再看整图猜。 */
     window.__spLayers=layers;
@@ -3107,7 +3135,7 @@ async function startSpine(s, sk){
        ⚠️ 但必须带 `SPINE_FRAME_V`（取景/绘制序的语义版本号）：机位是**上一版取景规则下**存下来的，
        规则一变它就是脏数据。实测天津风皮肤2 连修四轮，用户每次打开都"还是那个样"，
        一部分原因就是他前几轮为了找人把滚轮拉到 0.36 倍，这个机位一直被恢复。 */
-    const SPINE_FRAME_V=2;
+    const SPINE_FRAME_V=3;
     const vkey=sk.key+'|spine';
     const vm=vmemCommitter(vkey, ()=>({camX:+camX.toFixed(2), camY:+camY.toFixed(2),
                                        zoom:+zoom.toFixed(4), fv:SPINE_FRAME_V}));
@@ -3153,7 +3181,12 @@ async function startSpine(s, sk){
         }
       }catch(e){}   // 读不到贴图就按"有内容"算：宁可取景保守，也不要裁掉画面
       inkCache.set(key,hit); return hit; }
-    function extents(L){ const arr=[];
+    function extents(L){
+      if(L.type==='image'){
+        const r=L.rect;
+        return (r&&r[2]>0&&r[3]>0)?[{isImage:true,r:[r[0],r[1],r[0]+r[2],r[1]+r[3]]}]:[];
+      }
+      const arr=[];
       for(const slot of L.skeleton.slots){ const a=slot.getAppliedPose().getAttachment(); if(!a||!slot.bone||!slot.bone.active)continue;
         const col=(slot.data&&slot.data.setupPose&&slot.data.setupPose.color)||{r:1,g:1,b:1,a:1};
         if(col.a<=0.001)continue;
@@ -3220,6 +3253,7 @@ async function startSpine(s, sk){
         return (nb.sort((a,b)=>(b.list.length-a.list.length))[0]||per[0]||{}).name; })();
       const drop=[];
       for(const g of per){
+        if(g.isImage) continue;   // 权威 prefab 活跃背景层不参与巨幕剔除（与 CG 导出同口径）
         if(g.name===mainName) continue;
         /* 前景特效层（T 后缀）：只渲染，不计取景。实测 `tianjinfeng_2` 的 `2T`（红光/光点）
            的 y 一直伸到 2773，把取景框从"本体∪2M"的 2205×**2014** 拉高到 2205×**3065**
@@ -3227,6 +3261,7 @@ async function startSpine(s, sk){
         if(/[Tt](\d*)$/.test(g.name||'')) drop.push(g);
       }
       for(const g of per){
+        if(g.isImage) continue;
         if(!g.box||g.list.length>8) continue;                 // ① 只有"薄层"才可能是背景板
         let ox0=1e9,oy0=1e9,ox1=-1e9,oy1=-1e9,any=false;
         for(const u of per){ if(u===g||!u.box) continue; any=true;
@@ -3242,7 +3277,7 @@ async function startSpine(s, sk){
     }
     let framePer=[];
     function computeFrameBox(){
-      const per=[]; layers.forEach(L=>{ try{ const l=extents(L); per.push({name:L.name||'', list:l, box:union(l)}); }catch(e){} });
+      const per=[]; layers.forEach(L=>{ try{ const l=extents(L); per.push({name:L.name||'', isImage:L.type==='image', list:l, box:union(l)}); }catch(e){} });
       /* 两种取景模式共用同一份"哪些层算背景巨幕"的判断，按钮只切换它**生效与否** ——
          否则切到「完整场景」再切回来时，按钮该不该显示都无从判断。 */
       const all=dropBackdropLayers(per), drop=frameAll?[]:all;
@@ -3258,7 +3293,7 @@ async function startSpine(s, sk){
       for(const g of per){ if(drop.indexOf(g)<0) cur=cur.concat(g.list); }
       let box=union(cur);
       for(let round=0;round<6&&box;round++){ const w=box[2]-box[0], h=box[3]-box[1], T=Math.max(w,h)*0.02;
-        const kill=new Set(cur.filter(e=> (e.r[0]<=box[0]+T||e.r[1]<=box[1]+T||e.r[2]>=box[2]-T||e.r[3]>=box[3]-T)
+        const kill=new Set(cur.filter(e=> !e.isImage && (e.r[0]<=box[0]+T||e.r[1]<=box[1]+T||e.r[2]>=box[2]-T||e.r[3]>=box[3]-T)
                                           && !inksOf(e.a,e.col)));
         if(!kill.size)break;
         const rest=cur.filter(e=>!kill.has(e)), nb=union(rest);
@@ -3284,11 +3319,12 @@ async function startSpine(s, sk){
       const b=document.getElementById('spPlay'); if(b) b.textContent='播放';
       const dt=1/30; let left=Math.max(0,+sec||0);
       while(left>1e-6){ const d=Math.min(dt,left);
-        layers.forEach(L=>{ try{ if(L.anim){ L.anim.update(d); L.anim.apply(L.skeleton);
+        layers.forEach(L=>{ if(L.type==='image')return; try{ if(L.anim){ L.anim.update(d); L.anim.apply(L.skeleton);
           L.skeleton.updateWorldTransform(spine.Physics.update); } }catch(e){} });
         left-=d; }
       return +(1).toFixed(0); };
     window.__layerBoxes=()=>layers.map(L=>{ try{ const l=extents(L), b=union(l);
+      if(L.type==='image') return {name:L.name, type:'image', n:l.length, box:b&&b.map(x=>Math.round(x))};
       const tr=(L.anim&&L.anim.tracks&&L.anim.tracks[0])||null;
       const tm=(tr&&tr.trackTime!=null)?+Number(tr.trackTime).toFixed(2):null;
       const du=(tr&&tr.animation&&tr.animation.duration!=null)?+Number(tr.animation.duration).toFixed(1):null;
@@ -3323,7 +3359,7 @@ async function startSpine(s, sk){
       layers.forEach(L=>{ if(L.__frameDrop&&L.hidden!==true){ L.hidden=true; hid.push(L); } });
       if(hid.length){ try{
         gl.clear(gl.COLOR_BUFFER_BIT); scene.begin();
-        layers.forEach(L=>{ if(L.hidden!==true) scene.drawSkeleton(L.skeleton); });
+        layers.forEach(L=>{ drawLayer(L); });
         scene.end(); }catch(e){} }
       hid.forEach(L=>{ L.hidden=false; });
       const px=new Uint8Array(W*H*4);
@@ -3396,7 +3432,13 @@ async function startSpine(s, sk){
     resize();
     // 动画：取各层「有时长」动画名并集（空占位 0 秒动画已过滤）
     const animUnion=[]; layers.forEach(L=>L.anims.forEach(a=>{if(animUnion.indexOf(a.name)<0)animUnion.push(a.name);}));
-    bar.innerHTML=`<label>动画</label><select id="spAnim"></select><label id="spSkinLbl" style="display:none">皮肤</label><select id="spSkin" style="display:none"></select><span class="dock-sep"></span><button id="spPlay">暂停</button><button id="spFit">复位</button><button id="spFrame" style="display:none">完整场景</button><button id="spFull">全屏</button><span class="dock-sep"></span><span class="pill" id="spParts">${layers.length} 层部件${loadFail?' · '+loadFail+' 层失败':''}</span>`;
+    bar.innerHTML=`<label>动画</label><select id="spAnim"></select><label id="spSkinLbl" style="display:none">皮肤</label><select id="spSkin" style="display:none"></select><span class="dock-sep"></span><button id="spPlay">暂停</button><button id="spFit">复位</button><button id="spBgToggle" class="on" style="${hasImg?'':'display:none'}" title="显示或隐藏背景层">背景</button><button id="spFrame" style="display:none">完整场景</button><button id="spFull">全屏</button><span class="dock-sep"></span><span class="pill" id="spParts">${layers.length} 层部件${loadFail?' · '+loadFail+' 层失败':''}</span>`;
+    const spBgBtn=document.getElementById('spBgToggle');
+    if(spBgBtn) spBgBtn.onclick=()=>{
+      const nextOn=!spBgBtn.classList.contains('on');
+      spBgBtn.classList.toggle('on', nextOn);
+      layers.forEach(L=>{ if(L.type==='image') L.hidden=!nextOn; });
+    };
     document.getElementById('spFull').onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else viewEl.requestFullscreen().catch(()=>{}); };
     document.addEventListener('fullscreenchange', resize);
     /* ---------- 动画**一律完整播放**，不做任何"跳过某段"的裁剪（2026-10-05 用户裁定） ----------
@@ -3408,7 +3450,7 @@ async function startSpine(s, sk){
        若以后又出现"画面里少了人"，先按 §110 查绘制序与相位，**不要动播放区间**。 */
     const sel=document.getElementById('spAnim');
     (animUnion.length?animUnion:['']).forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n||'(setup pose)';sel.appendChild(o);});
-    function setAnim(n){ layers.forEach(L=>{ try{
+    function setAnim(n){ layers.forEach(L=>{ if(L.type==='image')return; try{
         if(n && L.anims.some(a=>a.name===n)) L.anim.setAnimation(0,n,true);
         else if(L.anims.some(a=>a.name==='normal')) L.anim.setAnimation(0,'normal',true);
       }catch(e){} }); }
@@ -3417,7 +3459,7 @@ async function startSpine(s, sk){
        下拉框仍是「选一个、全层跟」的简单语义 —— 用户手动改时覆盖 prefab 的写法。 */
     const firstStart=layers.map(L=>L.startAnim).find(n=>n&&animUnion.indexOf(n)>=0)||'';
     const def=firstStart||(animUnion.indexOf('normal')>=0?'normal':animUnion[0]);
-    layers.forEach(L=>{ const n=(L.startAnim&&L.anims.some(a=>a.name===L.startAnim))?L.startAnim:def;
+    layers.forEach(L=>{ if(L.type==='image')return; const n=(L.startAnim&&L.anims.some(a=>a.name===L.startAnim))?L.startAnim:def;
                         if(n){ try{ L.anim.setAnimation(0,n,true); }catch(e){} } });
     sel.value=def||'';
     sel.onchange=()=>setAnim(sel.value);
@@ -3428,12 +3470,12 @@ async function startSpine(s, sk){
        顶点跟"动画跑起来之后"完全不是一回事（实测 `tianjinfeng_2` 主层在 setup 态下
        extents 计数 0、动画态 85，取景框宽度差近一倍）。
        初始化那段末尾也是同一个道理（那里有一段同样的 apply）。 */
-    function reframe(){ layers.forEach(L=>{ try{ if(L.anim){ L.anim.update(0); L.anim.apply(L.skeleton); }
+    function reframe(){ layers.forEach(L=>{ if(L.type==='image')return; try{ if(L.anim){ L.anim.update(0); L.anim.apply(L.skeleton); }
                             L.skeleton.updateWorldTransform(spine.Physics.update); }catch(e){} });
       computeFrameBox(); fit(); }
     const skinUnion=[]; layers.forEach(L=>(L.skinNames||[]).forEach(k=>{if(skinUnion.indexOf(k)<0)skinUnion.push(k);}));
     const ssk=document.getElementById('spSkin'), sskLbl=document.getElementById('spSkinLbl');
-    const setLayerSkin=(L,name)=>{ try{
+    const setLayerSkin=(L,name)=>{ if(L.type==='image')return; try{
         /* name 可以是：skin 名字符串 / skin 对象 / null（=裸 setup，会清空命名 skin 的附件）。
            ⚠️ 一定要能传**对象**：`data.defaultSkin` 只存在于 SkeletonData 上，未必能在
            `data.findSkin(名字)` 里找到，而"自动"分支恰恰需要它（见下）。 */
@@ -3470,7 +3512,7 @@ async function startSpine(s, sk){
     window.__setAllSkin=(v)=>{ layers.forEach(L=>{ if(!v) setLayerSkin(L,null);
       else if((L.skinNames||[]).indexOf(v)>=0) setLayerSkin(L,v); });
       reframe(); };
-    window.__skinInfo=()=>layers.map(L=>({name:L.name, skin:L.skin, cov:L.cov,
+    window.__skinInfo=()=>layers.filter(L=>L.type!=='image').map(L=>({name:L.name, skin:L.skin, cov:L.cov,
       nAttach:(()=>{let n=0;for(const sl of L.skeleton.slots)if(sl.getAppliedPose().getAttachment())n++;return n;})()}));
     document.getElementById('spPlay').onclick=e=>{playing=!playing;e.target.textContent=playing?'暂停':'播放';};    document.getElementById('spFit').onclick=()=>{fit();zoom=1;vm.touch();};
     /* 「完整场景 / 对准角色」：只改**默认镜头**（背景巨幕算不算进取景框），
@@ -3498,11 +3540,12 @@ async function startSpine(s, sk){
       /* 动画**从头到尾完整播**，循环由 spine 自己的 loop 处理，不做任何区间裁剪
          （为什么这里曾经有过一段"跳过消散段"的回绕、以及为什么必须删掉，见上面 setAnim 处的说明）。 */
       if(playing)layers.forEach(L=>{
+        if(L.type==='image')return;
         L.anim.update(dt);L.anim.apply(L.skeleton);L.skeleton.updateWorldTransform(spine.Physics.update);});
       gl.clear(gl.COLOR_BUFFER_BIT); scene.camera.position.set(camX,camY,0); scene.camera.zoom=1/(base1*zoom); scene.camera.update(); scene.begin();
       /* `L.hidden` 是**诊断钩子**：`scripts/diag/spine_layer_isolate.py` 用它逐层隔离截图，
          回答「画面里这块东西是谁画的」。正常路径永远是 undefined ⇒ 行为不变。 */
-      layers.forEach(L=>{ if(L.hidden!==true) scene.drawSkeleton(L.skeleton); }); scene.end();
+      layers.forEach(L=>{ drawLayer(L); }); scene.end();
       /* 像素级二次构图（§98）：必须**同帧同步**读 —— 下一帧 gl 的 backbuffer 已被
          换掉，`readPixels` 只会读到空白。窗口尺寸稳定后再做。
          ⚠️ 2026-10-05 修：此处原是 `setTimeout(pixelFit,80)`，**恰好推到下一帧**，
@@ -3522,7 +3565,7 @@ async function startSpine(s, sk){
        主层那 85 个部件落在框外 ⇒ 弹窗里躯干/下肢/大狐尾整块看不见（截图实测：角色部件跑到
        45° 菱形背景外）。页面工具栏那句「1×缩放 · 部件 0 帧」也是同一个根因的旁证。
        ⇒ 判据：**凡「setup 落笔 0、动画落笔很多」的层，取景框必须在 apply 之后算**。 */
-    layers.forEach(L=>{ try{ if(L.anim){ L.anim.update(0); L.anim.apply(L.skeleton); }
+    layers.forEach(L=>{ if(L.type==='image')return; try{ if(L.anim){ L.anim.update(0); L.anim.apply(L.skeleton); }
                             L.skeleton.updateWorldTransform(spine.Physics.update); }catch(e){} });
     computeFrameBox(); fit(); syncFrameUI();
     (function(){ const m=vmemGet(vkey);   // 回到上次看这个皮肤时的机位（世界坐标，换窗口尺寸不错位）

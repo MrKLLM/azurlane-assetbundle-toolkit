@@ -154,6 +154,11 @@ def refuse_without_backup(out_root):
     return 2
 
 
+def _safe_node_tag(s):
+    s = re.sub(r"[^A-Za-z0-9_]+", "_", str(s or "bg")).strip("_")
+    return s or "bg"
+
+
 def write_parts(name, out_dir):
     """把游戏 prefab 真正挂着的层列表落进导出目录，作为分层的**唯一权威**。
 
@@ -162,13 +167,17 @@ def write_parts(name, out_dir):
     决定分层，viewer 与 cg_export.html 共用那份列表 ⇒ 本体与和谐版被叠在一起画，
     实测 234 个目录里 30 个多画、15 对 CG 逐像素完全相同（`docs/TROUBLESHOOTING.md` §58）。
 
-    读不到层列表时**不写文件**，让下游 `build_gallery_index.py` 大声报错 ——
-    写一个空壳 parts.json 等于把同一个 bug 换个地方留着。
-    返回 (payload, "") 或 (None, 原因) —— 原因要说准，别把「层文件没导出」
-    报成「读不到 prefab」（本轮真错过一次）。
+    同时提取活跃（自身+全祖先 m_IsActive==True）的非 SkeletonGraphic 背景层（MeshImage/Image，
+    如 `banerwei_2`、`kaiersheng_2`、`gaoxiong_6`、`kalangshitade` 等 14 个皮肤）。
+    绘制序采用 `(Canvas.m_SortingOrder, DFS先序)`，精确还原 Unity 真实渲染前后关系。
+
+    读不到层列表或活跃背景层缺失源包时**不写文件**，让下游大声报错 ——
+    绝不静默丢弃背景层或写空壳 parts.json。
+    返回 (payload, "") 或 (None, 原因)。
     """
     import compose_paintings_v2 as C
-    layers = [nd for nd in C.skel_layers(f"spinepainting/{name}") if nd["layer"]]
+    prefab = f"spinepainting/{name}"
+    layers = [nd for nd in C.skel_layers(prefab) if nd["layer"]]
     if not layers:
         return None, "prefab 里没有可解析的 SkeletonGraphic 层"
     have = {x[:-5] for x in os.listdir(out_dir) if x.endswith(".skel")}
@@ -177,15 +186,23 @@ def write_parts(name, out_dir):
         # 层文件不在盘上：写出来只会让前端 fetch 404，宁可报错
         # （实测 `fulangxisike_2` 就是这种空壳目录：只有一个散 PNG、没有任何 .skel）
         return None, f"prefab 挂了但目录里没有这些 skel: {missing}"
-    # 「order」= Unity UI 的真实绘制序（DFS 先序，先画的在下面）。**只在每一层都读到时才写**——
-    # 缺一个就不写，让下游 `build_gallery_index.py` 明确回落到名字启发式并点名告警，
-    # 绝不拿半截的序冒充权威（2026-10-05 天津风皮肤2：本体被不透明房间层盖住）。
-    order_ok = all(nd.get("renderIndex", -1) >= 0 for nd in layers)
-    payload = {
-        "bundle": f"spinepainting/{name}",
-        "source": "prefab SkeletonGraphic 节点（权威），非目录 glob",
-        "layers": [{
+
+    img_infos = C.spine_image_layers(prefab)
+    rendered_imgs = []
+    for idx, im_info in enumerate(img_infos):
+        img, rect, err = C.render_spine_image_layer(im_info)
+        if img is None:
+            return None, err
+        tag = _safe_node_tag(im_info.get("node"))
+        img_file = f"__bg_{idx}_{tag}.png"
+        layer_id = f"__img_{idx}_{tag}"
+        rendered_imgs.append((im_info, img, rect, layer_id, img_file))
+
+    entries = []
+    for nd in layers:
+        item = {
             "layer": nd["layer"],
+            "type": "skeleton",
             "skelFile": nd["layer"] + ".skel",
             "node": nd["node"],
             "active": nd["active"],
@@ -194,12 +211,44 @@ def write_parts(name, out_dir):
             "anchoredPosition": nd["anchoredPosition"],
             "localScale": nd["localScale"],
             "rotZ": nd["rotZ"],
-        } for nd in layers],
-    }
+            "sortingOrder": int(nd.get("sortingOrder", 0)),
+            "dfsIndex": int(nd.get("renderIndex", -1)),
+        }
+        entries.append((item["sortingOrder"], item["dfsIndex"], item))
+
+    for im_info, img, rect, layer_id, img_file in rendered_imgs:
+        out_png = os.path.join(out_dir, img_file)
+        img.save(out_png)
+        item = {
+            "layer": layer_id,
+            "type": "image",
+            "imageFile": img_file,
+            "node": im_info.get("node", ""),
+            "active": True,
+            "rect": rect,
+            "rotZ": im_info.get("rotZ", 0.0),
+            "color": im_info.get("color", [1.0, 1.0, 1.0, 1.0]),
+            "sortingOrder": int(im_info.get("sortingOrder", 0)),
+            "dfsIndex": int(im_info.get("renderIndex", -1)),
+        }
+        entries.append((item["sortingOrder"], item["dfsIndex"], item))
+
+    order_ok = all(it["dfsIndex"] >= 0 for _, _, it in entries)
     if order_ok:
-        for pl, nd in zip(payload["layers"], layers):
-            pl["order"] = nd["renderIndex"]
+        entries.sort(key=lambda x: (x[0], x[1]))
+        out_layers = []
+        for ord_i, (_, _, it) in enumerate(entries):
+            it["order"] = ord_i
+            out_layers.append(it)
     else:
+        out_layers = [it for _, _, it in entries]
+
+    payload = {
+        "bundle": prefab,
+        "source": "prefab SkeletonGraphic + 活跃 MeshImage/Image 节点（权威），非目录 glob",
+        "layers": out_layers,
+    }
+    if not order_ok:
         payload["orderNote"] = "prefab 层级里没读全每一层的绘制序，下游按层名启发式排"
     with open(os.path.join(out_dir, "parts.json"), "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)
@@ -305,10 +354,14 @@ def main():
         out_dir = os.path.join(OUT_ROOT, n)
         try:
             if bak_root:
-                # `--parts-only` 只写 parts.json ⇒ 只取那一份；整批重提取会连
+                # `--parts-only` 会写 parts.json 及活跃背景 __bg_*.png；整批重提取会连
                 # skel/atlas/png 一起重写 ⇒ 现有文件全取。备份范围必须等于覆写范围。
-                snapshot_prior(out_dir, n, bak_root,
-                               ["parts.json"] if parts_only else None, rec)
+                only_baks = None
+                if parts_only:
+                    only_baks = ["parts.json"]
+                    if os.path.isdir(out_dir):
+                        only_baks += sorted(f for f in os.listdir(out_dir) if f.startswith("__bg_") and f.endswith(".png"))
+                snapshot_prior(out_dir, n, bak_root, only_baks, rec)
             if parts_only:
                 # 只补分层的权威列表，不重新解码贴图 —— 免得为了写一个小 json
                 # 去碰 234 个目录里已经正确的 PNG/atlas/skel

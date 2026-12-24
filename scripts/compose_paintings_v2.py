@@ -191,6 +191,158 @@ def cab_owner(prefab_bundle, cab):
     return _cab_owner_cache[prefab_bundle].get(cab)
 
 
+def _collect_spine_scene_info(prefab_bundle):
+    """提取 spinepainting UI prefab 的公共场景信息：
+    GameObject 激活链、Canvas.m_OverrideSorting/m_SortingOrder、RectTransform 世界框、DFS 序号。
+    """
+    env = load_bundle(prefab_bundle)
+    if not env:
+        return None
+    objs = {o.path_id: o for o in env.objects}
+    scr = {o.path_id: o.read().m_Name for o in env.objects if o.type.name == "MonoScript"}
+    ext_cabs = [x.name for x in serialized_file(env).externals]
+
+    go_data = {}
+    for o in env.objects:
+        if o.type.name == "GameObject":
+            gd = o.read()
+            go_data[o.path_id] = (gd.m_Name, bool(getattr(gd, "m_IsActive", True)))
+
+    canvas_of_go = {}
+    for o in env.objects:
+        if o.type.name == "Canvas":
+            try:
+                ct = o.read_typetree()
+                gid = ct.get("m_GameObject", {}).get("m_PathID", 0)
+                if gid:
+                    canvas_of_go[gid] = (bool(ct.get("m_OverrideSorting")), int(ct.get("m_SortingOrder", 0)))
+            except Exception:
+                pass
+
+    rects = {}
+    t_par, t_kids, rect_pid_of_go, go_of_tr = {}, {}, {}, {}
+    for o in env.objects:
+        if o.type.name not in ("RectTransform", "Transform"):
+            continue
+        try:
+            t = o.read()
+        except Exception:
+            continue
+        gid = getattr(getattr(t, "m_GameObject", None), "m_PathID", 0)
+        if gid:
+            rect_pid_of_go[gid] = o.path_id
+        go_of_tr[o.path_id] = gid
+        t_par[o.path_id] = getattr(getattr(t, "m_Father", None), "m_PathID", 0)
+        t_kids[o.path_id] = [getattr(c, "m_PathID", 0) for c in (getattr(t, "m_Children", None) or [])]
+        if o.type.name == "RectTransform":
+            rects[o.path_id] = t
+
+    render_idx = {}
+    _i = 0
+    for _rt in sorted(p for p, f in t_par.items() if not f):
+        _stack = [_rt]
+        while _stack:
+            _cur = _stack.pop()
+            render_idx[_cur] = _i
+            _i += 1
+            _stack.extend(reversed(t_kids.get(_cur, [])))
+
+    # 根空间 RectTransform 世界框（以根节点中心 pivot 为原点，符合 Spine 1 unit = 1 UI px 的 Y-up 坐标）
+    boxes, mirrors = {}, {}
+    def _local_rect(r, pw, ph):
+        amin, amax = r.m_AnchorMin, r.m_AnchorMax
+        sd = r.m_SizeDelta
+        ap = r.m_AnchoredPosition
+        piv = r.m_Pivot
+        w = (amax.x - amin.x) * pw + sd.x
+        h = (amax.y - amin.y) * ph + sd.y
+        px = amin.x * pw + ap.x + (amax.x - amin.x) * pw * piv.x
+        py = amin.y * ph + ap.y + (amax.y - amin.y) * ph * piv.y
+        return (px - piv.x * w, py - piv.y * h, w, h)
+
+    def _visit(pid, p_local, p_world):
+        r = rects[pid]
+        lx, ly, lw, lh = _local_rect(r, p_local[2], p_local[3])
+        ax = p_world[2] / p_local[2] if p_local[2] else 1.0
+        ay = p_world[3] / p_local[3] if p_local[3] else 1.0
+        wx = p_world[0] + lx * ax
+        wy = p_world[1] + ly * ay
+        ww, wh = lw * ax, lh * ay
+        ls = getattr(r, "m_LocalScale", None)
+        sx = (ls.x if ls else 1) or 1
+        sy = (ls.y if ls else 1) or 1
+        piv = r.m_Pivot
+        pcx, pcy = wx + piv.x * ww, wy + piv.y * wh
+        ww2, wh2 = ww * abs(sx), wh * abs(sy)
+        wx2, wy2 = pcx - piv.x * ww2, pcy - piv.y * wh2
+        boxes[pid] = (wx2, wy2, ww2, wh2)
+        mirrors[pid] = (sx < 0, sy < 0)
+        for c in t_kids.get(pid, []):
+            if c in rects:
+                _visit(c, (lx, ly, lw, lh), (wx2, wy2, ww2, wh2))
+
+    roots = [p for p in rects if not t_par.get(p)]
+    for root in roots:
+        r = rects[root]
+        sd = r.m_SizeDelta
+        piv = r.m_Pivot
+        # 根中心对齐 (0, 0)，这样其子节点 anchor=(0.5,0.5), ap=(0,0) 的中心正好在 Spine 世界原点 (0,0)
+        rx0, ry0 = -piv.x * sd.x, -piv.y * sd.y
+        boxes[root] = (rx0, ry0, sd.x, sd.y)
+        mirrors[root] = (False, False)
+        for c in t_kids.get(root, []):
+            if c in rects:
+                _visit(c, (0.0, 0.0, sd.x, sd.y), (rx0, ry0, sd.x, sd.y))
+
+    def eff_active(gp):
+        seen, cur = set(), rect_pid_of_go.get(gp, 0)
+        if not cur:
+            return go_data.get(gp, ("", True))[1]
+        while cur and cur not in seen:
+            seen.add(cur)
+            gid = go_of_tr.get(cur, 0)
+            if gid and not go_data.get(gid, ("", True))[1]:
+                return False
+            cur = t_par.get(cur, 0)
+        return True
+
+    def eff_sorting_order(gp):
+        seen, cur = set(), rect_pid_of_go.get(gp, 0)
+        while cur and cur not in seen:
+            seen.add(cur)
+            gid = go_of_tr.get(cur, 0)
+            if gid in canvas_of_go:
+                ovr, ordv = canvas_of_go[gid]
+                if ovr:
+                    return ordv
+            cur = t_par.get(cur, 0)
+        return 0
+
+    def resolve_bundle(file_id):
+        if file_id == 0:
+            return prefab_bundle
+        if 1 <= file_id <= len(ext_cabs):
+            cab = ext_cabs[file_id - 1]
+            return cab_owner(prefab_bundle, cab) if cab else None
+        return None
+
+    return {
+        "env": env,
+        "objs": objs,
+        "scr": scr,
+        "ext_cabs": ext_cabs,
+        "go_data": go_data,
+        "rects": rects,
+        "rect_pid_of_go": rect_pid_of_go,
+        "render_idx": render_idx,
+        "boxes": boxes,
+        "mirrors": mirrors,
+        "eff_active": eff_active,
+        "eff_sorting_order": eff_sorting_order,
+        "resolve_bundle": resolve_bundle,
+    }
+
+
 def skel_layers(prefab_bundle):
     """列出 UI prefab 里每个 `SkeletonGraphic` 节点 —— 即游戏**真正挂着**的一个 Spine 图层。
 
@@ -208,47 +360,15 @@ def skel_layers(prefab_bundle):
     返回 [] 表示读不到该 prefab 或它里面没有 SkeletonGraphic（调用方**必须**把它当错误，
     不许回落到 glob，否则等于把这个 bug 留着）。
     """
-    env = load_bundle(prefab_bundle)
-    if not env:
+    info = _collect_spine_scene_info(prefab_bundle)
+    if not info:
         return []
-    objs = {o.path_id: o for o in env.objects}
-    scr = {o.path_id: o.read().m_Name for o in env.objects if o.type.name == "MonoScript"}
-    rect_of_go = {}
-    for o in env.objects:
-        if o.type.name == "RectTransform":
-            r = o.read()
-            rect_of_go[getattr(getattr(r, "m_GameObject", None), "m_PathID", 0)] = r
-    ext_cabs = [x.name for x in serialized_file(env).externals]
-    # ---------- 渲染序（2026-10-05 补，只加字段、**不改本函数返回列表的顺序**） ----------
-    # Unity UI 按 transform 层级**深度先序、子节点按 m_Children 顺序**绘制，先绘制者压在下面。
-    # 为什么必须要这一份：`build_gallery_index.py` 此前按**层名后缀**猜先后（B<M<T、其余落进 M 桶），
-    # 而 `tianjinfeng_2` 的房间层叫 `2B2` —— 结尾是数字不是 `B`，于是和本体落进同一个桶，
-    # 桶内按本列表的任意顺序排 ⇒ 本体先画、被那张 7000×7007 的不透明房间整块盖住
-    # （用户报"空中那份天津风没显示"）。层的**集合**一直由本函数权威给出，缺的是**先后**。
-    # 读不到层级信息时该层给 -1，调用方**必须**据此放弃 order 字段回落到启发式 ——
-    # 不许拿一个"猜出来的序"冒充权威。
-    t_par, t_kids, rect_pid_of_go = {}, {}, {}
-    for o in env.objects:
-        if o.type.name not in ("RectTransform", "Transform"):
-            continue
-        try:
-            t = o.read()
-        except Exception:
-            continue
-        gid = getattr(getattr(t, "m_GameObject", None), "m_PathID", 0)
-        if gid:
-            rect_pid_of_go[gid] = o.path_id
-        t_par[o.path_id] = getattr(getattr(t, "m_Father", None), "m_PathID", 0)
-        t_kids[o.path_id] = [getattr(c, "m_PathID", 0) for c in (getattr(t, "m_Children", None) or [])]
-    render_idx = {}
-    _i = 0
-    for _rt in sorted(p for p, f in t_par.items() if not f):
-        _stack = [_rt]
-        while _stack:
-            _cur = _stack.pop()
-            render_idx[_cur] = _i
-            _i += 1
-            _stack.extend(reversed(t_kids.get(_cur, [])))
+    env = info["env"]
+    objs = info["objs"]
+    scr = info["scr"]
+    rects = info["rects"]
+    rect_pid_of_go = info["rect_pid_of_go"]
+    render_idx = info["render_idx"]
     out = []
     for o in env.objects:
         if o.type.name != "MonoBehaviour":
@@ -262,13 +382,10 @@ def skel_layers(prefab_bundle):
         layer, why = "", "无 skeletonDataAsset"
         p = getattr(d, "skeletonDataAsset", None)
         if p is not None:
-            b = prefab_bundle
             fid = getattr(p, "m_FileID", 0)
-            if fid:
-                cab = ext_cabs[fid - 1] if 1 <= fid <= len(ext_cabs) else None
-                b = cab_owner(prefab_bundle, cab) if cab else None
-                if b is None:
-                    why = "CAB 不在依赖表"
+            b = info["resolve_bundle"](fid)
+            if fid and b is None:
+                why = "CAB 不在依赖表"
             if b:
                 t = find_obj(b, getattr(p, "m_PathID", 0))
                 if t is not None:
@@ -277,7 +394,7 @@ def skel_layers(prefab_bundle):
                     why = ""
                 else:
                     why = "解析不到 SkeletonDataAsset 对象"
-        r = rect_of_go.get(gp)
+        r = rects.get(rect_pid_of_go.get(gp, 0))
         ap = sc = [0.0, 0.0]
         rot = 0.0
         if r is not None:
@@ -291,12 +408,155 @@ def skel_layers(prefab_bundle):
             "layer": layer, "why": why,
             "node": gd.m_Name if gd else "",
             "active": bool(gd.m_IsActive) if gd is not None else None,
+            "effActive": info["eff_active"](gp),
             "anim": str(getattr(d, "startingAnimation", "") or ""),
             "skin": str(getattr(d, "initialSkinName", "") or ""),
             "anchoredPosition": ap, "localScale": sc, "rotZ": rot,
             "renderIndex": render_idx.get(rect_pid_of_go.get(gp), -1),
+            "sortingOrder": info["eff_sorting_order"](gp),
         })
     return out
+
+
+def spine_image_layers(prefab_bundle):
+    """列出 spinepainting prefab 里所有**活跃（自身+全祖先 m_IsActive==True）**的
+    非 SkeletonGraphic 落笔节点（MeshImage / UI.Image 背景层等）。
+
+    零名字启发式：所有 `*_shophx` 遮挡条与 `2b_2`/`a2_2` 子节点均因祖先关闭而被自动排除。
+    若某节点的 m_Sprite CAB 无法在依赖表中定位，仍返回该条目（`spr_bundle=None`），
+    由调用方报错而不是静默丢弃背景层。
+    """
+    info = _collect_spine_scene_info(prefab_bundle)
+    if not info:
+        return []
+    env = info["env"]
+    scr = info["scr"]
+    go_data = info["go_data"]
+    rects = info["rects"]
+    rect_pid_of_go = info["rect_pid_of_go"]
+    render_idx = info["render_idx"]
+    boxes = info["boxes"]
+    mirrors = info["mirrors"]
+    out = []
+    for o in env.objects:
+        if o.type.name != "MonoBehaviour":
+            continue
+        try:
+            d = o.read()
+        except Exception:
+            continue
+        cls = scr.get(getattr(getattr(d, "m_Script", None), "m_PathID", 0))
+        if cls == "SkeletonGraphic":
+            continue
+        try:
+            spr = d.m_Sprite
+        except Exception:
+            continue
+        spid = getattr(spr, "m_PathID", 0)
+        sfid = getattr(spr, "m_FileID", 0)
+        if not spid:
+            continue
+        gp = getattr(getattr(d, "m_GameObject", None), "m_PathID", 0)
+        if not info["eff_active"](gp):
+            continue
+        gname = go_data.get(gp, ("", True))[0]
+        rpid = rect_pid_of_go.get(gp, 0)
+        r = rects.get(rpid)
+        rot = 0.0
+        if r is not None:
+            q = getattr(r, "m_LocalRotation", None)
+            if q is not None:
+                rot = round(math.degrees(2 * math.atan2(float(q.z), float(q.w))), 3)
+        sb = info["resolve_bundle"](sfid)
+        cab_missing = None
+        if sb is None and 1 <= sfid <= len(info["ext_cabs"]):
+            cab_missing = info["ext_cabs"][sfid - 1]
+        mesh_pid = 0
+        mesh_bundle = sb
+        try:
+            m = d.mMesh
+            mesh_pid = getattr(m, "m_PathID", 0)
+            if mesh_pid:
+                mb = info["resolve_bundle"](getattr(m, "m_FileID", 0))
+                if mb:
+                    mesh_bundle = mb
+        except Exception:
+            pass
+        frame = None
+        try:
+            rs = d.mRawSpriteSize
+            if rs and rs.x > 0 and rs.y > 0:
+                frame = (float(rs.x), float(rs.y))
+        except Exception:
+            pass
+        col = [1.0, 1.0, 1.0, 1.0]
+        try:
+            mc = d.m_Color
+            col = [round(float(mc.r), 4), round(float(mc.g), 4),
+                   round(float(mc.b), 4), round(float(mc.a), 4)]
+        except Exception:
+            pass
+        out.append({
+            "node": gname,
+            "cls": cls or "Image",
+            "active": True,
+            "spr_bundle": sb,
+            "spr_pid": spid,
+            "spr_fid": sfid,
+            "spr_cab_missing": cab_missing,
+            "mesh_bundle": mesh_bundle,
+            "mesh_pid": mesh_pid,
+            "frame": frame,
+            "color": col,
+            "box": boxes.get(rpid, (0.0, 0.0, 0.0, 0.0)),
+            "mirror": mirrors.get(rpid, (False, False)),
+            "rotZ": rot,
+            "renderIndex": render_idx.get(rpid, -1),
+            "sortingOrder": info["eff_sorting_order"](gp),
+        })
+    return out
+
+
+def render_spine_image_layer(img_info):
+    """把 spine_image_layers() 返回的单个背景节点渲染成 (PIL RGBA 顶行在上, [x, y, w, h] Spine Y-up 根空间, err)。
+    复用 build_part() 的 mesh / 无 mesh 解码逻辑，严防双重 Y 翻转。
+    """
+    sb = img_info.get("spr_bundle")
+    if not sb:
+        cab = img_info.get("spr_cab_missing") or "?"
+        return None, None, f"背景层 {img_info.get('node')} 的 Sprite CAB({cab}) 不在本地依赖表/磁盘上"
+    part = {
+        "spr_bundle": sb,
+        "spr_pid": img_info["spr_pid"],
+        "mesh_bundle": img_info.get("mesh_bundle") or sb,
+        "mesh_pid": img_info.get("mesh_pid", 0),
+        "frame": img_info.get("frame"),
+    }
+    res = build_part(part)
+    if res is None:
+        return None, None, f"背景层 {img_info.get('node')} 无法读取 Sprite/Texture2D ({sb}:{img_info['spr_pid']})"
+    arr, bbox, frame = res
+    rx, ry, rw, rh = img_info["box"]
+    sx = rw / frame[0] if frame[0] else 1.0
+    sy = rh / frame[1] if frame[1] else 1.0
+    x0, y0, x1, y1 = bbox
+    mx, my = img_info.get("mirror", (False, False))
+    if mx:
+        x0, x1 = frame[0] - x1, frame[0] - x0
+    if my:
+        y0, y1 = frame[1] - y1, frame[1] - y0
+    wx0 = rx + x0 * sx
+    wy0 = ry + y0 * sy
+    ww = (x1 - x0) * sx
+    wh = (y1 - y0) * sy
+    # build_part() 返回 Y-up 数组，转成标准顶行在上的 PNG 需上下翻转一次
+    img = Image.fromarray(arr.astype(np.uint8), "RGBA").transpose(Image.FLIP_TOP_BOTTOM)
+    if mx:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    if my:
+        img = img.transpose(Image.FLIP_TOP_BOTTOM)
+    rect = [round(float(wx0), 2), round(float(wy0), 2), round(float(ww), 2), round(float(wh), 2)]
+    return img, rect, ""
 
 
 def decoded_texture(bundle_name, path_id):

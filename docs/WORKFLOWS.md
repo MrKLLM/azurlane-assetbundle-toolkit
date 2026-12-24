@@ -586,6 +586,14 @@
   （`--extra` 是本轮给该 runner 加的透传参数）。
 - 详见 `TROUBLESHOOTING.md` §42。
 
+#### WF-14 追加（2026-12-24）：活跃 `MeshImage`/`UI.Image` 背景层与 `base.apk` 基础层 `.ys` 补齐
+
+- **筛选判据**：零名字启发式，遍历 prefab 中非 `SkeletonGraphic` 且 `m_Sprite.m_PathID != 0` 的 `MonoBehaviour`，按「自身 + 全祖先 `GameObject.m_IsActive == True`」过滤（自动排除 `*_shophx` 遮挡条与 `2b_2`/`a2_2` 关闭子节点）。
+- **绘制序**：以 `(Canvas.m_OverrideSorting ? m_SortingOrder : 0, dfsIndex)` 升序统一编排骨架与背景层 `order`（修复 `haerbin_3`/`kalangshitade` 前后倒挂与 `gaoxiong_6` 双背景夹层）。
+- **缺失顶层背景包补拉**：热更 `hashes*.csv` 查不到的 `<名>/<名>bg*` 基础包在设备 `base.apk` 的 `assets/AssetBundles/<rel>.ys`（标准无加密 `UnityFS`）。Windows 下切忌直接捕获 `adb shell unzip -p` stdout，须在设备侧解到 `/data/local/tmp/_al_bg.tmp` 再 `adb pull` 并校验 `UnityFS` 文件头与 CAB/Sprite 匹配。
+- **验证判据**：`scripts/diag/spine_bg_pilot_verify.py`（隔离目录提取 + 反向缺包非零退出 + `size=2400, animFrame=1` 导出对照组 `maxdiff=0` + 实时 `#spBgToggle` 显隐可逆 + 5 格对照图目视核验）。
+- **涉及文件**：`scripts/compose_paintings_v2.py`、`scripts/extract_spine_v2.py`、`gallery_src/cg_export.html`、`gallery_src/index.html`、`scripts/diag/spine_bg_pilot_verify.py`；详情见 `docs/TROUBLESHOOTING.md` §268。
+
 #### WF-14 追加（2026-09-26）：取景判据 = "这一刻会不会落笔"，两套工具与两条否证
 
 - **弹窗侧已修**：`gallery_src/index.html` 的 `boundsOf()` 里

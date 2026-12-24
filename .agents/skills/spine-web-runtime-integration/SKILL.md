@@ -1,7 +1,7 @@
 ---
 name: spine-web-runtime-integration
 description: 在网页里集成 Spine 运行时（3.8 / 4.3 两代 spine-webgl）做动态立绘渲染与批量出图，覆盖 .skel/.json 骨架分流、atlas 多页加载、必须 setSkin（否则命名 skin 独有部件整块不显示）、**多层之间的绘制序（层名后缀启发式必翻车，只能取引擎层级；含"某一层整块看不见"如何区分是没渲染还是被盖住）**、setup pose 与动画第 0 帧是两种语义、相机视口与 fit 包围盒陷阱（含"恒不渲染的巨幕遮罩撑爆取景"与"不透明纯色黑底撑爆取景"两类，以及判据必须落在取景那一刻）、readPixels 在实时 viewer 里不可用、0 秒占位动画过滤、TDZ 变量遮蔽、无头 CDP 验收判据，**以及把骨架当网站背景用（§14：七步绘制序列少一步就一帧不画、`camera.zoom` 存倒数、帧计数才是"在不在动"的唯一证据）**。当需要让 .skel/.atlas 模型在浏览器里动起来、反馈"模型缺胳膊少腿/比例怪/层加载失败/导出出来是中间一小块四周全黑/**少了个人/被另一块盖住**"、或要批量渲染 Spine 立绘成 PNG 时使用。触发词：Spine 网页播放、spine-webgl、spine-all.js、SkeletonBinary、SkeletonJson、atlas 图集页、setSkin、皮肤、SceneRenderer、比例怪、缺下半身、部件不显示、setup pose、CG 导出、层失败、动态立绘渲染、骨骼动画截图、取景、包围盒、画面太小、只占中间一小块、四周全黑、fit、层序、绘制序、遮挡、少了个人、谁压谁。不适用于 AssetBundle 侧的 Spine 资源还原与页纹理补齐（那是 unity-assetbundle-painting-restore），也不适用于 Live2D 网页集成（live2d-web-runtime-integration）。
-version: 1.1.13
+version: 1.1.14
 ---
 
 # Spine 网页运行时集成与批量出图
@@ -369,4 +369,15 @@ const anims = (data.animations || []).filter(a => a.duration > 0.01)
 - **全库影响面扫描**：`scripts/diag/spine_backdrop_scan.js`（`--only`/`--limit`/`--json`）
 - **逐层隔离截图**（回答"这块是谁画的"）：`scripts/diag/spine_layer_isolate.py <中文名> <key>`
 - 弹窗取值数值：`scripts/diag/spine_dialog_shot.py`（打印页面 `window.__frameInfo()`）
-- 事故记录：`docs/TROUBLESHOOTING.md` §42（缺整块身体）、§44（含"mojibake 是我自己日志的假象"更正）、§98（弹窗缺像素级二次构图）、§99（多层坐标系不同源，附三条否证）、§100（其「真根因/修法/验证」三段**已被 §105 否证**）、**§105（真根因 = 背景巨幕层把取景框撑到 5 倍，按层剔除；含导出页为什么不套同判据）**
+- 事故记录：`docs/TROUBLESHOOTING.md` §42（缺整块身体）、§44（含"mojibake 是我自己日志的假象"更正）、§98（弹窗缺像素级二次构图）、§99（多层坐标系不同源，附三条否证）、§100（其「真根因/修法/验证」三段**已被 §105 否证**）、**§105（真根因 = 背景巨幕层把取景框撑到 5 倍，按层剔除；含导出页为什么不套同判据）**、§268（活跃 MeshImage/UI.Image 背景层与 `base.apk` `.ys` 基础包补齐）。
+
+## 11. Prefab 活跃 `MeshImage`/`UI.Image` 背景层与骨架同框渲染
+
+当 Spine 皮肤的场景由 `SkeletonGraphic` 角色 + `MeshImage`/`UI.Image` 静态背景板组成时：
+
+1. **祖先链激活过滤**：只收「自身 + 全祖先 `GameObject.m_IsActive == True`」且 `m_Sprite.m_PathID != 0` 的非骨架节点，零名字启发式，可自动排除遮挡条（`*_shophx`）。
+2. **网格引用字段名**：部分 `MeshImage` 带 `mMesh`（无下划线）+ `mRawSpriteSize`，复用立绘光栅化路径导出顶行在上的 PNG；普通 `Image` 按 `m_Rect` 裁切，防双重 Y 翻转。
+3. **绘制序用 `(Canvas.m_SortingOrder, DFS 先序)`**：仅靠 DFS 序会把挂了 `Canvas(override=True, sortingOrder=-90)` 的背景盖在角色（`-80`）之上，也处理不了 `BG1(-90) → B(-88) → BG2(-85) → T(-80)` 双背景夹层。
+4. **混合态与偏移**：在同一 `scene.begin()...scene.end()` 批次中画背景前必须执行 `scene.batcher.setBlendMode(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)`，防止前一个骨架的 additive 态污染背景；`SkeletonGraphic` 的 `anchoredPosition` 仅在含 `image` 层时赋给 `skeleton.x/y`，避免波及无背景的既有皮肤。
+5. **取景并集**：在 `framingBox` / `extents` 中将 `image` 层的世界框直接并入结果，跳过 `dropOutliers`、`dropBackdropLayers` 与 `inksOf` 剥离。
+6. **基础包定位**：热更清单查不到的 `<名>/<名>bg*` 常位于安装 `base.apk` 的 `assets/AssetBundles/<rel>.ys`（无加密 `UnityFS`）。Windows 下务必设备侧 `unzip -p > /data/local/tmp/...` 再 `adb pull`，不要直接读 `adb shell` stdout。

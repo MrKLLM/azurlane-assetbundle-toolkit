@@ -13766,3 +13766,34 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 > 3. **回归验收**：`talk_verify.py` PASS、`interact_verify.py` 4/4 ALL PASS、`hit_verify.py --only antu_2,gezi_2,lingbo` 89/89 `WIRING=0`；内联 CDP 10/10 全绿（`light_alpha=0.56 / dark_alpha=0.44`、`idle2` index 52 < `idle10` index 60、`演示 1/14 · 登录` → `已回到默认待机`、`console_errors=0`）。
 > 4. **2026-12-20 侧边栏 3D 翻牌动作栏 + 台词框进一步降透明**：① 详情左侧 `.side` 改为 3D 翻牌（`perspective:1200px` + `preserve-3d`，`cubic-bezier(.2,0,0,1)` 零过冲，减动效无动画），正面保留原有 `#mName/#mActs/#mMeta/#mSkins` 并在 `皮肤 / 变体` 标题右侧仅 Live2D 时显示 `⇄ 动作栏`；背面 `#mMotionSide` 共享 `fillSel()` 同一份 5 组自然排序 `buckets`，支持中英文搜索、分组折叠、`演示`/`回默认`/`重播` 代理联动与 `⇄ 皮肤` 翻回；切离 Live2D 或关弹窗自动翻回正面。底部 `#l2bar` 加 `⇄ 动作栏` 按钮，非全屏隐藏 `.l2-sel-keep`（`#l2Motion` 仍在 DOM 100% 兼容既有探针）。② `.talksub` 透明度由 `0.56/0.44` 降至昼 `rgba(255,255,255,.28)` / 夜 `rgba(10,12,18,.22)` + `blur(4px)` + 柔文字描边阴影。**回归**：`favorites_probe`、`talk_verify`、`interact_verify` 4/4、`hit_verify` 89/89 全绿；内联 CDP 13/13 全绿（`light_alpha=0.28 / dark_alpha=0.22`、104 项搜索「摸头」高亮联动、切标签自动翻回、`console_errors=0`）。
 > 5. **2026-12-20 全屏左侧滑出动作栏抽屉**：全屏目标为 `#mView`，左侧 `#mSide` 不在全屏子树导致 `⇄ 动作栏` 无效且底部仍现原生下拉。修法：将背面内容包成 `#mMotionBody`，在 `#mView` 内新增对称左侧半透明抽屉 `#l2FsDrawer`（`.l2fs-drawer`，昼 `0.78` / 夜 `0.76` + `blur(10px)`，零过冲）；`fullscreenchange` 时调用幂等 `dockMotionSide(toFs)` 在 `#mMotionSide` 与 `#l2FsDrawer` 之间搬运同一节点（全屏默认收起、`#mbFlipBack` 切换 `× 收起` / `⇄ 皮肤`），并在 `stopLive2D()` / `closeShip()` / `my.off()` 最前归位防丢；删除 `#mView:fullscreen .l2-sel-keep{display:inline-block}`。**回归**：`talk_verify` PASS、`interact_verify` 4/4 PASS、真实全屏 CDP 11/11 全绿（`console_errors=0`）。
+
+## §268 Spine 活跃 `MeshImage`/`UI.Image` 背景层补齐：`Canvas.m_SortingOrder` 覆写序、`mMesh` 字段名与 `base.apk` `.ys` 基础层（2026-12-24）
+
+**现象**：14 个 Spine 皮肤（`aisaikesi_7`、`banerwei_2`、`bisimaiz`、`gaoxiong_6`、`haerbin_3`、`haixiao_3_doa`、`huanchang_2`、`huben_2`、`kaiersheng_2`、`kalangshitade`、`lundun_3`、`luyisiweier_2`、`masaiqu_2`、`ougen_7`，共计 15 个真背景层）的实时播放与导出 CG 缺失背景板。
+
+**根因与关键发现**：
+1. `extract_spine_v2.py` / `compose_paintings_v2.py` 的 `skel_layers()` 仅收集 `SkeletonGraphic`，忽略了活跃的非骨架落笔节点（13 个 `MeshImage` + `kalangshitade` 普通 `UI.Image`）。
+2. **仅靠 DFS 先序绘制序不足**：`haerbin_3`/`kalangshitade` 的 `bg` 在 DFS 序上排在角色之后，但挂有 `Canvas(m_OverrideSorting=True, m_SortingOrder=-90)`（角色为 `-80`）；`gaoxiong_6` 更是交错夹层 `BG1(-90) → gaoxiong_6B(-88) → BG2(-85) → gaoxiong_6T(-80)`。绘制序必须升级为 `(sortingOrder, dfsIndex)`。
+3. **网格引用字段名为 `mMesh`（无下划线）**，不是 `m_Mesh`；`kaiersheng_2`/`lundun_3`/`gaoxiong_6` 均靠 `mMesh` + `mRawSpriteSize` 光栅化切块背景。
+4. **4 个皮肤的 5 个顶层背景包不在热更目录**：`banerwei_2/banerwei_2bg`、`gaoxiong_6/gaoxiong_6bg1`、`gaoxiong_6/gaoxiong_6bg2`、`haixiao_3_doa/haixiao_3_doabg`、`ougen_7/ougen_7bg` 均位于设备已安装的 9.8.160 `base.apk` 基础层内（`assets/AssetBundles/<rel>.ys`，标准无加密 `UnityFS`）。
+5. `huben_2`（`[-207, 66]`）与 `luyisiweier_2`（`[-15, -137]`）的 `SkeletonGraphic` 带非零 `anchoredPosition`，需在含 `image` 层时赋给 `skeleton.x/y` 才能与背景精确对齐。
+
+**修法**：
+1. `scripts/compose_paintings_v2.py`：新增 `_collect_spine_scene_info()`、`spine_image_layers()`（按自身+全祖先 `m_IsActive` 过滤，零名字启发式，自动排除 `*_shophx` 与 `2b_2`/`a2_2` 关闭子节点）与 `render_spine_image_layer()`（复用 `build_part()` 并翻转回顶行在上的 PNG）。`skel_layers()` 保留原字段并补 `effActive`/`sortingOrder`。
+2. `scripts/extract_spine_v2.py`：`write_parts()` 同时导出活跃背景为 `__bg_<序号>_<节点名>.png`，并在 `parts.json` 写入 `"type": "image"`、世界框 `rect` 及 `(sortingOrder, dfsIndex)` 权威 `order`；缺失背景源包时拒绝写盘并返回非零退出码。`--parts-only` 备份涵盖已有 `__bg_*.png`。
+3. 从 MuMu `127.0.0.1:16384` 的 `base.apk` 在设备侧解压到 `/data/local/tmp/` 再 `adb pull`（避免 Windows 文本流破坏二进制），补齐 5 个顶层背景包到 `files/AssetBundles/`。
+4. `gallery_src/cg_export.html` & `gallery_src/index.html`：支持按 `parts.json` 权威序混合绘制 `image`（`scene.batcher.setBlendMode(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)` + `scene.drawTexture`）与 `skeleton`；仅含 `image` 层时应用 `anchoredPosition`；背景直接纳入取景并集（不走巨幕剔除与 `inksOf`）；`SPINE_FRAME_V` 升至 `3`；实时工具栏新增 `#spBgToggle` 独立背景显隐开关。
+
+**已排除的假设**：
+- **纯 DFS 先序可定前后序** → 否证（会把 `haerbin_3`/`kalangshitade` 的背景盖在角色脸上，且无法表达 `gaoxiong_6` 双背景夹层）。
+- **可从 `Output/_OLD_bak/old_local_only_20261215.zip` 恢复 `haixiao_3_doabg`** → 否证（zip 内 CAB 为 `CAB-3b1bec25…`，与 9.8.160 prefab 引用的 `CAB-e9a6aaaa…` 不匹配）。
+- **5 个缺失包在设备热更 `hashes*.csv` 里** → 否证（全量 grep 零命中，它们在 `base.apk` 基础层 `.ys` 中）。
+
+**判据与验证**：
+- `scripts/diag/spine_bg_pilot_verify.py`：3 样本 + 2 对照组隔离验证全绿，反向缺包 `banerwei_2` 返回 `rc=1`，对照组 `tianjinfeng_2`/`aersasi` 导出 CG 逐像素 `maxdiff=0`。
+- 全量 14/14 隔离提取 + CG 导出（`size=2400, animFrame=1`）+ 逐张目视核验通过；`Output/Spine_v2/`（`--bak`）与 `Output/CG_v2/` 备份换入 MD5 全匹配（`Output/_OLD_bak/spine_bg_20261224/`）。
+- `make_thumbs.py` 增量 `ok=14 skip=4861 err=0`；`build_gallery_index.py` 重建后 diff 零意外变更（仅这 14 个皮肤的 `spine.parts` 增补 `__img_*` 并按权威序排好）。
+- `test_spine_exit_code.py` ALL PASS；`check_diag_hygiene.py` PASS；真实 8777 页面 5/5 代表皮肤（含 `gaoxiong_6` 双层开关 `0→2→0`）零 console error。
+- 注：`spine_parts_wiring.py` 中 `buleisite` 一条既有提示项（旧格式 `parts.json` 写 `normal` 而当前骨架仅含 `idle`）与本批无关，未动该样本。
+
+**涉及文件**：`scripts/compose_paintings_v2.py`、`scripts/extract_spine_v2.py`、`gallery_src/cg_export.html`、`gallery_src/index.html`、`scripts/diag/spine_bg_pilot_verify.py`。
