@@ -53,17 +53,18 @@ except ImportError:
 # ============================================================
 
 # AssetBundles 源目录
-ASSET_BUNDLES_DIR = r"D:\Azur Lane Assets\files\AssetBundles"
+import paths as _P
+ASSET_BUNDLES_DIR = _P.AB
 
 # 输出根目录
-OUTPUT_ROOT = r"D:\Azur Lane Assets\Output"
+OUTPUT_ROOT = _P.OUT
 RAW_OUTPUT = os.path.join(OUTPUT_ROOT, "Raw")
 
 # 错误日志
-ERROR_LOG = r"D:\Azur Lane Assets\docs\ERRORS.log"
+ERROR_LOG = _P.ERRORS_LOG
 
 # AssetStudioCLI（可选，增强导出能力）
-ASSETSTUDIO_CLI = r"D:\Azur Lane Assets\tools\AssetStudioModGUI.net8.0\AssetStudio.CLI.exe"
+ASSETSTUDIO_CLI = _P.ASSETSTUDIO_CLI
 
 # 导出目标配置
 EXPORT_TARGETS = {

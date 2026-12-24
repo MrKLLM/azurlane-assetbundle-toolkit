@@ -24,7 +24,10 @@ sys.path.insert(0, os.path.join(HERE, '..', 'scripts', 'diag'))
 import websocket, chrome_tree   # noqa
 
 ROOT = os.path.abspath(os.path.join(HERE, '..'))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 PORT = 58963
 PROF = os.path.join(ROOT, '.diag', 'chrome_perf_cost')
 URL = 'http://127.0.0.1:8777/gallery_v2/_perf_test.html'

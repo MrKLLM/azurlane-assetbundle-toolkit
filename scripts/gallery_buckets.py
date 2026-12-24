@@ -31,6 +31,13 @@ OTHER_PREFIX = re.compile(r'^(npc|left|mid|right)')
 OTHER_SUF = re.compile(r'(_hei|_heihei|_shadow|_undefined)$|_dark(?:_memory)?$')
 # 用户点名单条，不是正则能概括的（组件立绘：一只猫、一个联动角色、一个 BOSS 碎片）
 OTHER_NAMED = {'fulami', 'error13', 'lanmao', 'sairenboss14_jz'}
+STORY_CG_RE = re.compile(r'(?:^cg_|_cg$|_memory$)')
+
+
+def is_story_cg(key):
+    """逻辑分离的「剧情 CG」档（含独立 cg_* 与 *_memory 回忆立绘，不移动磁盘路径）。"""
+    k = str(key or '').strip().lower()
+    return bool(STORY_CG_RE.search(k))
 
 
 def is_other(key):

@@ -17,7 +17,10 @@ sys.stdout.reconfigure(encoding='utf-8')
 import websocket
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 PORT = 9337
 DEBUG_DIR = os.path.join(ROOT, '.diag', 'chrome_l2d_shot')
 SHOTS = os.path.join(ROOT, '.diag', 'l2d_shots_visual')

@@ -36,8 +36,7 @@ import cdp_slot            # noqa: E402
 import chrome_tree         # noqa: E402
 import paths as P          # noqa: E402
 
-CHROME = P.tool('AL_CHROME', 'chrome', r'C:/Program Files/Google/Chrome/Application/chrome.exe',
-                r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')
+CHROME = P.CHROME
 GAL = os.path.join(P.OUT, 'gallery_v2')
 SHOTS = os.path.join(P.ROOT, '.diag', 'dorm3d_room')
 FAIL = []

@@ -567,13 +567,15 @@ WIKI_NAMES = set(meta_by_cn.keys())
 # 「其他」档判据的唯一正本在 `scripts/gallery_buckets.py`（索引器与闸门共用一份，见那份的 §85 说明）
 # 用户 2026-10-05 定档：类别只留 舰船 / 剧情角色 / 其他；`_alter`（META）不在此档，
 # 例外只有 `npc*_alter` 与 `left/mid/right*_alter`。
-from gallery_buckets import is_other     # noqa: E402
+from gallery_buckets import is_other, is_story_cg     # noqa: E402
 
 
 def reclassify():
     for s in ships.values():
         k = s['id']; name = s['name']
-        if is_other(k):                                        # 组件立绘 / 剪影 / 剧情分身
+        if is_story_cg(k):                                     # 剧情 CG / 回忆立绘（逻辑分离，不移动磁盘文件）
+            s['category'] = 'cg'; s['faction'] = ''; s['type'] = ''; s['rarity'] = ''
+        elif is_other(k):                                      # 组件立绘 / 剪影 / 剧情分身
             s['category'] = 'other'; s['faction'] = ''; s['type'] = ''; s['rarity'] = ''
         elif k in EXTRA_SHIP:                                  # 用户勾选确认的自机：舰船 + 保留 ship_meta 属性
             s['category'] = 'ship'
@@ -737,7 +739,8 @@ print('[i] 秘书舰 NPC：%d 条皮肤已并回 %d 张角色卡（%s），%d �
 for s in silhouettes:
     s['category'] = 'other'
 for v in variants:
-    v['category'] = ('other' if is_other(v['root']) else
+    v['category'] = ('cg' if is_story_cg(v['root']) else
+                     'other' if is_other(v['root']) else
                      'ship' if (SHIP_META.get(v['root']) or {}).get('category') == 'ship'
                      else 'story')
 alive = {sh['id'] for sh in ship_list}      # 秘书舰那 3 张卡是刚补进来的，宿主可达性要重算
@@ -756,8 +759,12 @@ cnt = {
     'voice_text_skins': VOICE_TEXT_ONLY,        # 只有台词、没有可播音频的皮肤（§6 第 16 条）
     'npc': sum(1 for s in ship_list if s['npc']),
     'with_faction': sum(1 for s in ship_list if s['faction']),
-    'ship': sum(1 for s in ship_list if s['category'] == 'ship'),
-    'story': sum(1 for s in ship_list if s['category'] == 'story'),
+    'ship': sum(1 for s in ship_list if s['category'] == 'ship')
+            + sum(1 for v in variants if v['category'] == 'ship'),
+    'story': sum(1 for s in ship_list if s['category'] == 'story')
+             + sum(1 for v in variants if v['category'] == 'story'),
+    'cg': sum(1 for s in ship_list if s['category'] == 'cg')
+          + sum(1 for v in variants if v['category'] == 'cg'),
     'other': sum(1 for s in ship_list if s['category'] == 'other')
                + len(silhouettes)
                + sum(1 for v in variants if v['category'] == 'other'),

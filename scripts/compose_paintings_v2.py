@@ -1071,9 +1071,9 @@ def compose(bundle_name, out_dir, faces=None, save=True):
     # 只画游戏里真开着的层。全层都是关闭态时**一律不动**：过滤会把整张画清空，
     # 而「游戏运行时激活哪一层」没有权威依据，宁可维持现状并记进清单交人工裁定。
     kept = [p for p in parts
-            if p.get("active", True) or p["name"] in FACE_SLOT_EXEMPT]
+            if p.get("active", True) or (p["name"] in FACE_SLOT_EXEMPT and p["spr_pid"] == 0)]
     dropped = [p["name"] or str(p["rect_pid"]) for p in parts
-               if not (p.get("active", True) or p["name"] in FACE_SLOT_EXEMPT)]
+               if not (p.get("active", True) or (p["name"] in FACE_SLOT_EXEMPT and p["spr_pid"] == 0))]
     if kept:
         if dropped:
             INACTIVE_SKIPPED[bundle_name] = dropped
@@ -1081,7 +1081,13 @@ def compose(bundle_name, out_dir, faces=None, save=True):
     else:
         INACTIVE_ALL.add(bundle_name)
         INACTIVE_SKIPPED.pop(bundle_name, None)
-        print(f"  ! {bundle_name}: {len(parts)} 层全为关闭态，未过滤（交人工裁定）")
+        frame_parts = [p for p in parts if p["name"].startswith("frame_")]
+        f0 = next((p for p in parts if p["name"] == "frame_0"), None)
+        if len(frame_parts) >= 2 and f0 is not None:
+            parts = [f0]
+            print(f"  ! {bundle_name}: {len(frame_parts)} 帧全关闭序列，取首帧 frame_0（§6.15）")
+        else:
+            print(f"  ! {bundle_name}: {len(parts)} 层全为关闭态，未过滤（交人工裁定）")
     boxes, mirrors, roots = layout_all(rects, father_map, children_map)
     order = draw_order(rects, father_map, children_map)
     rank = {p: i for i, p in enumerate(order)}
@@ -1089,6 +1095,10 @@ def compose(bundle_name, out_dir, faces=None, save=True):
     # face 节点：GameObject 名为 'face' 的 RectTransform（其 m_Sprite 常为空，故不在 parts 里）。
     # 真脸在独立 paintingface/<name> 包，需按此节点世界矩形叠回，否则 _rw 留脸洞者出白块。
     face_pid = next((rp for rp in rects if go_names.get(rp) == "face"), None)
+    face_has_active_sprite = (
+        any(p["rect_pid"] == face_pid and p.get("active", True) and p["spr_pid"] != 0 for p in parts)
+        if face_pid is not None else False
+    )
     FACE_DEFAULT = os.environ.get("FACE_DEFAULT", "1")
 
     # 部件按 rect 归属分组（同一 GO 多 renderer 时各自绘制）
@@ -1135,12 +1145,14 @@ def compose(bundle_name, out_dir, faces=None, save=True):
         return img, (wx0, wy0, ww, wh), (part["name"] or str(pid))
 
     def render(face_override=None):
+        placed_by_pid = {}
         placed = []
         for pid in order:
             for part in by_rect.get(pid, []):
                 got = place(part, pid, face_override)
                 if got is not None:
                     placed.append(got)
+                    placed_by_pid.setdefault(pid, []).append(got)
         # 画布 = 所有节点框 ∪ 各层实际落笔框（口径唯一正本：canvas_frame）。
         # 必须**并上全部 rect 框**而不只是 root：漏一个就会让画布比旧口径更窄，
         # 右/上边缘反而开始裁内容（baixue 实测 2427->2426，丢 2,771 个不透明像素）。
@@ -1149,23 +1161,29 @@ def compose(bundle_name, out_dir, faces=None, save=True):
         ox, oy, cw, ch = canvas_frame(frames)
         canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         cinfo = []
-        for item in placed:
-            img, rect, name = item
-            if img is None:                       # 加算光效层：只记账，不落笔
-                cinfo.append(name)
-                continue
-            wx0, wy0, ww, wh = rect
-            px = int(round(wx0 - ox))
-            py = int(round(ch - ((wy0 - oy) + wh)))
-            over(canvas, img, px, py)
-            cinfo.append(name)
-        # ---- 叠 paintingface 默认脸（只在脸谱自身落笔处量底图：透明洞看不透明占比，
-        #      「这里画的是不是这张脸」看与脸谱的逐像素色差 MAD。sat≥30 那版判据会把淡色真脸
-        #      整片误判成洞——48 张带标签样本上 MAD 两侧差 5 倍，见 §14 与 §48）----
-        if face_pid is not None and face_pid in boxes:
+
+        # ---- 叠 paintingface 默认脸：必须在 Unity draw_order 中 face_pid 的真实位置判定与叠层
+        #      （放在所有层之后会在 `xinzexi_h` 这类带 `*_front` 面纱前景层的立绘上把脸误判成
+        #      MAD=33.9 并切出硬边；挪回原层级后 MAD=5.4、面纱完整覆盖）。若 prefab 的 face 节点
+        #      本身已激活且自带 m_Sprite（如 `yunlong_3`），默认渲染直接尊重 prefab、不重复叠脸。----
+        def apply_face_gate():
+            if face_pid is None or face_pid not in boxes:
+                return
             rx, ry, rw, rh = boxes[face_pid]
             fpx = int(round(rx - ox)); fpy = int(round(ch - ((ry - oy) + rh)))
             fww = max(1, int(round(rw))); fwh = max(1, int(round(rh)))
+            if face_override is None and face_has_active_sprite:
+                FACE_GATE[bundle_name] = {
+                    "n_foot": 0,
+                    "frac_opaque": 1.0,
+                    "frac_realart": 1.0,
+                    "mad": 0.0,
+                    "hole": False,
+                    "face_px": (fpx, fpy, fww, fwh),
+                    "via": "prefab_active_sprite",
+                }
+                cinfo.append("face-skip(prefab_active_sprite)")
+                return
             fx = paintingface_face(bundle_name, FACE_DEFAULT if face_override is None else face_override)
             if fx is not None and fww > 8 and fwh > 8:
                 fimg, (fw, fh) = fx
@@ -1207,6 +1225,27 @@ def compose(bundle_name, out_dir, faces=None, save=True):
                         cinfo.append(f"face-overlay:{FACE_DEFAULT if face_override is None else face_override}")
                     else:
                         cinfo.append(f"face-skip(mad={mad:.1f})")
+
+        face_done = False
+        for pid in order:
+            if pid == face_pid and not face_done and not (face_override is None and face_has_active_sprite):
+                apply_face_gate()
+                face_done = True
+            for item in placed_by_pid.get(pid, []):
+                img, rect, name = item
+                if img is None:                       # 加算光效层：只记账，不落笔
+                    cinfo.append(name)
+                    continue
+                wx0, wy0, ww, wh = rect
+                px = int(round(wx0 - ox))
+                py = int(round(ch - ((wy0 - oy) + wh)))
+                over(canvas, img, px, py)
+                cinfo.append(name)
+            if pid == face_pid and not face_done and (face_override is None and face_has_active_sprite):
+                apply_face_gate()
+                face_done = True
+        if not face_done:
+            apply_face_gate()
         return canvas, cinfo, (ox, oy, cw, ch)
 
     os.makedirs(out_dir, exist_ok=True)

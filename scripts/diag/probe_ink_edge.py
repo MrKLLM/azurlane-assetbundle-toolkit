@@ -20,7 +20,10 @@ import chrome_tree
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import cdp_slot
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 THEME = sys.argv[1] if len(sys.argv) > 1 else 'light'
 PORT, PROFILE = cdp_slot.slot(ROOT, 'inkedge')
 SHOT = os.path.join(ROOT, '.diag', 'shots')

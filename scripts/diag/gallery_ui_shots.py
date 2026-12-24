@@ -19,7 +19,10 @@ sys.path.insert(0, HERE)
 import websocket, chrome_tree
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 BASE = 'http://127.0.0.1:8777/gallery_v2'
 WAIT = {'painting': 4.0, 'live2d': 11.0, 'spine': 11.0, 'voice': 4.0}
 

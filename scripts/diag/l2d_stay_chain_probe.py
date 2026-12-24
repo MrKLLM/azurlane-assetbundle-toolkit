@@ -25,7 +25,10 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import cdp_slot
 import chrome_tree
 
-CHROME = r"C:/Program Files/Google/Chrome/Application/chrome.exe"
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 OUT = os.path.join(ROOT, ".diag", "l2d_stay_chain")
 
 

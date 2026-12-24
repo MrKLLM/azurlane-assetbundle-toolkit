@@ -43,7 +43,10 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
 import chrome_tree
 
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 AP = argparse.ArgumentParser()
 AP.add_argument('--port', default='8799')
 AP.add_argument('--cdp', default='9342')

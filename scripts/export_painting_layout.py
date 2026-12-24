@@ -25,7 +25,8 @@ from UnityPy import config
 # 游戏把 UnityFS header 的版本字段改成了 "5.x.x"，需要显式 fallback
 config.FALLBACK_UNITY_VERSION = "2022.3.62f3"
 
-ASSET_ROOT = r"D:\Azur Lane Assets\files\AssetBundles"
+import paths as _P
+ASSET_ROOT = _P.AB
 
 
 def vec(v):

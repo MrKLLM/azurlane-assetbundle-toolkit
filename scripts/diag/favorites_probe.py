@@ -24,7 +24,10 @@ sys.path.insert(0, HERE)
 import chrome_tree
 import websocket
 
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 AP = argparse.ArgumentParser()
 AP.add_argument('--port', default='8777')
 AP.add_argument('--win', default='1440,900')

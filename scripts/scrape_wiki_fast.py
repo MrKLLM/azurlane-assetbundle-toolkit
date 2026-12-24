@@ -11,7 +11,8 @@ import concurrent.futures
 from collections import defaultdict
 
 WIKI_API = "https://wiki.biligame.com/blhx/api.php"
-OUTPUT_DIR = r"D:\Azur Lane Assets\Output\WikiData"
+import paths as _P
+OUTPUT_DIR = os.path.join(_P.OUT, 'WikiData')
 
 HEADERS = {
     "User-Agent": "AzurLaneScraper/1.0 (Educational)",

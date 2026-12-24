@@ -51,7 +51,10 @@ import cdp_slot            # noqa: E402  端口/profile 不写死，见该模块
 import chrome_tree         # noqa: E402  异常退出也要收整棵 chrome 树
 import _gallery_server as GS   # noqa: E402
 
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 
 JS = r"""(async(key)=>{ try{
   const t=ms=>new Promise(r=>setTimeout(r,ms));

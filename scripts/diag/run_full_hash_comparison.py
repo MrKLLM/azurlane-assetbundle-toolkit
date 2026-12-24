@@ -18,7 +18,10 @@ import paths as P  # noqa: E402
 import mumu_strict_adb as adb  # noqa: E402
 import mumu_strict_hashscan as hs  # noqa: E402
 
-ASSET_ROOT = Path(r'D:\Azur Lane Assets')
+import sys as _ps
+_ps.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths as _P
+ASSET_ROOT = Path(_P.ROOT)
 REMOTE = '/sdcard/Android/data/com.bilibili.azurlane/files'
 
 

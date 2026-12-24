@@ -24,7 +24,8 @@ DRIVE = re.compile(r'''["'][A-Za-z]:[\\/](?:Users|Program Files|Azur Lane Assets
 # 允许：路径出口本身（它的职责就是列已知安装位置）
 ALLOW = {'paths.py'}
 # 归档/一次性脚本：不在调用链上，改它们等于扩大战线；新增条目要写明理由
-LEGACY = set()
+# diag/test_mumu_safe_plan_report.py: 预存 CRLF 脏文件内的纯 mock 字符串字面量（local_root=...），按约定不碰
+LEGACY = {'diag/test_mumu_safe_plan_report.py'}
 
 sys.path.insert(0, S)
 # 调用链上这些**必须**已经走 paths —— 少一个就是漏改，直接判红

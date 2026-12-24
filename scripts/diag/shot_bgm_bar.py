@@ -27,7 +27,10 @@ sys.path.insert(0, HERE)
 import websocket                      # noqa: E402
 import chrome_tree                    # noqa: E402
 
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 PORT = 58970
 PROF = os.path.join(ROOT, '.diag', 'chrome_shot')
 URL = 'http://127.0.0.1:8777/gallery_v2/bgm.html'

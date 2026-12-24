@@ -4,10 +4,13 @@
 """
 import subprocess, sys, time, os
 
-ROOT = r'D:\Azur Lane Assets'
-LOG = r'D:\Azur Lane Assets\.diag\bgm_full.txt'
-STAGING_WAV = r'D:\Azur Lane Assets\.diag\bgm_backfill_wav'
-OFFICIAL = r'D:\Azur Lane Assets\Output\Audio\BGM'
+import sys as _ps
+_ps.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import paths as _P
+ROOT = _P.ROOT
+LOG = os.path.join(_P.ROOT, '.diag', 'bgm_full.txt')
+STAGING_WAV = os.path.join(_P.ROOT, '.diag', 'bgm_backfill_wav')
+OFFICIAL = os.path.join(_P.AUDIO_OUT, 'BGM')
 
 
 def log(s):
@@ -46,7 +49,7 @@ def main():
     n_flac = len([x for x in os.listdir(OFFICIAL) if x.endswith('.flac')]) if os.path.isdir(OFFICIAL) else 0
     log('\n===== 结束：decode=%s transcode=%s build=%s probe=%s verify=%s ; staging_wav=%d official_flac=%d ====='
         % (rc, rc2, rc3, rc4, rc5, n_wav, n_flac))
-    with open(r'D:\Azur Lane Assets\.diag\bgm_full_DONE.txt', 'w', encoding='utf-8') as f:
+    with open(os.path.join(_P.ROOT, '.diag', 'bgm_full_DONE.txt'), 'w', encoding='utf-8') as f:
         f.write('done rc=%s,%s,%s,%s,%s wav=%d flac=%d\n' % (rc, rc2, rc3, rc4, rc5, n_wav, n_flac))
 
 

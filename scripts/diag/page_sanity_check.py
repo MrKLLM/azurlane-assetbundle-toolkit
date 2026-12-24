@@ -7,7 +7,10 @@ import websocket
 import chrome_tree
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 PORT = 9379
 P = os.path.join(ROOT, '.diag', 'chrome_galprobe3')
 os.makedirs(P, exist_ok=True)

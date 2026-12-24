@@ -55,8 +55,7 @@ CHAR = os.path.join('files', 'AssetBundles', 'dorm3d', 'character', 'tianlangxin
 RES = os.path.join(ROOT, CHAR, 'res', 'tianlangxing_noshoes')
 PREFAB = os.path.join(ROOT, CHAR, 'prefabs', 'tianlangxing_noshoes')
 WORK = os.path.join(ROOT, '.diag', 'dorm3d_gltf')
-CHROME = P.tool('AL_CHROME', 'chrome', r'C:/Program Files/Google/Chrome/Application/chrome.exe',
-                r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')
+CHROME = P.CHROME
 PORT, PROFILE = cdp_slot.slot(ROOT, 'd3dglb')
 FAIL = []
 

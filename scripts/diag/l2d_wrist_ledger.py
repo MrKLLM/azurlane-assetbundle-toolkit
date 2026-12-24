@@ -40,7 +40,10 @@ import cdp_slot                 # noqa: E402
 import chrome_tree              # noqa: E402
 import _gallery_server as GS    # noqa: E402
 
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 KEY = 'gezi_2'
 STOPS = [(10.87, 'good'), (15.40, 'bad')]   # (clip 内秒, 标签)
 OUT = os.path.join(ROOT, '.diag', 'wrist_ledger.json')

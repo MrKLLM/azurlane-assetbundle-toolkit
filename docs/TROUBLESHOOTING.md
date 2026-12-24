@@ -13797,3 +13797,35 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - 注：`spine_parts_wiring.py` 中 `buleisite` 一条既有提示项（旧格式 `parts.json` 写 `normal` 而当前骨架仅含 `idle`）与本批无关，未动该样本。
 
 **涉及文件**：`scripts/compose_paintings_v2.py`、`scripts/extract_spine_v2.py`、`gallery_src/cg_export.html`、`gallery_src/index.html`、`scripts/diag/spine_bg_pilot_verify.py`。
+
+---
+
+## §269 第 2 批收官：叠脸原层级判定、Prefab `face.m_Sprite` 尊重激活态、`qiye_dark_memory` 首帧、剧情 CG 逻辑分离、75 脚本路径收口与 `sharecfgdata`/`ship_l2d` LuaJIT 虚拟机解码（2026-12-24）
+
+**现象与根因**：
+1. **`xinzexi_h` 叠脸硬边（§6.33②）**：此前误认为 MAD 区分不开 `xinzexi_h` 与 `yunlong_3`。实际排查发现 `compose_paintings_v2.py` 把 `paintingface` 门控与叠层放在了**所有图层最顶上**——在 `xinzexi_h` 里 `face` 槽位于前景面纱 `xinzexi_h_front` **之前**，把面纱算进去才测出 MAD=33.86 并切出矩形硬边；挪回 Unity `draw_order` 原层级后 **MAD=5.44**（远低于 30）、面纱完整覆盖。
+2. **自带 `face.m_Sprite != 0` 的 92 个皮肤**：其中 12 个 `face.active=False` 被 `FACE_SLOT_EXEMPT` 硬画了关闭态默认表情；`yunlong_3` 为 `face.active=True`（1924×2048 正面全身图），此前默认渲染又在它上面重复叠了一层 `paintingface/1`。
+3. **全关闭层序列帧 `qiye_dark_memory`（§6.15）**：4 层 `frame_0..3` 全关，原兜底把 4 帧全叠导致撕裂发糊；单独取 `frame_0` 为清晰完整的黑白暗黑企业立绘。`unknown2_memory` 本地无源包（维持现图）。
+4. **`sharecfgdata` 21 个容器字段与 `ship_l2d` 嵌套字段**：此前只能平铺读标量。查明碧蓝航线 LuaJIT 2.1 容器把 KGC 表头 `(narray, nhash)` 互换为 `(nhash, narray)`，指令字段加简单异或掩码 `A=((w>>8)&0xFF)^0xFF`、`B=((w>>24)&0xFF)^(idx&0xFF)`；全 32 表仅用 12 条建表指令。
+5. **剧情 CG 混放与路径遗留**：14 条 `cg_*` / `*_memory` 未单列分页；75 个非脏脚本仍硬编码盘符路径。
+
+**修法**：
+1. `scripts/compose_paintings_v2.py`：`FACE_SLOT_EXEMPT` 仅豁免 `spr_pid == 0` 的空 `face` 槽；全关闭序列（`frame_0..N`）取 `frame_0`；`apply_face_gate()` 挪到 `draw_order` 中 `face_pid` 的真实位置，且 `face_has_active_sprite` 时直接尊重 prefab 自身 `face`、不重复叠 `paintingface/1`。
+2. `scripts/gallery_buckets.py` & `scripts/build_gallery_index.py` & `gallery_src/index.html`：新增 `is_story_cg()` 逻辑分离（零移动 `Output/Paintings_v2/` 磁盘文件），主画廊新增「剧情 CG」分页（5 按钮计数自洽）。
+3. `tools/sharecfg_re/37_parse_sharecfgdata.py` & `41_export_lua_tables.py`：实现 `read_kgc`（互换 `nhash`/`narray`）、`read_knum`（`uleb128_33`）、12 指令迷你 VM `exec_proto` 与 `load_table_vm()`；`41_export_lua_tables.py` 优先走 VM，未产出表行时回落修复后的 `read_kgc`，新增 `--only`。
+4. `scripts/paths.py`（补 Edge 与 `ASSETSTUDIO_CLI`）与 `scripts/diag/check_paths.py`：迁移全部 75 个非脏脚本（预存 CRLF 脏文件 `diag/test_mumu_safe_plan_report.py` 记入 `LEGACY` 说明原因不碰）。
+
+**已排除的假设**：
+- **「`xinzexi_h` 与 `yunlong_3` 只能靠抬 MAD 阈值区分」** → 否证（真根因是叠脸门控放在前景层之后 + 未尊重 prefab `face.active/m_Sprite`）。
+- **「`sharecfgdata` 指令区是复杂自定义加密栈码」** → 否证（实为标准 LuaJIT 2.1 `nhash`/`narray` 互换 + 单字节异或掩码，12 条指令即可 100% 精确执行）。
+
+**判据与验证**：
+- `37_parse_sharecfgdata.py --verify ship_skin_template`：2929/2929 精确边界、标量 99.9517%（真缺 0）、21 个容器字段 99.8368%（真缺 0）；全 32 表 **238,665/238,665 精确边界 / 238,546 行 / 未知指令 0**。
+- `41_export_lua_tables.py --only ship_l2d voice_actor_cn ...`：`ship_l2d` 还原 **4,246 行 / 140 皮肤**（3,817 条嵌套 `action_trigger`、4,246 条 `range`），其余 7 表零回退。
+- 15 张受影响立绘 + 3 对照组（`gezi_2`/`i168_2`/`aersasi`）隔离渲染：**对照组全部 `maxdiff=0`、尺寸全等**；备份 `Output/_OLD_bak/batch2_paintings_20261224/`（含 MD5 `MANIFEST.json`）后换入，增量重跑缩略图 `ok=15 skip=4860 err=0`。
+- `build_gallery_index.py`：`全部 1047 = 舰船 882 + 剧情角色 40 + 剧情 CG 14 + 其他 111`。
+- `127.0.0.1:8777` 实页 CDP：5 分页按钮计数自洽，点击「剧情 CG」渲染 14 卡、0 console error、4 张关键立绘 HTTP 200。
+- `check_paths.py --strict` PASS (0)、`check_diag_hygiene.py` PASS、`check_inputs.py` PASS、`test_mumu_safe_plan.py` 20/20、`test_spine_exit_code.py` ALL PASS。
+- 视觉审计对照图见 `.diag/batch2_preview/`（`story_cg_candidates.png`、`face_draworder_4.png`、`face_prefab_sprite_cmp_{1,2}.png`、`qiye_dark_memory_frames.png`）；复用脚本 `scripts/diag/batch2_visual_audit.py`。
+
+**涉及文件**：`scripts/compose_paintings_v2.py`、`scripts/gallery_buckets.py`、`scripts/build_gallery_index.py`、`scripts/diag/batch2_visual_audit.py`、`scripts/paths.py`、`scripts/diag/check_paths.py`、`gallery_src/index.html`、`tools/sharecfg_re/37_parse_sharecfgdata.py`、`tools/sharecfg_re/41_export_lua_tables.py` 及 75 个迁移至 `paths.py` 的脚本。

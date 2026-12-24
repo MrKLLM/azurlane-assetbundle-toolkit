@@ -54,8 +54,7 @@ import paths as AP                               # noqa: E402
 WORK = os.path.join(ROOT, ".diag", "dorm3d_room")
 HARNESS_REL = ".diag/dorm3d_room/harness.html"   # 相对静态根的 URL 路径
 DEF_GLB = "Output/gallery_v2/dorm3d/room.glb"    # 产物正本：不在 .diag（那是临时区）
-CHROME = AP.tool("AL_CHROME", "chrome", r"C:/Program Files/Google/Chrome/Application/chrome.exe",
-                 r"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
+CHROME = AP.CHROME
 PORT, PROFILE = cdp_slot.slot(ROOT, "d3droom")
 FAIL = []
 LAST_TABS = None
@@ -665,8 +664,7 @@ def main():
                     help="场景包（默认取 dorm3d_pptr_resolve.DEF_SCENE，用来抄 RenderSettings 环境光）")
 
 
-    ap.add_argument("--ref-dir", default=r"C:/Users/KLLM/.qoder-cn/tmp/D--Azur-Lane-Assets/images/"
-                                         "b19275a3-b2ab-4186-a6a1-5a07525583dd")
+    ap.add_argument("--ref-dir", default=os.environ.get("DORM3D_REF_DIR", ""))
     ap.add_argument("--zones", action="store_true",
                     help="按场景锚点补拍三个分区域机位（卧室/起居/厨房），不参与判定，只出图")
     a = ap.parse_args()

@@ -45,7 +45,10 @@ import cdp_slot                 # noqa: E402  端口/profile 不写死，见该�
 import chrome_tree              # noqa: E402  异常退出也要收整棵 chrome 树
 import _gallery_server as GS    # noqa: E402
 
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 FDIR = os.path.join(ROOT, '.diag', 'l2d_freeze')
 OUTROOT = os.path.join(ROOT, '.diag', 'l2d_replay')
 MED_TOL = 0.02      # 画出面积的片，包围盒差的**中位数**上限（Cubism 单位）—— 这条才真正证明姿态摆回去了

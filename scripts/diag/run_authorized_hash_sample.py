@@ -7,7 +7,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import paths as P
 import mumu_strict_adb as adb
 import mumu_strict_hashscan as hs
-ASSET_ROOT=Path(r'D:\Azur Lane Assets')
+import sys as _ps
+_ps.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import paths as _P
+ASSET_ROOT=Path(_P.ROOT)
 if Path(P.ROOT).resolve() != ASSET_ROOT.resolve():
     raise RuntimeError(f'asset root mismatch: expected {ASSET_ROOT}, got {P.ROOT}')
 REMOTE='/sdcard/Android/data/com.bilibili.azurlane/files'

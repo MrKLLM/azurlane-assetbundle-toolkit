@@ -20,10 +20,11 @@ from collections import defaultdict
 # ============================================================
 
 # AssetBundles 根目录（源数据，只读扫描）
-ASSET_BUNDLES_DIR = r"D:\Azur Lane Assets\files\AssetBundles"
+import paths as _P
+ASSET_BUNDLES_DIR = _P.AB
 
 # 输出清单路径
-OUTPUT_JSON = r"D:\Azur Lane Assets\asset_manifest.json"
+OUTPUT_JSON = os.path.join(_P.ROOT, 'asset_manifest.json')
 
 # ============================================================
 # 分类规则 — 根据 DEV_LOG_DRAFT.md 的审计结果定义

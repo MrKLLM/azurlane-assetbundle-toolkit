@@ -86,7 +86,11 @@ MUMU_MANAGER = (os.path.join(os.path.dirname(MUMU_ADB), 'MuMuManager.exe')
                 if MUMU_ADB else '')
 CHROME = tool('AL_CHROME', 'chrome',
               r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-              r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe')
+              r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+              r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+              r'C:\Program Files\Microsoft\Edge\Application\msedge.exe')
+ASSETSTUDIO_CLI = tool('AL_ASSETSTUDIO', 'AssetStudio.CLI',
+                       os.path.join(ROOT, 'tools', 'AssetStudioModGUI.net8.0', 'AssetStudio.CLI.exe'))
 
 
 def rel(p):

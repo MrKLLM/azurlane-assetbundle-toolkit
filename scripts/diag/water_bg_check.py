@@ -42,7 +42,10 @@ import cdp_slot                 # noqa: E402
 import chrome_tree              # noqa: E402
 import _gallery_server as GS    # noqa: E402
 
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 AP = argparse.ArgumentParser()
 AP.add_argument('--pages', default='index.html,bgm.html,backgrounds.html')
 AP.add_argument('--win', default='1366,853')

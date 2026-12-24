@@ -15,7 +15,8 @@ B = 'b' * 64
 EMPTY = json.dumps({'schema': 1, 'updated': '2026-12-11', 'pruned': {}})
 SERIAL = '127.0.0.1:16384'
 REMOTE = '/sdcard/Android/data/com.bilibili.azurlane/files'
-LOCAL = r'D:\Azur Lane Assets\files'
+import paths as _P
+LOCAL = _P.FILES
 
 
 def present(size, digest):

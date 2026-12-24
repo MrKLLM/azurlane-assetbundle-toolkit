@@ -1,7 +1,7 @@
 ---
 name: unity-assetbundle-painting-restore
 description: Unity AssetBundle 立绘数据驱动还原流程（以碧蓝航线项目为蓝本）。当需要从 Unity 游戏的 AssetBundle 中还原静态立绘（多层 UI 合成）、提取 Spine 动态立绘、解析 PPtr 依赖关系定位 Mesh/Sprite，或排查还原结果"颠倒/比例错/层错位/黑洞/脸部白块/头部发黑/贴遮挡条"类系统性坐标、画框与图层问题时使用。触发词：立绘还原、立绘合成、AssetBundle 立绘、Spine 提取、PPtr、externals、CAB、跨包解析、SerializedFile 多个、图层错位、比例不对、颠倒、黑洞、画框、脸部白块、白脸洞、face 槽、paintingface、mRawSpriteSize、m_IsActive、关闭图层、激活位、头部发黑、遮挡条、NOT ABLE TO DISPLAY、覆盖率扫描、重跑、影响面扫描。触发词（3D 侧）：跨包 PPtr、assets_file 带下划线、ObjectReader.assetsfile 为 None、.sharedAssets、resS 不是 SerializedFile、externals 下标 ±1、pptr.deref、CAB 索引现扫、unity default resources 内置外链、激活态过滤、m_TexEnvs、材质外链 PPtr、externals 内层 CAB、submesh、glTF 装配、GLB 回读断言、变异红路径、恒 0 假读数、蒙皮权重、BlendWeight、BlendIndices、m_VertexData、m_DataSize 是 bytes、m_Streams 恒空、m_Skin 字段不存在、compressedMesh 假信号、m_BindPose、反解顶点布局、三重自证、权重和等于1、每顶点骨数、glTF 装配前置。
-version: 1.13.17
+version: 1.13.18
 ---
 
 # Unity AssetBundle 立绘数据驱动还原
@@ -234,9 +234,8 @@ prefab 中 `m_Sprite = (FileID, PathID)`：
 **三条硬护栏（都是踩出来的）**：
 - **表情/运行时激活的槽要豁免**。`face` 节点在 prefab 里**恒为关闭**，游戏运行时才激活来显示
   表情差分——它正是第 4.7 步叠层逻辑的输入。按激活位无脑过滤会把脸删掉。
-- **过滤后一层不剩 ⇒ 原样保留，绝不产出空文件**。实测有"整张画的每一层都是关闭态"的皮肤
-  （单层的 `qiye_4`，以及四层 frame 全关、游戏按剧情逐层激活的 `*_memory`）。
-  清空 = 不报错的静默失败，比多画一层严重得多。记进审计字典交人工。
+- **过滤后一层不剩 ⇒ 原样保留；若是 `frame_0..N` 动画序列帧则取首帧 `frame_0`**。实测有"整张画的每一层都是关闭态"的皮肤（单层的 `qiye_4`，以及四层 `frame_0..3` 全关的 `qiye_dark_memory`）。单层不可过滤（清空=静默失败）；多帧序列若全部叠合会造成故障撕裂残影，应只取首帧 `frame_0`。
+- **叠脸门控必须在 Unity `draw_order` 中 `face` 节点的真实层级执行，且尊重 prefab 自带的 `m_Sprite` 与 `m_IsActive`**：把门控放到所有图层最顶上，会把前景面纱/特效（如 `*_front`）算进脸槽色差，导致假阳性叠脸并在面纱上切出矩形硬边（`xinzexi_h`：顶层 MAD 33.9 vs 原层级 MAD 5.4）。同时，`FACE_SLOT_EXEMPT` 仅应豁免 `spr_pid == 0` 的空 `face` 槽；关闭态但自带 `m_Sprite` 的 `face` 不得强画，激活态且自带 `m_Sprite` 的 `face` 默认渲染不再重复叠 `paintingface/1`。
 - **命中数 ≠ 要换入的数**。必须走一遍"重渲 + 与在盘比 md5"才知道哪些画面真的会变。
   实测 125 张命中 → 48 张会变（73 张的纯白遮挡条早被"近纯白=加算光效层"那个启发式挡着）。
   反过来：**一个通用启发式过滤器会掩盖同批数据上的另一个真缺陷**——带黑字 logo 的遮挡条

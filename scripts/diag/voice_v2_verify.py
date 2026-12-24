@@ -17,7 +17,10 @@ import websocket
 import chrome_tree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 PORT = 9345
 DEBUG_DIR = os.path.join(ROOT, '.diag', 'chrome_voice_v2')
 BASE = 'http://127.0.0.1:8777/gallery_v2/index.html'

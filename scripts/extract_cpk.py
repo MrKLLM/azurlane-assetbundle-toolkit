@@ -7,7 +7,8 @@ import struct
 import os
 import subprocess
 
-FFMPEG = r"C:\Users\KLLM\AppData\Local\ffmpeg\ffmpeg.exe"
+import paths as _P
+FFMPEG = _P.FFMPEG
 
 # 碧蓝航线 HCA 密钥
 HCA_KEY = bytes.fromhex("95356C720002354E")
@@ -143,6 +144,6 @@ def process_cpk_dir(cpk_dir, output_dir):
 
 
 if __name__ == "__main__":
-    cpk_dir = r"D:\Azur Lane Assets\files\AssetBundles\originsource\cpk"
-    output_dir = r"D:\Azur Lane Assets\Output\CPK"
+    cpk_dir = os.path.join(_P.AB, 'originsource', 'cpk')
+    output_dir = os.path.join(_P.OUT, 'CPK')
     process_cpk_dir(cpk_dir, output_dir)

@@ -27,9 +27,10 @@ except ImportError:
 
 from UnityPy.export.Texture2DConverter import get_image_from_texture2d
 
-FACE_DIR = r"D:\Azur Lane Assets\files\AssetBundles\paintingface"
-OUTPUT_DIR = r"D:\Azur Lane Assets\Output\Paintingface"
-ERROR_LOG = r"D:\Azur Lane Assets\ERRORS.log"
+import paths as _P
+FACE_DIR = os.path.join(_P.AB, 'paintingface')
+OUTPUT_DIR = os.path.join(_P.OUT, 'Paintingface')
+ERROR_LOG = os.path.join(_P.ROOT, 'ERRORS.log')
 
 
 def extract_face_bundle(args):

@@ -852,7 +852,7 @@ setTimeout(function(){var b=document.getElementById('bootveil');if(b&&!b.classLi
   </div>
   <div class="ctl"><input type="text" id="search" placeholder="搜索 中文名 / 拼音ID"></div>
   <div class="ctl"><label>类别</label><div class="seg" id="fCat">
-    <button data-c="" class="on">全部</button><button data-c="ship">舰船</button><button data-c="story">剧情角色</button><button data-c="other">其他</button>
+    <button data-c="" class="on">全部</button><button data-c="ship">舰船</button><button data-c="story">剧情角色</button><button data-c="cg">剧情 CG</button><button data-c="other">其他</button>
   </div></div>
   <div class="ctl"><label>排序</label><select id="fSort">
     <option value="cn">按名称</option><option value="faction">按阵营</option><option value="type">按舰种</option><option value="rarity">按稀有度</option>
@@ -1067,7 +1067,7 @@ function uniqCount(arr){ const m={}; arr.forEach(x=>{if(x)m[x]=(m[x]||0)+1;}); r
 })();
 
 const mainEl = document.getElementById('main');
-function catOf(s){ return s.category==='other' ? 'other' : (s.category==='story' ? 'story' : 'ship'); }
+function catOf(s){ return s.category==='other' ? 'other' : (s.category==='cg' ? 'cg' : (s.category==='story' ? 'story' : 'ship')); }
 /* 伪船（剪影 / 特殊形态）在卡片副标题上要说清"它不是皮肤"，两种一起判，别再各写一遍三元 */
 function pseudoKind(s){ return s.sil?'剧情剪影':(s.var?'特殊形态':''); }
 
@@ -1081,8 +1081,8 @@ const PAGE_WIDE = 120, PAGE_NARROW = 60;
 function pageSize(){ return matchMedia('(max-width:600px)').matches ? PAGE_NARROW : PAGE_WIDE; }
 let pageState = null;
 function buildUnits(){
-  const CATL={ship:'舰船',story:'剧情角色',other:'其他'};
-  const groups = catFilter==='' ? [['ship','舰船'],['story','剧情角色'],['other','其他']]
+  const CATL={ship:'舰船',story:'剧情角色',cg:'剧情 CG',other:'其他'};
+  const groups = catFilter==='' ? [['ship','舰船'],['story','剧情角色'],['cg','剧情 CG'],['other','其他']]
                                 : [[catFilter, CATL[catFilter]||catFilter]];
   const units=[]; const per={}; let total=0;
   groups.forEach(([key,label])=>{
@@ -3583,7 +3583,7 @@ async function startSpine(s, sk){
 
 /* ---------- 类别分段控件：总数标注 + 点击切换分区 ---------- */
 (function initCatSeg(){
-  const all=ships.reduce((a,s)=>{a[catOf(s)]++;return a;},{ship:0,story:0,other:0});
+  const all=ships.reduce((a,s)=>{a[catOf(s)]++;return a;},{ship:0,story:0,cg:0,other:0});
   const seg=document.getElementById('fCat');
   const sl=document.createElement('span'); sl.className='segslide'; seg.appendChild(sl);
   const on=()=>seg.querySelector('button.on');
@@ -3591,6 +3591,7 @@ async function startSpine(s, sk){
     const c=b.dataset.c;
     if(c==='ship')b.textContent='舰船 '+all.ship;
     else if(c==='story')b.textContent='剧情角色 '+all.story;
+    else if(c==='cg')b.textContent='剧情 CG '+all.cg;
     else if(c==='other')b.textContent='其他 '+all.other;
     /* 「全部」= 三档之和（含伪船卡）。三档制之前剪影/特殊形态不在主网格，
        所以那时它报的是 G.ships.length；现在这三个数必须能加得起来。 */

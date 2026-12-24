@@ -36,9 +36,7 @@ import cdp_slot                       # noqa: E402
 import paths as P                     # noqa: E402
 from peak_mem import snapshot_ppid, descendants, ws_gb   # noqa: E402
 
-CHROME = P.tool('AL_CHROME', 'chrome',
-                r'C:/Program Files/Google/Chrome/Application/chrome.exe',
-                r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')
+CHROME = P.CHROME
 BASE = 'http://127.0.0.1:8777/gallery_v2/index.html'
 OUT = os.path.join(ROOT, '.diag', 'livebg_ui_probe.json')
 FAIL = []

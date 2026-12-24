@@ -19,7 +19,10 @@ import sys, os, json, time, base64, shutil, subprocess, urllib.request
 sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 PORT = 9336
 SRV_PORT = 8791
 DEBUG_DIR = os.path.join(ROOT, '.diag', 'chrome_l2d_ab')

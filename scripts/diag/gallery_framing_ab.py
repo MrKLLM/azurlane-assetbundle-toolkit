@@ -19,7 +19,10 @@ from PIL import Image
 import io as _io
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 BASE = 'http://127.0.0.1:8777/gallery_v2'
 INK = 26          # 落笔阈值（底色已在 measure() 里刷成纯黑；棋盘亮格 max=42，不刷黑任何阈值都挡不住）
 WAIT = {'painting': 3.5, 'live2d': 10.0, 'spine': 10.0}

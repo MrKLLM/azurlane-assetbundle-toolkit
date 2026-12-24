@@ -4,9 +4,10 @@ import os
 import json
 from collections import defaultdict
 
-FACE_DIR = r"D:\Azur Lane Assets\files\AssetBundles\paintingface"
-PAINT_DIR = r"D:\Azur Lane Assets\files\AssetBundles\painting"
-OUTPUT = r"D:\Azur Lane Assets\paintingface_mapping.json"
+import paths as _P
+FACE_DIR = os.path.join(_P.AB, 'paintingface')
+PAINT_DIR = os.path.join(_P.AB, 'painting')
+OUTPUT = os.path.join(_P.ROOT, 'paintingface_mapping.json')
 
 face_files = sorted(os.listdir(FACE_DIR))
 paint_files = set(os.listdir(PAINT_DIR))

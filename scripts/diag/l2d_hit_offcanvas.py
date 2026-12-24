@@ -20,7 +20,10 @@ import websocket
 import chrome_tree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CHROME = r'C:/Program Files/Google/Chrome/Application/chrome.exe'
+import sys as _ps, os as _po
+_ps.path.insert(0, _po.path.dirname(_po.path.dirname(_po.path.abspath(__file__))))
+import paths as _P
+CHROME = _P.CHROME
 PORT = int(os.environ.get("L2D_OFFC_PORT", "9383"))
 PROFILE = os.path.join(ROOT, ".diag", "chrome_offcanvas")
 SRV = os.environ.get("L2D_HITGEOM_SRV", "8777")

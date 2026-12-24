@@ -15,7 +15,8 @@ import subprocess
 import sys
 import time
 
-ADB = r"C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe"
+import paths as _P
+ADB = _P.MUMU_ADB
 HOST = "127.0.0.1:16384"
 PKG = "com.bilibili.azurlane"
 

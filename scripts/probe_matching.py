@@ -14,7 +14,8 @@ from UnityPy import config
 
 config.FALLBACK_UNITY_VERSION = "2022.3.62f3"
 
-AB_ROOT = r"D:\Azur Lane Assets\files\AssetBundles"
+import paths as _P
+AB_ROOT = _P.AB
 name = sys.argv[1] if len(sys.argv) > 1 else "2b"
 
 # ---------- 1. dependencies ----------
