@@ -1829,15 +1829,9 @@ function renderVoice(){
        这里**不造播放器**——没有对应音频文件，装了就是个点了没响的假控件。 */
     if(!lines.length && tk.length && !sk.voiceCount)
       tk.forEach(n=>row(SW.L[n]||n, '', OPT.lines?w[n]:''));
-    /* 主包缺失、盘上只剩变体包（-gift/-battle）的船：这些是 v1 时代就导出好的旧 wav，
-       不并进台词表（整包一条，对不到具体类别），但也不该因为换口径就听不见了。 */
-    const extra=sk.voiceExtra||[];
-    if(extra.length){
-      const t=document.createElement('h4'); t.textContent='其它已导出语音（变体包整包，未按条切分故无对应正文）';
-      wrap.appendChild(t);
-      extra.forEach(p=>row('变体包 · '+(p.match(/cv-\d+-(\w+)\.wav$/)||[,'?'])[1], p, ''));
-    }
-    if(!lines.length && !extra.length && !tk.length){
+    /* 变体包（-battle.b / -gift.b）已由 extract_cv_voice.py 统一按 cue 解码进 CV2/ 并带上中文类别与正文，
+       不再渲染旧版 v1 整包 voiceExtra .wav。 */
+    if(!lines.length && !tk.length){
       const n=document.createElement('div'); n.className='hint';
       n.textContent='可点开的语音为 0：本地资产里这艘船的主语音包缺失（详见 docs/TROUBLESHOOTING.md §49）。';
       wrap.appendChild(n); }

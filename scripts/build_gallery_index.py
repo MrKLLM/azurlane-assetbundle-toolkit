@@ -489,36 +489,9 @@ for stem, e in SKIN_VOICE.items():
     sk['voiceCount'] = len(files)
     sk['voiceTap'] = bool(e.get('tap'))
 
-# ---------- 变体包语音（主包本地缺失时盘上仅剩的 -gift / -battle 导出）----------
-# 包号来自游戏自己的皮肤表（painting → 皮肤行 id // 10），不再走社区 CV_MAP 那条归并链。
-# 一个 painting 若同时属于两个发声实体（如 lafei 既是舰船 10117 也是剧情角色 90024），
-# 就把这一档**整体放弃**——按 §47 的教训，派错声比留空更糟。
-SKIN_ROWS = {}
-for _r in skin_table.load().values():
-    if isinstance(_r, dict):
-        _p = str(_r.get('painting') or '').strip().lower()
-        if _p:
-            SKIN_ROWS.setdefault(_p, set()).add(int(_r.get('id') or 0) // 10)
-VARIANT_PACK = {}
-for _f in glob.glob(os.path.join(OUT, 'Audio', 'CV', 'cv-*.wav')):
-    _m = re.match(r'cv-(\d+)-(\w+)\.wav$', os.path.basename(_f))
-    if _m:
-        VARIANT_PACK.setdefault(int(_m.group(1)), []).append('Audio/CV/' + _m.group(0))
-VAR_TAIL = re.compile(r'(_hx|_n|_rw|_bj|_jz|_alter|_heihei|_hei)+$')
+# 变体包（-battle.b / -gift.b）已由 extract_cv_voice.py 统一按 cue 解码进 Audio/CV2/，
+# 不再单独挂载旧版整包 voiceExtra .wav。
 VOICE_EXTRA = 0
-for stem, sk in skins.items():
-    if sk.get('voiceCount'):
-        continue
-    cands = {stem.lower(), VAR_TAIL.sub('', stem.lower())}
-    packs = set()
-    for c in cands:
-        packs |= SKIN_ROWS.get(c, set())
-    hits = sorted({f for p in packs for f in VARIANT_PACK.get(p, [])})
-    # 「歧义」的判据是**命中的包号**而不是候选包号：lafei 同名有舰船(10117)与剧情角色(90024)两行，
-    # 但盘上只有 cv-10117-gift.wav ⇒ 唯一命中，归属没有二义；两个号都有变体包时才放弃。
-    if len({p for p in packs if p in VARIANT_PACK}) == 1:
-        sk['voiceExtra'] = hits
-        VOICE_EXTRA += 1
 
 # ---------- 「只有台词、没有音频」的那批皮肤 ----------
 # 判据与 build_skin_words.py 的第二趟同源：语音表里没这条皮肤、词表 m 里有 ⇒ 台词能显示、不能播。
@@ -548,7 +521,6 @@ def ship_voice_count(sh):
         e = SKIN_VOICE.get(sk['key'])
         if e:
             files |= {l.get('f') for l in (e.get('lines') or []) if l.get('f')}
-        files |= set(sk.get('voiceExtra') or [])
     return len(files)
 
 # ---------- 舰船/剧情角色 分层重分类（收集完成后，按皮肤标记+阵营+维基+塞壬覆盖综合判定）----------

@@ -5021,6 +5021,10 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
   `files/hashes.csv`、`files/AssetBundles/cue/`、`Output/Audio/BGM/`、`Output/gallery_v2/bgm.json`、
   `ledger/bgm_transcode_flac.json`。审计前后复核输入哈希，已有未提交台账不动。
 
+**追加（2026-12-24 第 3 批，§270）**：
+- 实连 MuMu `9.8.3`（热更 `version.txt=9.8.174` / `version-bgm=0.0.1400`）全表枚举 `base.apk` 确认基础层实为 **10 首** BGM（补回 `bgm-sailawayjustice.b`、`bgm-story-5.b`）及拉菲主/战斗语音包（`cv-10117.b`、`cv-10117-battle.b`），设备热更补回 2 首 BGM，达成 `591/591` FLAC。
+- 变体包增量管线：`scripts/extract_cv_voice.py` 在 `Output/Audio/CV2/cv-<id>/.sources.json` 记录已消费源包 `{文件名: 字节数}`；兼容存量无台账已解主包目录（只补解缺失的 `-battle.b`/`-gift.b`），避免无谓重解 958 个旧主包。
+
 ---
 
 ## WF-49 给画廊加「会动的网站背景」：模块与查看器分离 + 三层防交互 + 帧计数取证（2026-10-20）

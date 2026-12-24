@@ -111,6 +111,9 @@ def load_table():
                                           'l2d_action': 'main_%d' % i, 'spine_action': 'normal'})
         by_cue.setdefault('feeling%d' % i, {'cat': 'feeling%d' % i, 'label': '心情%d' % i,
                                             'l2d_action': 'feeling%d' % i, 'spine_action': 'normal'})
+    for i in range(1, 20):        # -battle.b 内常见 link8..link11，character_voice 只列到 link7
+        by_cue.setdefault('link%d' % i, {'cat': 'link%d' % i, 'label': '战场互动%d' % i,
+                                         'l2d_action': '', 'spine_action': ''})
     return by_cue
 
 
@@ -199,12 +202,18 @@ def gallery_keys(extra=None):
 
 
 def banks_on_disk():
-    out = {}
+    """扫描主包 `cv-<id>.b` 与变体包 `cv-<id>-{battle,gift}.b`。
+
+    返回 `{cv_id: [主包路径, -battle.b 路径, -gift.b 路径]}`（按主包优先排序）。
+    """
+    order = {'': 0, 'battle': 1, 'gift': 2}
+    grouped = collections.defaultdict(list)
     for f in os.listdir(CUE_DIR):
-        m = re.match(r'cv-(\d+)\.b$', f)
+        m = re.match(r'^cv-(\d+)(?:-(battle|gift))?\.b$', f)
         if m:
-            out[int(m.group(1))] = os.path.join(CUE_DIR, f)
-    return out
+            cid, suf = int(m.group(1)), m.group(2) or ''
+            grouped[cid].append((order.get(suf, 9), f, os.path.join(CUE_DIR, f)))
+    return {cid: [p for _, _, p in sorted(v)] for cid, v in grouped.items()}
 
 
 def ship_stem(k):
@@ -486,29 +495,84 @@ def build_entry(cv, idx, src, names, rel):
              'tap': tap, 'lines': lines}, unknown)
 
 
-def process_bank(cv, acb, out_audio, skip_done=False, want=None):
+def _bank_sources_path(dst_dir):
+    return os.path.join(dst_dir, '.sources.json')
+
+
+def _read_bank_sources(dst_dir):
+    p = _bank_sources_path(dst_dir)
+    if os.path.isfile(p):
+        try:
+            d = json.load(open(p, encoding='utf-8'))
+            return d if isinstance(d, dict) else None
+        except Exception:
+            return None
+    return None
+
+
+def _bank_pending(cv, acb_list, dst_dir, skip_done=False, want=None):
+    """返回本轮需要解码的源包列表（与 skip_done / .sources.json 兼容）。"""
+    if isinstance(acb_list, str):
+        acb_list = [acb_list]
+    if not (skip_done and os.path.isdir(dst_dir)):
+        return list(acb_list)
+    have = sorted(os.path.splitext(f)[0] for f in os.listdir(dst_dir)
+                  if f.endswith('.ogg') and os.path.getsize(os.path.join(dst_dir, f)) >= 1024)
+    if not have:
+        return list(acb_list)
+    # 兼容存量 958 个已解主包但无 .sources.json 的目录：视主包已解，仅补解未记录的变体包
+    sources = _read_bank_sources(dst_dir)
+    if sources is None:
+        sources = {}
+        main_name = 'cv-%d.b' % cv
+        for p in acb_list:
+            if os.path.basename(p) == main_name:
+                sources[main_name] = os.path.getsize(p)
+    pending = [p for p in acb_list
+               if sources.get(os.path.basename(p)) != os.path.getsize(p)]
+    if pending:
+        return pending
+    if want and not all(w in have for w in want):
+        return list(acb_list)
+    return []
+
+
+def process_bank(cv, acb_list, out_audio, skip_done=False, want=None):
+    if isinstance(acb_list, str):
+        acb_list = [acb_list]
     dst_dir = os.path.join(out_audio, 'cv-%d' % cv)
-    if skip_done and os.path.isdir(dst_dir):
-        have = sorted(os.path.splitext(f)[0] for f in os.listdir(dst_dir)
-                      if f.endswith('.ogg') and os.path.getsize(os.path.join(dst_dir, f)) >= 1024)
-        if have:
-            # 增量：整包已解过就复用文件名即 cue 名这一对应关系，不再跑 vgmstream+ffmpeg。
-            # 换入前仍要过 l2d_voice_diff_check 的「磁盘缺失/占位 = 0」闸门，防止半截包被当成完整。
-            # ⚠️ 但"目录非空"不等于"这一轮要的都在"：`want` 是当前皮肤表解析出来、
-            # 要求这个包产出的全部 cue 名（含每个皮肤档位）。缺一条就整包重解 ——
-            # 2026-10-17 实测：皮肤表刷新后 cv-90302 多出 `_3` 档 12 条，
-            # 旧逻辑把整个包判为"已解过"，这 12 条永远不落盘（§155）。
-            if not want or all(w in have for w in want):
-                return cv, have
-            lack = sorted(w for w in want if w not in have)
-            print('  cv-%d 复用不成立：缺 %d 条（%s …）⇒ 整包重解'
-                  % (cv, len(lack), ', '.join(lack[:4])), flush=True)
+    os.makedirs(dst_dir, exist_ok=True)
+    have = sorted(os.path.splitext(f)[0] for f in os.listdir(dst_dir)
+                  if f.endswith('.ogg') and os.path.getsize(os.path.join(dst_dir, f)) >= 1024)
+    pending = _bank_pending(cv, acb_list, dst_dir, skip_done=skip_done, want=want)
+    if not pending:
+        return cv, have
+    if skip_done and have and want and len(pending) == len(acb_list) and not all(w in have for w in want):
+        lack = sorted(w for w in want if w not in have)
+        print('  cv-%d 复用不成立：缺 %d 条（%s …）⇒ 整包重解'
+              % (cv, len(lack), ', '.join(lack[:4])), flush=True)
+    sources = _read_bank_sources(dst_dir)
+    if sources is None:
+        sources = {}
+        main_name = 'cv-%d.b' % cv
+        for p in acb_list:
+            if have and os.path.basename(p) == main_name:
+                sources[main_name] = os.path.getsize(p)
     with tempfile.TemporaryDirectory(dir=DIAG) as tmp:
-        names = decode_bank(acb, tmp)
-        keep = [n for n in names if not SONG.match(n)]
-        for n in keep:
-            to_ogg(names[n], os.path.join(dst_dir, n + '.ogg'))
-        return cv, sorted(keep)
+        for i, acb in enumerate(pending):
+            sub = os.path.join(tmp, 'b%d' % i)
+            os.makedirs(sub, exist_ok=True)
+            names = decode_bank(acb, sub)
+            keep = [n for n in names if not SONG.match(n)]
+            for n in keep:
+                to_ogg(names[n], os.path.join(dst_dir, n + '.ogg'))
+            sources[os.path.basename(acb)] = os.path.getsize(acb)
+    # 写入本目录已消费的源包台账（仅记录本次实际在盘且已处理/继承的包）
+    json.dump(sources, open(_bank_sources_path(dst_dir), 'w', encoding='utf-8'),
+              ensure_ascii=False, indent=1, sort_keys=True)
+    all_have = sorted(os.path.splitext(f)[0] for f in os.listdir(dst_dir)
+                      if f.endswith('.ogg') and os.path.getsize(os.path.join(dst_dir, f)) >= 1024)
+    return cv, all_have
 
 
 NPC_LABELS = {'chuxi': '除夕问候', 'genghuan': '更换外形', 'huodong': '活动问候',
@@ -565,16 +629,21 @@ def run(skin_keys, mode, out_audio, map_path, jobs, skip_done=False):
     cue_sets = {}
     if mode == 'probe':
         for cv in need:
+            merged = set()
             with tempfile.TemporaryDirectory(dir=DIAG) as tmp:
-                cue_sets[cv] = sorted(decode_bank(banks[cv], tmp))
+                for i, acb in enumerate(banks[cv]):
+                    sub = os.path.join(tmp, 'b%d' % i)
+                    os.makedirs(sub, exist_ok=True)
+                    merged.update(decode_bank(acb, sub).keys())
+            cue_sets[cv] = sorted(merged)
     else:
         os.makedirs(out_audio, exist_ok=True)
-        reused = 0
         if skip_done:
-            reused = sum(1 for cv in need
-                         if os.path.isdir(os.path.join(out_audio, 'cv-%d' % cv)))
-            print('增量：复用已解包 %d / %d，只新解 %d 个'
-                  % (reused, len(need), len(need) - reused), flush=True)
+            to_do = sum(1 for cv in need
+                        if _bank_pending(cv, banks[cv], os.path.join(out_audio, 'cv-%d' % cv),
+                                         skip_done=True))
+            print('增量：全部已最新 %d / %d，需新解/补变体 %d 个包组'
+                  % (len(need) - to_do, len(need), to_do), flush=True)
         done = fail = 0
         with ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
             futs = [ex.submit(process_bank, cv, banks[cv], out_audio, skip_done) for cv in need]

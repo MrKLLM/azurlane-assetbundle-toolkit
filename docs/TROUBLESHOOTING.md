@@ -13829,3 +13829,20 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - 视觉审计对照图见 `.diag/batch2_preview/`（`story_cg_candidates.png`、`face_draworder_4.png`、`face_prefab_sprite_cmp_{1,2}.png`、`qiye_dark_memory_frames.png`）；复用脚本 `scripts/diag/batch2_visual_audit.py`。
 
 **涉及文件**：`scripts/compose_paintings_v2.py`、`scripts/gallery_buckets.py`、`scripts/build_gallery_index.py`、`scripts/diag/batch2_visual_audit.py`、`scripts/paths.py`、`scripts/diag/check_paths.py`、`gallery_src/index.html`、`tools/sharecfg_re/37_parse_sharecfgdata.py`、`tools/sharecfg_re/41_export_lua_tables.py` 及 75 个迁移至 `paths.py` 的脚本。
+
+---
+
+## §270 第 3 批收官：音乐库补齐至 591/591 与 CV2 接入 `-battle.b`/`-gift.b` + 拉菲主包（2026-12-24）
+
+**问题与根因**：
+1. **音乐库 4 个未匹配配置名与基础层 BGM 缺口（§216 后续）**：历史 `.diag/apk_cue/` 只留存了 8 首开服 BGM。实连 MuMu `9.8.3`（热更 `version.txt=9.8.174` / `version-bgm=0.0.1400`）全表枚举 `base.apk` 发现基础层实际有 **10 首** BGM，多出的正是 `bgm-sailawayjustice.b` 与 `bgm-story-5.b`；热更清单 `hashes.csv`（581 首）另比本地多 2 首（`bgm-story-jazznight-party-pv.b`、`bgm-story-room-yorktown.b`）。
+2. **已排除的假设（4 个未匹配曲名）**：`storys-commander-up`（`activity_sp_story` 412）与 `stoy-6`（`memory_storyline` 38）在 `base.apk` 与设备 `hashes.csv` 中均不存在，确证为游戏配置表自身拼写错误（不按近名 `bgm-story-commander-up` / `bgm-story-6` 猜映射）。`ReturnAwardPage` 为 `voice_bgm` 内 UI 页面名，非 BGM。
+3. **CV 语音变体包全库未接与缺主包船号**：抽查 `cv-10001`/`10706`/`20212` 证实主包 `cv-<id>.b` 与 `-battle.b`（`warcry`/`skill`/`hp`/`mvp`/`lose`/`link1..11`）、`-gift.b`（`present_like`）**重叠为 0**；旧 `extract_cv_voice.py` 只扫主包导致全库 943 艘船战斗/送礼语音未进 `CV2/`，前端只靠旧 `voiceExtra` `.wav` 兜底 36 个缺主包皮肤。同时查明 `base.apk` 含拉菲完整主包 `cv-10117.b`（10.4 MB）与 `cv-10117-battle.b`（0.68 MB）；其余 10 个缺主包船号（`20401`/`20404`/`20508`/`30312`/`30507`/`30702`/`40702`/`102190`/`102200`/`102210`）在 `base.apk` 与设备 `hashes-cv.csv` 中均确认无主包。
+
+**修法**：
+1. 从 MuMu 拉回 4 个 `base.apk` 包（设备端 `unzip -p` 落 `/data/local/tmp/` 再 `adb pull`，验字节数）与 2 个热更 BGM（验字节数 + MD5）；`rebuild_bgm_library.py` 解码转 FLAC 并重建 `bgm.json`（591/591，`--check` 缺 0）。
+2. `scripts/extract_cv_voice.py`：`banks_on_disk()` 兼容 `cv-<id>.b` 与 `cv-<id>-{battle,gift}.b`；`load_table()` 补齐 `link1..19`（「战场互动N」）；新增 `.sources.json` 增量台账（兼容存量 958 个无台账已解主包目录，仅补解缺失变体包）。
+3. 备份至 `Output/_OLD_bak/batch3_voice_20261224/`（含 MD5 `MANIFEST.json`）；样本（`lafei`/`qiye`/`beierfasite`/`aidang`）过关后跑全库增量 `--all --skip-done --jobs 8`（`916/916` 失败 0）；重建 `skin_words.json`（4,293 皮肤 / 151,372 条正文）；清理 `scripts/build_gallery_index.py` 与 `gallery_src/index.html` 中已冗余的 `voiceExtra` 分支并重建 `index.json`（`voice_skins=4,332`、`voice_text_skins` 44→2、`voiceExtra=0`）。
+
+**验证**：`check_degradation.py` `[OK]`（零新增，消除 `borrow-pack` 2 / `no-row` 42）；`8777` 实测 `bgm.json` 591 首与 4 首新 FLAC（`fLaC` 魔数）、`lafei`/`qiye`/`aidang` 战斗与送礼 `.ogg`（`OggS` 魔数 + 中文正文）全部 HTTP 200；`check_paths.py --strict` `[PASS] 0`；`bgm_page_probe.py` 全过。
+**涉及文件**：`scripts/extract_cv_voice.py`、`scripts/build_gallery_index.py`、`gallery_src/index.html`、`ledger/bgm_transcode_flac.json`。

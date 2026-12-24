@@ -6458,6 +6458,50 @@
    "dst_dur": 86.769,
    "dst_md5": "5cb0cea432f0aace133135166d54fce2",
    "at": "2026-12-18 16:46:48"
+  },
+  "bgm-sailawayjustice.wav": {
+   "src_md5": "19c6f3bc9321c07f5e5052178f04737f",
+   "src_size": 44912476,
+   "src_dur": 233.918917,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-sailawayjustice.flac",
+   "dst_size": 31972047,
+   "dst_dur": 233.919,
+   "dst_md5": "9b8fd7654e8beb0aff0518725094c62f",
+   "at": "2026-12-24 19:56:15"
+  },
+  "bgm-story-5.wav": {
+   "src_md5": "7f49f9328276dd6e327d1f9a2aaf199e",
+   "src_size": 11579948,
+   "src_dur": 65.645714,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-5.flac",
+   "dst_size": 7039015,
+   "dst_dur": 65.646,
+   "dst_md5": "9eb4882a14c75c8ad469e6a57f7527d9",
+   "at": "2026-12-24 19:56:16"
+  },
+  "bgm-story-jazznight-party-pv.wav": {
+   "src_md5": "10ba1db5117948440a361026941c5628",
+   "src_size": 12360920,
+   "src_dur": 64.379563,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-jazznight-party-pv.flac",
+   "dst_size": 6861644,
+   "dst_dur": 64.38,
+   "dst_md5": "bb5840fdfe9fb3691c9d339168af6283",
+   "at": "2026-12-24 19:56:16"
+  },
+  "bgm-story-room-yorktown.wav": {
+   "src_md5": "57fbd6d28a1f9f6e6d9f901f27dbb458",
+   "src_size": 11520044,
+   "src_dur": 60.0,
+   "codec": "flac",
+   "dst": "Output/Audio/BGM/bgm-story-room-yorktown.flac",
+   "dst_size": 5390267,
+   "dst_dur": 60.0,
+   "dst_md5": "c27a5b540bb4d8f08d092eada34280dc",
+   "at": "2026-12-24 19:56:17"
   }
  }
 }
