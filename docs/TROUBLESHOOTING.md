@@ -13846,3 +13846,21 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 
 **验证**：`check_degradation.py` `[OK]`（零新增，消除 `borrow-pack` 2 / `no-row` 42）；`8777` 实测 `bgm.json` 591 首与 4 首新 FLAC（`fLaC` 魔数）、`lafei`/`qiye`/`aidang` 战斗与送礼 `.ogg`（`OggS` 魔数 + 中文正文）全部 HTTP 200；`check_paths.py --strict` `[PASS] 0`；`bgm_page_probe.py` 全过。
 **涉及文件**：`scripts/extract_cv_voice.py`、`scripts/build_gallery_index.py`、`gallery_src/index.html`、`ledger/bgm_transcode_flac.json`。
+
+---
+
+## §271 第 4 批收官：官方 `ship_l2d` 双交互接线、视觉修复与 `cat3`/`motion` 探针全面对齐（2026-12-24）
+
+**问题与根因**：
+1. **Live2D 缺官方拖拽交互**：`ship_l2d.json`（4,246 行）此前仅解在 `.diag/`，未发布进 `inputs/gamecfg/`，前端也只消费 `model3.json` 的 `HitAreas` 点击区。
+2. **接线时实测踩出的两个同源 bug**：① `syncDragZones` 误向 `geomOf()` 传了字符串 `{id: r.draw}`（`geomOf` 只认 `core.getDrawableIndex` 返回的数值 `idx`）；② 误用带路径前缀的 `model`（`'Live2D/gezi_2'`）查裸名键 `intData.models` ⇒ 两处都会让 `dragZones` 静默归零。
+3. **`gallery_motion_probe.py` 假红与两处真缺陷**：`_alpha()` 正则 `rgba?\([^)]*,\s*([0-9.]+)\s*\)` 把 `rgb(240, 244, 249)` 的蓝通道误读为 alpha `249`，且不认 `color(srgb ... / 0.16)`；另有 12 条断言仍停留在旧玻璃拟态口径。真缺陷只有两处：`gemini_fx.js:38` 残留过冲曲线 `cubic-bezier(.2,1.5,.4,1)`，`theme.css:81` 夜间 `--w-foam` 与昼间同色 `#8AB4F8`。
+
+**修法**：
+1. 新增 `tools/sharecfg_re/52_publish_ship_l2d.py`：发布 `inputs/gamecfg/ship_l2d.json`（4,246 行，登记 `MANIFEST.json`）与前端索引 `Output/gallery_v2/l2d_interact.json`（135 模型 / 3,853 条含 drawable 规则 / 579 KB）。
+2. `gallery_src/index.html`：懒加载 `l2d_interact.json`，按数值 `dIdx` 与裸名 `modelName` 绑定官方拖拽区（与点击区分色，标注 `⇄ <draw>`），按住拖动实时驱动参数并锁定 `afterMotionUpdate`、达阈值触发联动动作、松手按 `revert` 缓动复位或保持，`H` 一键复位；弹窗新增 `[ / ]` 切舰船快捷键与 `?` 双交互速查。
+3. `gallery_src/gemini_fx.js` 改零过冲 `cubic-bezier(.2,0,0,1)`；`gallery_src/theme.css` 夜间 `--w-foam` 改为 `#669DF6`。
+4. 对齐 `scripts/diag/gallery_cat3_probe.py`（5 档含「剧情 CG」、`qiye_dark_memory` 归「剧情 CG」、`灵敏·META` 接受 `row`/`bridge`）与 `scripts/diag/gallery_motion_probe.py`（修复 `_alpha()`，对齐 Gemini 极简规范，保留 0 报错/0 过冲/夜间换档/卡片 0 `backdrop-filter`/水面三态/焦点环/性能预算等全部真护栏）。
+
+**验证**：`check_inputs.py` 2 台账全绿；`gezi_2`（28 区）/ `gaoxiong_7`（76 区，首屏可见 8 个 `TouchDrag*`）/ `chaijun_3` 切换正常；四页 `390px`/`2560px` 零横向溢出；`gallery_cat3_probe.py` 21/21 全绿；`gallery_motion_probe.py --page index.html` 全绿；`bgm_page_probe.py` 全绿；`check_paths.py --strict` 0；`check_diag_hygiene.py` PASS。
+**涉及文件**：`tools/sharecfg_re/52_publish_ship_l2d.py`、`inputs/gamecfg/ship_l2d.json`、`inputs/gamecfg/MANIFEST.json`、`gallery_src/index.html`、`gallery_src/gemini_fx.js`、`gallery_src/theme.css`、`scripts/diag/gallery_cat3_probe.py`、`scripts/diag/gallery_motion_probe.py`。

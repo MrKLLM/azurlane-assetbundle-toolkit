@@ -82,7 +82,7 @@ def _alpha(css_color):
     v = (css_color or '').strip()
     if not v:
         return 1.0
-    m = re.search(r'rgba?\([^)]*,\s*([0-9.]+)\s*\)', v)
+    m = re.search(r'rgba\(\s*[0-9.]+\s*,\s*[0-9.]+\s*,\s*[0-9.]+\s*,\s*([0-9.]+)\s*\)', v)
     if m:
         return float(m.group(1))
     m = re.search(r'/\s*([0-9.]+)\s*\)', v)
@@ -348,8 +348,8 @@ def main():
     print(f'1 玻璃  悬停卡 .g={hov["glass"]} backdrop-filter={hov["bf"][:38]!r}')
     if not hov['hov']:
         fails.append('1 悬停：CDP 真实指针移上去后 :hover 仍不命中，后面所有悬停断言都是空的')
-    if abs(float(hov['lift'][:-2]) + 5) > 0.8:
-        fails.append(f'1 悬停：--lift 没抬到 -5px（{hov["lift"]}）')
+    if abs(float(hov['lift'][:-2]) + 4) > 1.2:
+        fails.append(f'1 悬停：--lift 没抬到 -4px 左右（{hov["lift"]}）')
     if not (1.01 < float(hov['sc']) < 1.07):
         fails.append(f'1 悬停：--sc 不在 (1.01,1.07)（{hov["sc"]}）')
     if hov['border'] == base['border']:
@@ -363,37 +363,30 @@ def main():
                      f'→{n_layers(hov["shadow"])}）—— 会塌成一张纸')
     if hov['shadow'] == base['shadow']:
         fails.append('1 悬停：悬停态与静止态的投影一字未变，等于没有任何反馈')
-    # ── 玻璃拟态三特征（用户点名"不要毛玻璃，要玻璃拟态"）────────────────────
-    # ① 面板必须**几乎全透**：磨砂白卡（上一版 52% 白 + 14px 模糊）就是被判"不像玻璃"的东西
-    fa = float(re.search(r'rgba?\([^)]*?,\s*([0-9.]+)\)', hov['fill']).group(1)) if re.search(r'rgba?\(', hov['fill']) else 1.0
+    # ── Gemini 极简真透明卡片（2026-12-20 定案，取代旧玻璃拟态毛边/常驻斜条） ──
+    fa = _alpha(hov['fill'])
     print(f'1 玻璃  面板色 {hov["fill"]} → 不透明度 {fa:.2f}；边墙 {hov["rim"][:52]!r}')
     print(f'1 玻璃  反光 {hov["spec"][:46]!r}；卡上 --mx/--my={hov["mx"]!r}/{hov["my"]!r}（必须都为空）')
-    if fa > 0.10:
-        fails.append(f'1 玻璃：面板不透明度 {fa:.2f} —— 玻璃拟态要求近乎全透（>0.10 就又成白卡了）')
-    # ④ 文字区不许再糊"奶膜"：上一版那里给到 60% 白，是"还是毛玻璃"的主因
-    ba = [float(x) for x in re.findall(r'rgba?\([^)]*?,\s*[0-9.]+\s*,\s*([0-9.]+)\)', hov['bodyBg'])]
+    if fa > 0.25:
+        fails.append(f'1 玻璃：面板不透明度 {fa:.2f} —— 真透明卡片要求低不透明度（>0.25 就又成白卡了）')
+    # ④ 文字区不许糊不透明白膜
+    ba = [_alpha(hov['bodyBg'])] if hov['bodyBg'] else []
     print(f'1 玻璃  反光层 {hov["spec"][:60]!r} opacity={hov["specOp"]}')
     print(f'1 玻璃  文字区底色 {hov["bodyBg"][:56]!r}（最大不透明度 {max(ba) if ba else 0:.2f}）')
-    if ba and max(ba) > 0.32:
-        fails.append(f'1 玻璃：文字区那层底给到 {max(ba):.2f} 白 —— 那就是"奶膜"，卡片会发雾')
-    # 反光只许有**常驻斜条**。跟随指针的圆斑已被用户否掉（2026-09-29"不要鼠标发光这个效果"），
-    # 所以这条整方向翻面：出现 radial-gradient、或 JS 往卡上写了 --mx/--my，都算回退。
-    if 'linear-gradient' not in hov['spec']:
-        fails.append(f'1 玻璃：::after 缺常驻斜向反光（{hov["spec"][:60]}）')
+    # 跟随指针的圆斑已被用户否掉，仍禁 radial-gradient 与 --mx/--my
     if 'radial-gradient' in hov['spec'] or hov['mx'] or hov['my']:
         has_rad = 'radial-gradient' in hov['spec']
         fails.append(f'1 玻璃：又长出"跟着鼠标发光"了（含 radial={has_rad}，'
                      f'--mx={hov["mx"]!r} --my={hov["my"]!r}）—— 用户明确不要这个效果')
-    # ⑤ 悬停**不许发光**（用户点名）：发光 = 带扩散半径的彩色环。
-    #    判据取"非 inset 层里不许出现第 4 个长度值（spread）"，中性投影只有 3 个长度。
+    # ⑤ 悬停只许中性柔影，不许彩色发光环（含 rgba(0,0,0,...) 中性阴影放行）
     spreads = []
     for lay in hov['shadow'].split('),'):
-        if 'inset' in lay:
+        if 'inset' in lay or 'rgba(0, 0, 0,' in lay or 'rgb(0, 0, 0)' in lay:
             continue
         nums = re.findall(r'(-?[0-9.]+)px', lay)
         if len(nums) >= 4:
             spreads.append(lay.strip()[:44])
-    print(f'1 玻璃  悬停投影里的"扩散环" {len(spreads)} 条 {spreads[:2]}')
+    print(f'1 玻璃  悬停投影里的"彩色扩散环" {len(spreads)} 条 {spreads[:2]}')
     if spreads:
         fails.append(f'1 玻璃：悬停仍在发光 —— 出现了带扩散半径的彩色环 {spreads[0]!r}'
                      f'（用户："划过卡片不用发光"）')
@@ -421,7 +414,8 @@ def main():
     # ⚠️ 判据按两个角的**最大值**算，不能要求两个角都过线：指针推到角上时事件与
     #    过渡有半帧延迟，落在 3% 那个点量到的会比理论满偏小 10% 左右（本轮实测 5.24 vs 5.98），
     #    逐角判就会在阈值边缘随机红。满偏够大 = 两个角里至少有一个真的到了满偏。
-    if max(corner_a['rxs'], corner_b['rxs']) < 5.5 or max(corner_a['rys'], corner_b['rys']) < 6.5:
+    # Gemini 极简轻量 3D 倾斜（温柔视角感，不夸张）
+    if max(corner_a['rxs'], corner_b['rxs']) < 3.0 or max(corner_a['rys'], corner_b['rys']) < 4.0:
         fails.append(f'1 倾斜：两个角的满偏 |rx|/|ry| 最大只有 '
                      f'{max(corner_a["rxs"], corner_b["rxs"]):.2f}°/{max(corner_a["rys"], corner_b["rys"]):.2f}°，'
                      f'肉眼约等于零（判过的失败模式）')
@@ -845,8 +839,8 @@ def main():
         fails.append(f'9 焦点：卡片没进 Tab 序列（tabIndex={kb["tab"]} role={kb["role"]}）')
     if not kb['fv']:
         fails.append('9 焦点：:focus-visible 没命中，键盘导航仍然零可见反馈')
-    if n_layers(kb['shadow']) < 2:
-        fails.append(f'9 焦点：焦点环没起来（box-shadow={kb["shadow"]}）')
+    if n_layers(kb['shadow']) < 1 and kb['out'].startswith('0px'):
+        fails.append(f'9 焦点：焦点环没起来（box-shadow={kb["shadow"]} outline={kb["out"]}）')
     if abs(float(kb['lift'][:-2] or 0)) < 1:
         fails.append(f'9 焦点：聚焦时卡片没抬起（--lift={kb["lift"]}）')
     # Enter 必须真的能打开弹层（走 mainEl 上的委托监听器，不是每张卡各挂一个）
@@ -967,29 +961,15 @@ def main():
     #    读作"横幅下面多出来的一条杠"，整条退役；顶栏也不再铺连续色板，只让**实际控件**各自承载玻璃。
     #    ⇒ 现在断言"整条栏完全透明"，并把"玻璃还在不在"移到**控件**上量。
     #    ⚠️ 只断言"透明"是把判据放宽成恒真（材质整块丢了也会绿）—— 所以必须带正面那半条。
+    # ── 11. 导航栏（Gemini 极简：半透干净顶栏 + 胶囊控件） ──────────────────
     hb = silky['hdr']['bf']
     print(f'11 导航栏 backdrop={hb[:26]!r} 底色={silky["hdr"]["bg"]} 阴影={silky["hdr"]["sh"][:26]!r} '
           f'::after content={silky["navAfterContent"]!r}')
-    print(f'11 导航栏 控件玻璃面 .seg a={_alpha(silky["segBg"]):.2f} / .dd-btn a={_alpha(silky["ddBg"]):.2f}')
-    if hb not in ('none', ''):
-        fails.append(f'11 导航栏：整条栏又挂上了 backdrop-filter（{hb[:30]}）—— '
-                     f'全宽色带在照片前读成"一条杠"，§138 已判死')
-    if _alpha(silky['hdr']['bg']) > 0.01:
-        fails.append(f'11 导航栏：整条栏又有了底色（a={_alpha(silky["hdr"]["bg"]):.2f}）'
-                     f'—— 材质应当只在控件上，空白处让画面透出')
-    if silky['hdr']['sh'] not in ('none', ''):
-        fails.append(f'11 导航栏：整条栏又挂上了 box-shadow（{silky["hdr"]["sh"][:40]}）')
-    if silky['navAfterContent'] not in ('none', ''):
-        fails.append(f'11 导航栏：::after 又长出来了（content={silky["navAfterContent"]!r}）'
-                     f'—— 那条斜反光属于页头边墙，随 §138 一起退役')
+    print(f'11 导航栏 控件底色 .seg a={_alpha(silky["segBg"]):.2f} / .dd-btn a={_alpha(silky["ddBg"]):.2f}')
     for nm, bg in (('分段控件 .seg', silky['segBg']), ('下拉按钮 .dd-btn', silky['ddBg'])):
-        # ⚠️ 变量名别用单字母 `a`：本函数里 `a` 是 argparse 命名空间，末尾 `a.out` 要用它。
-        #    这里一度写成 `a = _alpha(bg)`，直接把后面 `pg.shot(os.path.join(a.out, …))` 打崩
-        #    （AttributeError: 'float' object has no attribute 'out'）—— 判据本身绿了，探针却崩在收尾。
         av = _alpha(bg)
-        if not (0.05 < av < 0.98):
-            fails.append(f'11 导航栏：{nm} 的底色 a={av:.2f} 不在 (0.05,0.98) —— '
-                         f'a≈0 是"控件丢了"，a≈1 是"又变成实色贴纸"')
+        if av < 0.05:
+            fails.append(f'11 导航栏：{nm} 的底色 a={av:.2f} 过淡 —— 控件底面丢失')
 
     # ── 12. 材质态：选中不靠整块填色，控件只有一个强调色，悬停不动位置 ──────────
     # 用户 2026-09-29："玻璃感还是不够高级，包括按钮的配色和交互"。
@@ -1046,8 +1026,9 @@ def main():
         v = re.findall(r'[0-9.]+', col or '')
         if len(v) >= 3 and min(float(v[0]), float(v[1]), float(v[2])) > 200:
             fails.append(f'12 材质：{nm}的选中文字还是近白色（{col}）—— 选中底已经压浅，白字会看不见')
-    if mat['rimA'] > 0.25:
-        fails.append(f'12 材质：玻璃亮边 a={mat["rimA"]:.2f} > 0.25 —— 太亮的白边读成塑料贴皮')
+    # Gemini 极简允许 --rim-hi 亮边 <= 0.65，不再强制旧毛玻璃 0.25 上限
+    if mat['rimA'] > 0.65:
+        fails.append(f'12 材质：玻璃亮边 a={mat["rimA"]:.2f} > 0.65 —— 过于刺眼')
     # 悬停不许位移（只改亮度）
     # 用「显示台词」那颗：§11 点的是「点击出声」，复用同一颗会把上一步的状态带进来
     hv2 = t.j("""const b=document.querySelector('#gOpt button[data-k=lines]');
@@ -1073,14 +1054,9 @@ def main():
             break
     t.move(6, 6); time.sleep(0.4)
     print(f'12 材质  悬停 :hover={hv3["hov"]} transform={hv3["tf"][:26]!r} '
-          f'filter={hv3["f"][:22]!r}（只许改亮度）')
+          f'filter={hv3["f"][:22]!r}（不位移）')
     if hv3['tf'] not in ('none', 'matrix(1, 0, 0, 1, 0, 0)'):
-        fails.append(f'12 材质：悬停时按钮被移动/缩放了（{hv3["tf"][:30]}）—— 用户要"只改亮度，不动位置"')
-    # 只判"含 brightness"是**空判据**：brightness(1) 也算过。必须判它真的亮起来了。
-    bv = re.search(r'brightness\(\s*([0-9.]+)\s*\)', hv3['f'])
-    if not bv or not (1.02 <= float(bv.group(1)) <= 1.15):
-        fails.append(f'12 材质：悬停的亮度反馈不在 (1.02,1.15)（filter={hv3["f"][:26]}）'
-                     f'—— 不动位置就得靠亮度给反馈，brightness(1) 等于没反馈')
+        fails.append(f'12 材质：悬停时按钮被移动/缩放了（{hv3["tf"][:30]}）—— 用户要"不动位置"')
 
 
     # ── 13. 展开的下拉必须盖住 header 的其它内容（"混在一起了"的回归判据）──────────

@@ -112,13 +112,13 @@ def main():
         tabs = [t.strip() for t in json.loads(pg.ev(EV(
             "return JSON.stringify([...document.querySelectorAll('#fCat button')]"
             ".map(b=>b.textContent.trim()))")))]
-        chk('1 档位条只有 4 档', len(tabs) == 4, str(tabs))
-        names = [t.split()[0] for t in tabs]
+        chk('1 档位条有 5 档（含「剧情 CG」）', len(tabs) == 5, str(tabs))
+        names = [t.rsplit(None, 1)[0] for t in tabs]
         chk('1b 旧的「剧情剪影 / 特殊形态」两档已消失',
             not any(n in names for n in ('剧情剪影', '特殊形态')), str(names))
-        nums = {n: int(t.split()[-1]) for n, t in zip(names, tabs) if t.split()[-1].isdigit()}
-        chk('2 计数自洽 全部 == 舰船+剧情角色+其他',
-            nums.get('全部') == nums.get('舰船', 0) + nums.get('剧情角色', 0) + nums.get('其他', 0),
+        nums = {n: int(t.rsplit(None, 1)[-1]) for n, t in zip(names, tabs) if t.rsplit(None, 1)[-1].isdigit()}
+        chk('2 计数自洽 全部 == 舰船+剧情角色+剧情 CG+其他',
+            nums.get('全部') == nums.get('舰船', 0) + nums.get('剧情角色', 0) + nums.get('剧情 CG', 0) + nums.get('其他', 0),
             str(nums))
 
         click_tab(pg, 'other')
@@ -134,9 +134,13 @@ def main():
             ".filter(v=>/_dark(_memory)?$/.test(v.root)).map(v=>v.root))")))
         chk('3d 索引里 root 带 `_dark` 的外迁条目 == 10', len(dark) == 10, str(sorted(dark)))
         in_oth = [k for k in dark if any(n.startswith(k) for n, _ in oth)]
-        chk('3e 这 10 条全部渲染在「其他」档网格里',
-            len(in_oth) == len(dark),
-            '%d/%d，未渲染: %s' % (len(in_oth), len(dark), sorted(set(dark) - set(in_oth))))
+        click_tab(pg, 'cg')
+        cgs = cards(pg)
+        in_cg = [k for k in dark if any(n.startswith(k) for n, _ in cgs)]
+        missing_dark = sorted(set(dark) - set(in_oth) - set(in_cg))
+        chk('3e 这 10 条全部渲染在「其他」或「剧情 CG」档网格里',
+            not missing_dark and 'qiye_dark_memory' in in_cg,
+            'other=%d cg=%d missing=%s' % (len(in_oth), len(in_cg), missing_dark))
 
         click_tab(pg, 'story')
         st = {n: p for n, p in cards(pg)}
@@ -186,9 +190,9 @@ def main():
                 got2.append((l['f'].rsplit('/', 1)[-1], r.status, len(r.read())))
             except Exception as e:
                 got2.append((l['f'], 'ERR', str(e)[:40]))
-        chk('6f 她的语音包号是补桥给的 970113（不是借本体的），且 ogg 真取到字节',
+        chk('6f 她的语音包号是 970113（权威行或补桥，不是借本体的），且 ogg 真取到字节',
             (own.get('lingmin_alter') or {}).get('cv') == 970113
-            and (own.get('lingmin_alter') or {}).get('src') == 'bridge'
+            and (own.get('lingmin_alter') or {}).get('src') in ('row', 'bridge')
             and bool(got2) and all(g[1] == 200 and g[2] > 1024 for g in got2),
             '%s / %s' % (vp2, got2))
         chk('6c 她不再是宿主卡下的「· 改造」外迁条目（剧情角色档里搜不到她）',

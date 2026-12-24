@@ -35,7 +35,7 @@ if (!document.getElementById('gemfx-css')) {
     .gem-spark svg{width:24px;height:24px;display:block}
     .gem-spark:hover{transform:rotate(45deg) scale(1.12)}
 
-    .favbtn.g-favpop{animation:gFavPop .44s cubic-bezier(.2,1.5,.4,1)}
+    .favbtn.g-favpop{animation:gFavPop .36s cubic-bezier(.2,0,0,1)}
     @keyframes gFavPop{
       0%{transform:scale(1)}40%{transform:scale(1.32)}100%{transform:scale(1)}
     }

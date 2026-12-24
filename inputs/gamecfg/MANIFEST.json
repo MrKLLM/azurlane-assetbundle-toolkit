@@ -18,7 +18,8 @@
    "scripts/ocr_bg_tip_titles.py",
    "scripts/publish_bg_char_flags.py",
    "tools/sharecfg_re/51_publish_bg_series.py",
-   "tools/sharecfg_re/50_publish_bg_roots.py"
+   "tools/sharecfg_re/50_publish_bg_roots.py",
+   "tools/sharecfg_re/52_publish_ship_l2d.py"
   ],
   "landed_at": "2026-12-18"
  },
@@ -165,6 +166,19 @@
     "scripts/build_ship_meta.py"
    ],
    "source": ".diag/sharecfg_re/cfg_json_scalar/ship_data_statistics.json"
+  },
+  {
+   "path": "ship_l2d.json",
+   "bytes": 4238067,
+   "sha256": "2ec6bcf0b4aaece6a5c16659ad778baee9e176863a3d017988deb526aa530e01",
+   "rows": 4246,
+   "role": "官方 Live2D 交互规则表（draw_able_name/parameter/range/drag_direct/revert/action_trigger 等）",
+   "consumers": [
+    "gallery_src/index.html (via Output/gallery_v2/l2d_interact.json)"
+   ],
+   "source": ".diag/sharecfg_re/lua_json/ship_l2d.json",
+   "produced_by": "tools/sharecfg_re/52_publish_ship_l2d.py",
+   "coverage": "4246 行 / 140 皮肤；映射本地 Live2D 135 模型 / 3853 条含 drawable 规则"
   },
   {
    "path": "ship_skin_template.json",

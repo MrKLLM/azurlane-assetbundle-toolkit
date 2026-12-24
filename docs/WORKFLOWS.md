@@ -5025,6 +5025,10 @@ DELETE 提示、弹窗 getBoundingClientRect 可见性）。
 - 实连 MuMu `9.8.3`（热更 `version.txt=9.8.174` / `version-bgm=0.0.1400`）全表枚举 `base.apk` 确认基础层实为 **10 首** BGM（补回 `bgm-sailawayjustice.b`、`bgm-story-5.b`）及拉菲主/战斗语音包（`cv-10117.b`、`cv-10117-battle.b`），设备热更补回 2 首 BGM，达成 `591/591` FLAC。
 - 变体包增量管线：`scripts/extract_cv_voice.py` 在 `Output/Audio/CV2/cv-<id>/.sources.json` 记录已消费源包 `{文件名: 字节数}`；兼容存量无台账已解主包目录（只补解缺失的 `-battle.b`/`-gift.b`），避免无谓重解 958 个旧主包。
 
+**追加（2026-12-24 第 4 批，§271）**：
+- 官方 Live2D 双交互发布与接线：`tools/sharecfg_re/52_publish_ship_l2d.py` 发布 `inputs/gamecfg/ship_l2d.json`（4,246 行，登记 `MANIFEST.json`）并生成前端直读索引 `Output/gallery_v2/l2d_interact.json`（135 模型 / 3,853 条含 drawable 规则）；`gallery_src/index.html` 按数值 `core.getDrawableIndex(draw)` 与裸名 `modelName` 绑定拖拽区，切忌传字符串 id 或带路径前缀的 `model`。
+- 前端验收探针对齐：`gallery_cat3_probe.py` 适配 5 档（含「剧情 CG」）与 `灵敏·META` `row`/`bridge`；`gallery_motion_probe.py` 修复 `_alpha()` 正则并对齐 Gemini 极简规范（保留 0 报错、0 过冲、夜间换档、卡片 0 `backdrop-filter`、水面三态与性能预算等真护栏）。
+
 ---
 
 ## WF-49 给画廊加「会动的网站背景」：模块与查看器分离 + 三层防交互 + 帧计数取证（2026-10-20）

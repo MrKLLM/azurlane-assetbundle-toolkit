@@ -1538,6 +1538,14 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ const ks=curShip&&curShip.skins; if(!ks||ks.length<2) return;
     let i=ks.indexOf(curSkin)+(e.key==='ArrowRight'?1:-1); i=(i+ks.length)%ks.length;
     setSkin(ks[i]); buildSkinList(curShip); e.preventDefault(); return; }
+  if(e.key==='['||e.key===']'){
+    const list=(typeof view!=='undefined'&&Array.isArray(view))?view:[];
+    if(list.length<2) return;
+    let i=list.indexOf(curShip);
+    if(i<0) i=list.findIndex(x=>x&&curShip&&x.id===curShip.id);
+    if(i<0) return;
+    i=(i+(e.key===']'?1:-1)+list.length)%list.length;
+    openShip(list[i],null); e.preventDefault(); return; }
   if(TAB_KEYS[e.key]){ const el=[...tl].find(c=>c.dataset.k===TAB_KEYS[e.key]);
     if(el&&!el.classList.contains('dis')){ el.click(); e.preventDefault(); } return; }
   if(e.key==='f'||e.key==='F'){ const b=document.getElementById('zFull')||document.getElementById('spFull')||document.getElementById('l2Full');
@@ -1672,13 +1680,14 @@ function setSkin(sk){ curSkin=sk; paintSrc='cg'; const s=curShip;
   kw.innerHTML='<button type="button" class="kbhelp-btn" id="mKbBtn" title="快捷键与操作说明" aria-label="快捷键与操作说明">?</button>'
     +'<div class="kbhelp-pop" id="mKbPop"><div class="kbhelp-title">快捷键与操作</div>'
     +'<div class="kb-row"><span>切换皮肤</span><kbd>← / →</kbd></div>'
+    +'<div class="kb-row"><span>切换舰船</span><kbd>[ / ]</kbd></div>'
     +'<div class="kb-row"><span>切换标签</span><kbd>1 – 4</kbd></div>'
     +'<div class="kb-row"><span>全屏 / 复位</span><kbd>F / R</kbd></div>'
     +'<div class="kb-row"><span>Live2D 回默认</span><kbd>H</kbd></div>'
     +'<div class="kb-row"><span>Live2D 暂停/继续</span><kbd>空格</kbd></div>'
     +'<div class="kb-row"><span>缩放视角</span><kbd>Ctrl + 滚轮</kbd></div>'
     +'<div class="kb-row"><span>平移 / 双击复位</span><kbd>拖拽 / 双击</kbd></div>'
-    +'<div class="kb-row"><span>互动（Live2D）</span><kbd>点击角色部位</kbd></div>'
+    +'<div class="kb-row"><span>Live2D 双交互</span><kbd>点击部位 · 拖拽 ⇄ 区域</kbd></div>'
     +'</div>';
   const kbBtn=kw.querySelector('#mKbBtn');
   if(kbBtn) kbBtn.onclick=e=>{ e.stopPropagation(); kw.classList.toggle('open'); };
@@ -1858,6 +1867,14 @@ function loadWords(){ return _wordP||(_wordP=(async()=>{
     try{ const r=await fetch('./skin_words.json'); if(!r.ok) return null;
       const j=await r.json(); return (j&&j.m&&j.w)?j:null; }catch(e){ return null; }
     })().then(j=>{ if(j) SW=j; return j; })); }
+/* ---------- 官方 Live2D 双交互规则（l2d_interact.json，由 52_publish_ship_l2d.py 产出）----------
+   结构 {gen, models: {模型名: [{id, draw, param, range:[lo,hi], dir, ox, oy, revert, mode, act, type, num}]}}。
+   仅 135/276 模型有官方 ship_l2d 规则；未收录模型照旧走 HitAreas 点击 + 空白平移。 */
+let _l2IntP=null, L2INT=null;
+function loadL2Interact(){ return _l2IntP||(_l2IntP=(async()=>{
+    try{ const r=await fetch('./l2d_interact.json'); if(!r.ok) return null;
+      const j=await r.json(); return (j&&j.models)?j:null; }catch(e){ return null; }
+    })().then(j=>{ if(j) L2INT=j; return j; })); }
 function wordsOf(key){ const id=SW.m[key]; return (id&&SW.w[id])||null; }
 function lineText(key, name){ const w=wordsOf(key); return (w&&w[name])||''; }
 const TAP_LABEL={touch_body:'普通触摸',touch_special:'特殊触摸',touch_head:'摸头'};
@@ -2685,10 +2702,14 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     };
     if(mbDemoBtn) mbDemoBtn.onclick=()=>{ if(demoBtn) demoBtn.click(); };
     /* 回默认：防卡死一键退出子状态/残留参数并回到基础待机 */
+    const heldDragParams=new Map();   // pIdx -> value（revert<0 时保持拖拽后的参数值）
+    const dragTweens=new Map();       // pIdx -> {from,to,t0,dur}
+    let activeDrag=null;              // 当前正在拖动的官方 dragZone
     const resetToDefault=()=>{
       if(demoOn) demoStop(false);
       if(l2Paused) l2SetPaused(false);
       chainPending=null; rest=null; snapHold=null; played.clear();
+      heldDragParams.clear(); dragTweens.clear(); activeDrag=null;
       try{ mm.stopAllMotions(); }catch(e){}
       stopSkinVoice();
       try{ const cnt=cm.getParameterCount();
@@ -2893,22 +2914,99 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     const rectOf=(pts)=>({x0:Math.min(...pts.map(p=>p[0])), x1:Math.max(...pts.map(p=>p[0])),
                           y0:Math.min(...pts.map(p=>p[1])), y1:Math.max(...pts.map(p=>p[1]))});
     const inView=(r)=>r.x1>0 && r.x0<wrap.clientWidth && r.y1>0 && r.y0<wrap.clientHeight;
+    /* ---------- 官方 ship_l2d 拖拽双交互区（135 模型，与 HitAreas 点击区互补） ---------- */
+    const dragZones=[];
+    const dragTs=[];
+    const syncDragZones=(intData)=>{
+      dragZones.length=0;
+      dragTs.forEach(t=>{ try{ app.stage.removeChild(t); t.destroy(); }catch(e){} });
+      dragTs.length=0;
+      const modelName=String(model).split('/').pop();
+      const rules=(intData&&intData.models&&(intData.models[modelName]||intData.models[model]))||[];
+      const seen=new Set();
+      rules.forEach(r=>{
+        if(!r||!r.draw) return;
+        let dIdx=-1; try{ dIdx=core.getDrawableIndex(r.draw); }catch(e){}
+        if(dIdx<0) return;
+        const pIdx=r.param ? (()=> { try{ return cm.getParameterIndex(r.param); }catch(e){ return -1; } })() : -1;
+        if(pIdx<0 && !r.act) return;
+        const dk=r.draw+'|'+(r.param||'');
+        if(seen.has(dk)) return;
+        if(!geomOf({idx:dIdx})) return;
+        seen.add(dk);
+        let lo=0, hi=1, defV=0;
+        if(pIdx>=0){
+          const pMin=cm.getParameterMinimumValue(pIdx), pMax=cm.getParameterMaximumValue(pIdx);
+          defV=cm.getParameterDefaultValue(pIdx);
+          lo=(Array.isArray(r.range)&&isFinite(+r.range[0]))?Math.max(pMin,+r.range[0]):pMin;
+          hi=(Array.isArray(r.range)&&isFinite(+r.range[1]))?Math.min(pMax,+r.range[1]):pMax;
+          if(hi<=lo){ lo=pMin; hi=pMax; }
+        }
+        dragZones.push({draw:r.draw, dIdx, param:r.param||'', pIdx, lo, hi, defV,
+          dir:+(r.dir||0), revert:+(r.revert||0), act:r.act||'', num:r.num});
+        const tx=new PIXI.Text('',{fontSize:11,fill:0xff8a65,stroke:0x0a0d18,strokeThickness:3});
+        tx.visible=false; app.stage.addChild(tx); dragTs.push(tx);
+      });
+    };
+    window.__L2_DRAGZONES=()=>dragZones.map(z=>({draw:z.draw, dIdx:z.dIdx, param:z.param, pIdx:z.pIdx,
+      lo:z.lo, hi:z.hi, dir:z.dir, revert:z.revert, act:z.act, visible:!!(()=>{
+        const g=geomOf({idx:z.dIdx}); return g&&inView(rectOf(ptsOf(g))); })()}));
+    im.on('afterMotionUpdate',()=>{
+      if(activeDrag&&activeDrag.dz.pIdx>=0){
+        try{ cm.setParameterValueByIndex(activeDrag.dz.pIdx, activeDrag.val); }catch(e){}
+      }
+      heldDragParams.forEach((v,pIdx)=>{
+        if(activeDrag&&activeDrag.dz.pIdx===pIdx) return;
+        try{ cm.setParameterValueByIndex(pIdx, v); }catch(e){}
+      });
+      if(dragTweens.size){
+        const now=performance.now();
+        dragTweens.forEach((tw,pIdx)=>{
+          if(activeDrag&&activeDrag.dz.pIdx===pIdx){ dragTweens.delete(pIdx); return; }
+          const k=Math.min(1,(now-tw.t0)/tw.dur);
+          const e=1-Math.pow(1-k,3);
+          const v=tw.from+(tw.to-tw.from)*e;
+          try{ cm.setParameterValueByIndex(pIdx, v); }catch(err){}
+          if(k>=1) dragTweens.delete(pIdx);
+        });
+      }
+    });
+    const dragHitAt=(mx,my)=>{
+      let best=null;
+      for(const dz of dragZones){
+        const g=geomOf({idx:dz.dIdx}); if(!g) continue;
+        const hw=Math.max(0.01,g.x1-g.x0), hh=Math.max(0.01,g.y1-g.y0);
+        if(mx<g.x0-hw*0.02||mx>g.x1+hw*0.02||my<g.y0-hh*0.02||my>g.y1+hh*0.02) continue;
+        let area=(g.x1-g.x0)*(g.y1-g.y0);
+        if(g.quad){ const v=g.quad.v;
+          if(!triIn(mx,my,v[0],v[1],v[2])&&!triIn(mx,my,v[1],v[3],v[2])) continue;
+          area=g.quad.area; }
+        if(!best||area<best.area) best={dz, area};
+      }
+      return best?best.dz:null;
+    };
     const drawAreas=()=>{ areaG.clear();
       hitAreas.forEach((ha,i)=>{ const g=geomOf(ha), tx=areaTs[i];
         if(!g){ tx.visible=false; return; }
         const pts=ptsOf(g), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
         const col=AREA_COL[(ha.name||'').toLowerCase().replace(/^touch_/,'')]||0xba68c8;
         areaG.lineStyle(1.5,col,0.9).beginFill(col,0.07).drawPolygon(flat).endFill();
-        /* 标签只在**框与视口相交**时才画（贴边可见的框仍保留 clamp）。
-           换装按钮（TouchIdle 与 TouchDrag 系列）挂在会动的道具上：静止态被停在画布外几千像素处，
-           播对应动作时才随部件进画面（2026-09-27 实测奇尔沙治皮肤2 全部 42 个动作组）。
-           旧代码无条件把 x 夹进 [2, clientWidth-72]，于是出画框的名字被拽到屏幕右边缘，
-           看起来就是「角落里有个点不到的判定区」（用户报的现象；同高的两个框还会叠成一行）。 */
         const r=rectOf(pts);
         if(!inView(r)){ tx.visible=false; return; }
         tx.text=ha.name; tx.style.fill=col; tx.visible=true;
         tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-72)),
-                        r.y0-15>=2 ? r.y0-15 : r.y1+3); }); };
+                        r.y0-15>=2 ? r.y0-15 : r.y1+3); });
+      dragZones.forEach((dz,i)=>{ const g=geomOf({idx:dz.dIdx}), tx=dragTs[i];
+        if(!tx) return;
+        if(!g){ tx.visible=false; return; }
+        const pts=ptsOf(g), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
+        const col=0xff7043;
+        areaG.lineStyle(2,col,0.95).beginFill(col,0.08).drawPolygon(flat).endFill();
+        const r=rectOf(pts);
+        if(!inView(r)){ tx.visible=false; return; }
+        tx.text='⇄ '+dz.draw; tx.style.fill=col; tx.visible=true;
+        tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-90)),
+                        r.y1+3<=wrap.clientHeight-16 ? r.y1+3 : Math.max(2,r.y0-15)); }); };
     /* 「此刻画得出标签」的清单——与 drawAreas 走同一组判据，探针不许自己复算（§27 同源规则）。
        注意它与 __L2_HITUSE 的分工：USE=可点清单（退化框已被 geomOf 挡掉），
        SHOW=USE 里此刻与视口相交的那批，多边形按 USE 画、标签按 SHOW 画。 */
@@ -2917,7 +3015,10 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     let areaViz=false;
     document.getElementById('l2AreasBtn').onclick=()=>{ areaViz=!areaViz;
       document.getElementById('l2AreasBtn').classList.toggle('on',areaViz);
-      areaG.visible=areaViz; if(!areaViz) areaTs.forEach(t=>t.visible=false); else drawAreas(); syncMoreBadge(); };
+      areaG.visible=areaViz;
+      if(!areaViz){ areaTs.forEach(t=>t.visible=false); dragTs.forEach(t=>t.visible=false); }
+      else drawAreas();
+      syncMoreBadge(); };
     app.ticker.add(()=>{ if(areaViz) drawAreas(); });
     /* ---------- 参数/部件检查器（l2d.su 同款）：手调参数=变相表情，部件透明度=换装调试 ---------- */
     let panelBuilt=false;
@@ -2956,18 +3057,55 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       const lim=Math.max(cw,ch)*0.6;
       ox=Math.max(-lim,Math.min(lim,ox)); oy=Math.max(-lim,Math.min(lim,oy)); };
     let dragging=false,px=0,py=0,moved=0;
-    const onDown=e=>{ if(e.button!==0) return; dragging=true; moved=0; px=e.clientX; py=e.clientY; };
+    const onDown=e=>{ if(e.button!==0) return; dragging=true; moved=0; px=e.clientX; py=e.clientY;
+      activeDrag=null;
+      if(dragZones.length){
+        const r=wrap.getBoundingClientRect();
+        const lp=mdl.toLocal(new PIXI.Point(e.clientX-r.left, e.clientY-r.top));
+        const pv=P2V(lp.x/ppu, lp.y/ppu);
+        const dz=dragHitAt(pv.x, pv.y);
+        if(dz&&dz.pIdx>=0){
+          let v0=dz.defV; try{ v0=cm.getParameterValueByIndex(dz.pIdx); }catch(err){}
+          activeDrag={dz, sx:e.clientX, sy:e.clientY, v0, val:v0, fired:false};
+          dragTweens.delete(dz.pIdx);
+        }
+      } };
     const onMove=e=>{ if(!dragging)return; const dx=e.clientX-px,dy=e.clientY-py; moved+=Math.abs(dx)+Math.abs(dy);
+      if(activeDrag&&activeDrag.dz.pIdx>=0){
+        const dz=activeDrag.dz, span=Math.max(1e-4,dz.hi-dz.lo);
+        const tdx=e.clientX-activeDrag.sx, tdy=e.clientY-activeDrag.sy;
+        const delta=(dz.dir===1?tdx:(dz.dir===2?-tdy:(Math.abs(tdx)>=Math.abs(tdy)?tdx:-tdy)))/180*span;
+        const v=Math.max(dz.lo,Math.min(dz.hi,activeDrag.v0+delta));
+        activeDrag.val=v;
+        try{ cm.setParameterValueByIndex(dz.pIdx,v); }catch(err){}
+        if(moved>=6&&hitPill) showHitToast(`⇄ ${dz.draw} → ${dz.param}=${v.toFixed(2)}`, false);
+        const thresh=(typeof dz.num==='number')?dz.num:(Array.isArray(dz.num)&&typeof dz.num[0]==='number'?dz.num[0]:null);
+        if(!activeDrag.fired&&dz.act&&thresh!==null&&((thresh>activeDrag.v0&&v>=thresh)||(thresh<activeDrag.v0&&v<=thresh))){
+          activeDrag.fired=true;
+          if(play(dz.act)){ sel.value=dz.act; showHitToast(`⇄ 触发 ${dz.draw} → ${dz.act}`, false); }
+        }
+        px=e.clientX; py=e.clientY; return;
+      }
       ox+=dx; oy+=dy; px=e.clientX; py=e.clientY; clampPan(); apply(); };
-    const onUp=e=>{ if(!dragging) return; dragging=false; if(moved>=6||e.button!==0){ vm.touch(); return; }
+    const onUp=e=>{ if(!dragging) return; dragging=false;
+      const ad=activeDrag; activeDrag=null;
+      if(ad&&moved>=6){
+        const dz=ad.dz;
+        if(dz.pIdx>=0){
+          if(dz.revert<0) heldDragParams.set(dz.pIdx, ad.val);
+          else{ heldDragParams.delete(dz.pIdx); dragTweens.set(dz.pIdx,{from:ad.val,to:dz.defV,t0:performance.now(),dur:350}); }
+        }
+        return;
+      }
+      if(moved>=6||e.button!==0){ vm.touch(); return; }
       const r=wrap.getBoundingClientRect();
       const lp=mdl.toLocal(new PIXI.Point(e.clientX-r.left, e.clientY-r.top));
       const pv=P2V(lp.x/ppu, lp.y/ppu);
       const name=hitAt(pv.x, pv.y);
-      const g = name && (groups.includes(name) ? name : groups.find(x=>x.toLowerCase()===name.toLowerCase())) || (name?null:fallbackG);
+      const g = name && (groups.includes(name) ? name : groups.find(x=>x.toLowerCase()===name.toLowerCase())) || (name?null:(ad&&ad.dz.act?ad.dz.act:fallbackG));
       if(!g) return;
       if(play(g)){ sel.value=g; showHitToast((name?'部位 '+name+' → ':'')+g, false); } };
-    const onCancel=()=>{ dragging=false; };
+    const onCancel=()=>{ dragging=false; activeDrag=null; };
     /* 缩放必须按住 Ctrl(或 ⌘/Alt)：裸滚轮要留给页面滚动。
        之前裸滚轮被 preventDefault 劫持，用户浏览列表时鼠标经过模型就会一路放大到 12 倍并累积偏移，
        看起来像「模型乱动/位置不对」 */
@@ -3008,7 +3146,8 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     /* 语音表回填之前先别开播：否则模型刚就绪那一瞬播的动作（含 idle）拿不到 Sound，
        表现成「第一个动作没声音，之后才有」。表是本地小文件，通常几毫秒就到。
        台词正文要一起等：只等到语音表会出现「有声没字幕」的第一下。 */
-    Promise.all([loadVoiceMap(), loadWords()]).then(()=>{ if(my.cancelled||seq!==_l2seq) return;
+    Promise.all([loadVoiceMap(), loadWords(), loadL2Interact()]).then(([,,intData])=>{ if(my.cancelled||seq!==_l2seq) return;
+      try{ syncDragZones(intData); if(areaViz) drawAreas(); }catch(e){}
       if(!played.size && !(mm.state&&mm.state.currentGroup)) play(def); });
     /* 循环与「播完回 idle」全部交给运行时（见上方补丁 ①②），前端不再挂任何定时器 */
   }catch(e){ if(my.cancelled||seq!==_l2seq)return;
