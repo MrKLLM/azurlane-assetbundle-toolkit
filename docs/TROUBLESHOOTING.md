@@ -13913,3 +13913,18 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 2. `scripts/panel_page.html`：在 `#bgpresets` 补齐第 6 张对称卡片 `.bgtile-gal`（保持 `.bgtile` 数量严格为 `5`，兼容 `panel_paper_probe.py`），底部新增「从资产画廊选图」按钮，打开单层 `24px` 圆角、零 `backdrop-filter` 弹窗 `#bggalmodal`（支持背景库 / 全屏 CG / 静态立绘、搜索、随机换一张、一键打开画廊网页、跨刷新持久化）。
 
 **涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`。
+
+---
+
+## §275 Spine 4.3 `a.region` 移除致黑底巨幕取景静默回退（7 张 CG）及背景选图器筛选升级（2026-12-25）
+
+**问题与根因**：
+1. **7 张全屏 CG 退回黑底中央一小块**：全量扫描 257 张 `Output/CG_v2/*.png` 定位 7 张面积 <13%（`suweiaitongmeng_4` 2.3% / `yunlong_3` 3.0% / `haichou_2` & `_asmr` 10.2% / `antu_3` 12.1% / `maoxianhao_2` 12.2% / `aluomangshi_2` 12.3%）。查核 `spine-all.js`（4.3.13）发现：`RegionAttachment` / `MeshAttachment` 已移除 `a.region`，改为挂在 `a.sequence.regions[a.sequence.resolveIndex(pose)]`；12-16 升级 Spine 4.3 时，`cg_export.html` 与 `index.html` 的 `inksOf()` 仍写 `const reg = a.region; if (!reg || !reg.page) return true;`，整条黑底剔除逻辑静默失效（且漏了 `degrees === 270` 宽高互换与 `pose.color * a.color` 合并）。
+2. **更新台背景选图器缺少筛选、对比、默认隐藏和谐版及竖屏立绘裁脸**。
+
+**修法**：
+1. `gallery_src/cg_export.html` & `gallery_src/index.html`：新增 `regionOf(a, pose)` 读取 `a.sequence.regions[resolveIndex(pose)]`，`inksOf()` 补齐 `degrees === 270` 宽高互换并合并 `pose.color * a.color`。**隔离试导（`tag=pilot43`，未覆写正式区）**：`suweiaitongmeng_4` 2.3%→30.1%、`haichou_2` 10.2%→65.1%、`antu_3` 12.1%→86.7%、`yunlong_3` 3.0%→56.8%、`zhaohe_4` 47.9%→82.0%（5/5 显著满幅改善，对比图 `.diag/cg_pilot43_ab.png` 待用户拍板后换入）。
+2. `scripts/pipeline_panel.py` & `scripts/panel_page.html`：`/api/gallery-bg-list` 与 `#bggalmodal` 默认开启「隐藏和谐版」；背景库补类目/画面（默认隐藏无角色）/系列筛选；全屏 CG 与静态立绘补类别（默认舰船）/阵营/舰种/稀有度三联下拉；静态立绘缩略图改 `object-fit: contain` 不裁头；新增高清大图预览对比层（`←/→` 切换、`Enter` 设为背景、`Esc` 返回）与卡片悬停快捷「设为背景」。
+
+**验证**：`panel_live_probe.py`、`check_paths.py --strict`、`check_diag_hygiene.py` 全绿；`#bggalmodal` 三类目默认无和谐版、筛选联动、竖屏立绘 `contain` 及 `←/→` 预览全部通过并截图目视核验；4+1 隔离试导 `EXPORT_RC 0`、`LEFTOVER 0`。
+**涉及文件**：`gallery_src/cg_export.html`、`gallery_src/index.html`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`。

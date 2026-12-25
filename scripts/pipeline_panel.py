@@ -88,12 +88,15 @@ def _gallery_bg_catalog():
                 name = str(it.get('name') or '').strip()
                 grp = str(it.get('group') or 'other').strip()
                 d_nm = str(it.get('dir') or '').strip()
+                is_hx = (str(it.get('variant') or '').lower() == 'hx'
+                         or d_nm.lower().endswith('_hx')
+                         or name.lower().endswith('_hx'))
                 title = cn_first or series or name
                 sub = series or (f'{d_nm} · {name}' if d_nm else name)
                 qtxt = ' '.join([key, name, series, cn_all, d_nm, grp]).lower()
                 bg_items.append({
                     'key': key, 'title': title, 'sub': sub, 'group': grp,
-                    'has_char': it.get('has_char'),
+                    'series': series, 'has_char': it.get('has_char'), 'is_hx': is_hx,
                     'thumb': f'/bgimg?key={key}',
                     'full': f'/bgimg?key={key}&full=1',
                     'qtxt': qtxt,
@@ -106,34 +109,43 @@ def _gallery_bg_catalog():
             seen_cg, seen_p = set(), set()
             for bucket in ('ships', 'stories', 'others'):
                 for s in ix.get(bucket) or []:
-                    ship_cn = str(s.get('cn') or s.get('name') or s.get('key') or '').strip()
-                    ship_en = str(s.get('key') or '').strip()
+                    ship_cn = str(s.get('name') or s.get('cn') or s.get('id') or s.get('key') or '').strip()
+                    ship_en = str(s.get('id') or s.get('key') or '').strip()
+                    cat_v = str(s.get('category') or 'ship').strip()
+                    faction = str(s.get('faction') or '').strip()
+                    stype = str(s.get('type') or '').strip()
+                    rarity = str(s.get('rarity') or '').strip()
+                    meta_sub = ' · '.join(x for x in (faction, stype, rarity) if x)
                     for sk in s.get('skins') or []:
                         sk_lbl = str(sk.get('label') or sk.get('skin_name') or sk.get('key') or '').strip()
                         title = f'{ship_cn} · {sk_lbl}' if ship_cn and sk_lbl and sk_lbl != ship_cn else (ship_cn or sk_lbl)
                         cg_ref = sk.get('cg')
                         if cg_ref:
                             stem = os.path.splitext(os.path.basename(str(cg_ref)))[0]
+                            is_hx = (stem.lower().endswith('_hx') or '_hx_' in stem.lower() or '和谐' in sk_lbl)
                             if stem and stem not in seen_cg and os.path.isfile(os.path.join(CG_DIR, stem + '.png')):
                                 seen_cg.add(stem)
                                 cg_items.append({
-                                    'key': f'cg/{stem}', 'title': title, 'sub': f'全屏 CG · {stem}',
-                                    'group': 'cg',
+                                    'key': f'cg/{stem}', 'title': title, 'sub': meta_sub or f'全屏 CG · {stem}',
+                                    'group': 'cg', 'category': cat_v, 'faction': faction,
+                                    'stype': stype, 'rarity': rarity, 'is_hx': is_hx,
                                     'thumb': f'/gallery-img?kind=cgthumb&stem={stem}',
                                     'full': f'/gallery-img?kind=cg&stem={stem}',
-                                    'qtxt': f'{ship_cn} {ship_en} {sk_lbl} {stem} cg'.lower(),
+                                    'qtxt': f'{ship_cn} {ship_en} {sk_lbl} {stem} {faction} {stype} {rarity} cg'.lower(),
                                 })
                         p_ref = sk.get('image') or sk.get('painting')
                         if p_ref:
                             stem = os.path.splitext(os.path.basename(str(p_ref)))[0]
+                            is_hx = (stem.lower().endswith('_hx') or '_hx_' in stem.lower() or '和谐' in sk_lbl)
                             if stem and stem not in seen_p and os.path.isfile(os.path.join(PAINT_DIR, stem + '.png')):
                                 seen_p.add(stem)
                                 paint_items.append({
-                                    'key': f'p/{stem}', 'title': title, 'sub': f'静态立绘 · {stem}',
-                                    'group': 'painting',
+                                    'key': f'p/{stem}', 'title': title, 'sub': meta_sub or f'静态立绘 · {stem}',
+                                    'group': 'painting', 'category': cat_v, 'faction': faction,
+                                    'stype': stype, 'rarity': rarity, 'is_hx': is_hx,
                                     'thumb': f'/gallery-img?kind=thumb&stem={stem}',
                                     'full': f'/gallery-img?kind=painting&stem={stem}',
-                                    'qtxt': f'{ship_cn} {ship_en} {sk_lbl} {stem}'.lower(),
+                                    'qtxt': f'{ship_cn} {ship_en} {sk_lbl} {stem} {faction} {stype} {rarity}'.lower(),
                                 })
         except Exception:
             pass
@@ -1207,19 +1219,72 @@ class H(BaseHTTPRequestHandler):
             jid = q.get('job')
             return self._send(200, bg_publish_status(int(jid) if jid and jid.isdigit() else None))
         if u.path == '/api/gallery-bg-list':
+            import collections
             import random
             cat_data = _gallery_bg_catalog()
             cat = q.get('cat', 'bg')
             if cat not in ('bg', 'cg', 'painting'):
                 cat = 'bg'
+            hide_hx = q.get('hide_hx', '1') != '0'
             grp = q.get('group', 'all')
+            char_m = q.get('char', 'no_empty')
+            series_f = (q.get('series') or '').strip()
+            sc = q.get('sc', 'ship')
+            faction_f = (q.get('faction') or '').strip()
+            stype_f = (q.get('stype') or '').strip()
+            rarity_f = (q.get('rarity') or '').strip()
             kw = (q.get('q') or '').strip().lower()
-            items = cat_data.get(cat, [])
-            if cat == 'bg' and grp and grp != 'all':
-                items = [x for x in items if x.get('group') == grp]
+
+            def _vis(lst):
+                return [x for x in lst if not x.get('is_hx')] if hide_hx else list(lst)
+
+            vis_all = {k: _vis(cat_data.get(k, [])) for k in ('bg', 'cg', 'painting')}
+            counts = {k: len(vis_all[k]) for k in ('bg', 'cg', 'painting')}
+            items = vis_all[cat]
+            facets = {}
+            if cat == 'bg':
+                in_grp = [x for x in items if grp == 'all' or x.get('group') == grp]
+                facets['char_counts'] = {
+                    'no_empty': sum(1 for x in in_grp if x.get('has_char') != 0),
+                    'all': len(in_grp),
+                    'yes': sum(1 for x in in_grp if x.get('has_char') == 1),
+                    'no': sum(1 for x in in_grp if x.get('has_char') == 0),
+                }
+                ser_cnt = collections.Counter(x['series'] for x in in_grp if x.get('series'))
+                facets['series'] = [[k, v] for k, v in ser_cnt.most_common(60)]
+                items = in_grp
+                if char_m == 'no_empty':
+                    items = [x for x in items if x.get('has_char') != 0]
+                elif char_m == 'yes':
+                    items = [x for x in items if x.get('has_char') == 1]
+                elif char_m == 'no':
+                    items = [x for x in items if x.get('has_char') == 0]
+                if series_f:
+                    items = [x for x in items if x.get('series') == series_f]
+            else:
+                cat_cnt = collections.Counter(x.get('category') or 'other' for x in items)
+                facets['cats'] = {
+                    'ship': cat_cnt.get('ship', 0),
+                    'all': len(items),
+                    'story': cat_cnt.get('story', 0),
+                    'cg': cat_cnt.get('cg', 0),
+                    'other': cat_cnt.get('other', 0),
+                }
+                facets['factions'] = sorted({x['faction'] for x in items if x.get('faction')})
+                facets['types'] = sorted({x['stype'] for x in items if x.get('stype')})
+                rar_ord = ['海上传奇', '超稀有', '精锐', '稀有', '普通']
+                rar_set = {x['rarity'] for x in items if x.get('rarity')}
+                facets['rarities'] = [r for r in rar_ord if r in rar_set] + sorted(rar_set - set(rar_ord))
+                if sc and sc != 'all':
+                    items = [x for x in items if x.get('category') == sc]
+                if faction_f:
+                    items = [x for x in items if x.get('faction') == faction_f]
+                if stype_f:
+                    items = [x for x in items if x.get('stype') == stype_f]
+                if rarity_f:
+                    items = [x for x in items if x.get('rarity') == rarity_f]
             if kw:
                 items = [x for x in items if kw in x.get('qtxt', '')]
-            counts = {k: len(cat_data.get(k, [])) for k in ('bg', 'cg', 'painting')}
             if q.get('rand') == '1':
                 if not items:
                     return self._send(200, {'item': None, 'total': 0, 'counts': counts})
@@ -1240,7 +1305,7 @@ class H(BaseHTTPRequestHandler):
             sl = items[(page - 1) * limit: page * limit]
             out_items = [{k: v for k, v in x.items() if k != 'qtxt'} for x in sl]
             return self._send(200, {'total': total, 'page': page, 'pages': pages,
-                                    'counts': counts, 'items': out_items})
+                                    'counts': counts, 'facets': facets, 'items': out_items})
         if u.path == '/gallery-img':
             kind = q.get('kind', '')
             stem = q.get('stem', '')

@@ -3753,14 +3753,24 @@ async function startSpine(s, sk){
        页纹理又是首次 draw 才上传，读回来是"局部已就绪"的渲染 —— 实测把 mojiaduoer_5 放大成
        一屏模糊色块。CG 层能用是因为它渲静止姿态且 draw 后显式 sleep 等 GPU。 */
     const inkCache=new Map(), inkCv={c:null,ctx:null};
-    function inksOf(a,col){ const reg=a.region; if(!reg||!reg.page)return true;
+    function regionOf(a,pose){
+      if(!a)return null;
+      if(a.region)return a.region;
+      const seq=a.sequence;
+      if(seq&&Array.isArray(seq.regions)&&seq.regions.length){
+        const idx=(pose&&typeof seq.resolveIndex==='function')?seq.resolveIndex(pose):(seq.setupIndex||0);
+        return seq.regions[Math.max(0,Math.min(seq.regions.length-1,idx))]||seq.regions[0]||null;
+      }
+      return null;
+    }
+    function inksOf(a,col,pose){ const reg=regionOf(a,pose); if(!reg||!reg.page)return true;
       const key=reg.page.name+'|'+reg.name+'|'+(reg.index||0)+'|'+col.r+','+col.g+','+col.b+','+col.a;
       const seen=inkCache.get(key); if(seen!==undefined)return seen;
       let hit=true;
       try{ const pg=reg.page, img=pg.texture&&(pg.texture.image||(pg.texture.getImage&&pg.texture.getImage()));
         let sw=reg.width, sh=reg.height;
         if(pg.texture&&pg.texture.getImage&&!img)throw new Error('no img');
-        if(reg.degrees===90||reg.rotate){const t=sw;sw=sh;sh=t;}   // 旋转区域打包矩形里宽高互换
+        if(reg.degrees===90||reg.degrees===270||reg.rotate){const t=sw;sw=sh;sh=t;}   // 旋转区域打包矩形里宽高互换
         if(img&&img.width&&sw>0&&sh>0){
           const n=Math.min(48,Math.max(4,sw)), m=Math.min(48,Math.max(4,sh));
           if(!inkCv.ctx){inkCv.c=document.createElement('canvas');inkCv.c.width=48;inkCv.c.height=48;
@@ -3782,17 +3792,19 @@ async function startSpine(s, sk){
         return (r&&r[2]>0&&r[3]>0)?[{isImage:true,r:[r[0],r[1],r[0]+r[2],r[1]+r[3]]}]:[];
       }
       const arr=[];
-      for(const slot of L.skeleton.slots){ const a=slot.getAppliedPose().getAttachment(); if(!a||!slot.bone||!slot.bone.active)continue;
-        const col=(slot.data&&slot.data.setupPose&&slot.data.setupPose.color)||{r:1,g:1,b:1,a:1};
+      for(const slot of L.skeleton.slots){ const pose=slot.getAppliedPose(); const a=pose.getAttachment(); if(!a||!slot.bone||!slot.bone.active)continue;
+        const sc=(pose&&pose.color)||(slot.data&&slot.data.setupPose&&slot.data.setupPose.color)||{r:1,g:1,b:1,a:1};
+        const ac=(a&&a.color)||{r:1,g:1,b:1,a:1};
+        const col={r:sc.r*ac.r,g:sc.g*ac.g,b:sc.b*ac.b,a:sc.a*ac.a};
         if(col.a<=0.001)continue;
         let v,c;
-        try{ if(a instanceof spine.RegionAttachment){ v=spine.Utils.newFloatArray(8); c=8; a.computeWorldVertices(slot,a.getOffsets(slot.getAppliedPose()),v,0,2); }
+        try{ if(a instanceof spine.RegionAttachment){ v=spine.Utils.newFloatArray(8); c=8; a.computeWorldVertices(slot,a.getOffsets(pose),v,0,2); }
           else if(a instanceof spine.MeshAttachment&&a.worldVerticesLength){ c=a.worldVerticesLength; v=spine.Utils.newFloatArray(c); a.computeWorldVertices(L.skeleton,slot,0,c,v,0,2); }
           else continue; }catch(e){continue;}
         let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
         for(let j=0;j<c;j+=2){ if(v[j]<x0)x0=v[j]; if(v[j]>x1)x1=v[j]; if(v[j+1]<y0)y0=v[j+1]; if(v[j+1]>y1)y1=v[j+1]; }
         if(x1<x0||y1<y0)continue;
-        arr.push({a,col,r:[x0,y0,x1,y1]});
+        arr.push({a,col,pose,r:[x0,y0,x1,y1]});
       } return arr; }
     const union=(list)=>{ if(!list.length)return null; const r=[1e9,1e9,-1e9,-1e9];
         for(const e of list){ if(e.r[0]<r[0])r[0]=e.r[0]; if(e.r[1]<r[1])r[1]=e.r[1];
@@ -3889,7 +3901,7 @@ async function startSpine(s, sk){
       let box=union(cur);
       for(let round=0;round<6&&box;round++){ const w=box[2]-box[0], h=box[3]-box[1], T=Math.max(w,h)*0.02;
         const kill=new Set(cur.filter(e=> !e.isImage && (e.r[0]<=box[0]+T||e.r[1]<=box[1]+T||e.r[2]>=box[2]-T||e.r[3]>=box[3]-T)
-                                          && !inksOf(e.a,e.col)));
+                                          && !inksOf(e.a,e.col,e.pose)));
         if(!kill.size)break;
         const rest=cur.filter(e=>!kill.has(e)), nb=union(rest);
         if(!nb)break;                       // 全剥光就保留上一轮的框（实测 yunlong_3 会走到这里）

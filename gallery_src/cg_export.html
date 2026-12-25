@@ -273,21 +273,27 @@ function dropOutliers(list){
   }catch(e){ return list; }                                   // 判据自身出错 → 原样，不阻断导出
   return list;
 }
-function inksOf(a,col){
+function regionOf(a,pose){
+  if(!a)return null;
+  if(a.region)return a.region;
+  const seq=a.sequence;
+  if(seq&&Array.isArray(seq.regions)&&seq.regions.length){
+    const idx=(pose&&typeof seq.resolveIndex==='function')?seq.resolveIndex(pose):(seq.setupIndex||0);
+    return seq.regions[Math.max(0,Math.min(seq.regions.length-1,idx))]||seq.regions[0]||null;
+  }
+  return null;
+}
+function inksOf(a,col,pose){
   // 缺省方向：查不到落笔证据时**假定它落笔**（`return true`）。
-  // ⚠️ 2026-10-04 试过改成 `return false`（想剥掉"取不到贴图"的附件），**实测有害**：
-  //   `yuanchou_2_hx` 的 `BG_desk` 是**正常的 MeshAttachment**（region 640×1025、
-  //   hasPage=true、UV 合法、贴图区有内容），`inksOf` 判 true 是对的 —— 它的问题不在附件，
-  //   而在**骨骼变换**：世界坐标 (-29319, 4833859)，把包围盒撑到 30593×4834428
-  //   ⇒ CG 渲成 64×2400 细条。把它当"不落笔"剥掉会掩盖真因、且可能误伤真贴图。
-  //   ⇒ 判据保持原样；这类"骨骼飞出"要在**上游**（骨骼/动画数据）修，不在取景层糊。
-  const reg=a.region; if(!reg||!reg.page)return true;
+  // ⚠️ Spine 4.3 中 RegionAttachment / MeshAttachment 移除了 `a.region`，改为 `a.sequence.regions[resolveIndex(pose)]`；
+  //    此前 `const reg=a.region` 恒为 undefined 导致黑底巨幕剔除静默失效（2026-12-25 修复）。
+  const reg=regionOf(a,pose); if(!reg||!reg.page)return true;
   const key=reg.page.name+'|'+reg.name+'|'+(reg.index||0)+'|'+col.r+','+col.g+','+col.b+','+col.a;
   const seen=inkCache.get(key); if(seen!==undefined)return seen;
   let hit=true;
   try{const pg=reg.page, img=pg.texture&&pg.texture.getImage?pg.texture.getImage():null;
     let sw=reg.width, sh=reg.height;
-    if(reg.degrees===90||reg.rotate){const t=sw;sw=sh;sh=t;}
+    if(reg.degrees===90||reg.degrees===270||reg.rotate){const t=sw;sw=sh;sh=t;}
     if(img&&img.width&&sw>0&&sh>0){
       const n=Math.min(48,Math.max(4,sw)), m=Math.min(48,Math.max(4,sh));
       if(!inkCv.ctx){inkCv.c=document.createElement('canvas');inkCv.c.width=48;inkCv.c.height=48;
@@ -327,17 +333,20 @@ function framingBox(layers){let cur=[], imgBoxes=[];
     }
     const sk=L.skeleton;
     for(const slot of sk.slots){
-      const a=slot.getAppliedPose().getAttachment(); if(!a||!slot.bone||!slot.bone.active)continue;
-      const col=(slot.data&&slot.data.setupPose&&slot.data.setupPose.color)||{r:1,g:1,b:1,a:1};
+      const pose=slot.getAppliedPose();
+      const a=pose.getAttachment(); if(!a||!slot.bone||!slot.bone.active)continue;
+      const sc=(pose&&pose.color)||(slot.data&&slot.data.setupPose&&slot.data.setupPose.color)||{r:1,g:1,b:1,a:1};
+      const ac=(a&&a.color)||{r:1,g:1,b:1,a:1};
+      const col={r:sc.r*ac.r,g:sc.g*ac.g,b:sc.b*ac.b,a:sc.a*ac.a};
       if(col.a<=0.001)continue;
       let v,c;
-      try{ if(a instanceof spine.RegionAttachment){v=spine.Utils.newFloatArray(8);c=8;a.computeWorldVertices(slot,a.getOffsets(slot.getAppliedPose()),v,0,2);}
+      try{ if(a instanceof spine.RegionAttachment){v=spine.Utils.newFloatArray(8);c=8;a.computeWorldVertices(slot,a.getOffsets(pose),v,0,2);}
         else if(a instanceof spine.MeshAttachment&&a.worldVerticesLength){c=a.worldVerticesLength;v=spine.Utils.newFloatArray(c);a.computeWorldVertices(sk,slot,0,c,v,0,2);}
         else continue;
         let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
         for(let j=0;j<c;j+=2){if(v[j]<x0)x0=v[j];if(v[j]>x1)x1=v[j];if(v[j+1]<y0)y0=v[j+1];if(v[j+1]>y1)y1=v[j+1];}
         if(x1<x0||y1<y0)continue;
-        cur.push({a,col,r:[x0,y0,x1,y1]});
+        cur.push({a,col,pose,r:[x0,y0,x1,y1]});
       }catch(e){continue;}
     }
   }
@@ -348,7 +357,7 @@ function framingBox(layers){let cur=[], imgBoxes=[];
   let box=union(cur);
   for(let round=0;round<6&&box;round++){const w=box[2]-box[0],h=box[3]-box[1],T=Math.max(w,h)*0.02;
     const kill=new Set(cur.filter(e=>(e.r[0]<=box[0]+T||e.r[1]<=box[1]+T||e.r[2]>=box[2]-T||e.r[3]>=box[3]-T)
-                                     &&!inksOf(e.a,e.col)));
+                                     &&!inksOf(e.a,e.col,e.pose)));
     if(!kill.size)break;
     const rest=cur.filter(e=>!kill.has(e)), nb=union(rest);
     if(!nb)break;                      // 全剥光就退回上一轮（yunlong_3 会走到这里）

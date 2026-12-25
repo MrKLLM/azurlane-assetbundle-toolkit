@@ -1,7 +1,7 @@
 ---
 name: spine-web-runtime-integration
 description: 在网页里集成 Spine 运行时（3.8 / 4.3 两代 spine-webgl）做动态立绘渲染与批量出图，覆盖 .skel/.json 骨架分流、atlas 多页加载、必须 setSkin（否则命名 skin 独有部件整块不显示）、**多层之间的绘制序（层名后缀启发式必翻车，只能取引擎层级；含"某一层整块看不见"如何区分是没渲染还是被盖住）**、setup pose 与动画第 0 帧是两种语义、相机视口与 fit 包围盒陷阱（含"恒不渲染的巨幕遮罩撑爆取景"与"不透明纯色黑底撑爆取景"两类，以及判据必须落在取景那一刻）、readPixels 在实时 viewer 里不可用、0 秒占位动画过滤、TDZ 变量遮蔽、无头 CDP 验收判据，**以及把骨架当网站背景用（§14：七步绘制序列少一步就一帧不画、`camera.zoom` 存倒数、帧计数才是"在不在动"的唯一证据）**。当需要让 .skel/.atlas 模型在浏览器里动起来、反馈"模型缺胳膊少腿/比例怪/层加载失败/导出出来是中间一小块四周全黑/**少了个人/被另一块盖住**"、或要批量渲染 Spine 立绘成 PNG 时使用。触发词：Spine 网页播放、spine-webgl、spine-all.js、SkeletonBinary、SkeletonJson、atlas 图集页、setSkin、皮肤、SceneRenderer、比例怪、缺下半身、部件不显示、setup pose、CG 导出、层失败、动态立绘渲染、骨骼动画截图、取景、包围盒、画面太小、只占中间一小块、四周全黑、fit、层序、绘制序、遮挡、少了个人、谁压谁。不适用于 AssetBundle 侧的 Spine 资源还原与页纹理补齐（那是 unity-assetbundle-painting-restore），也不适用于 Live2D 网页集成（live2d-web-runtime-integration）。
-version: 1.1.14
+version: 1.1.15
 ---
 
 # Spine 网页运行时集成与批量出图
@@ -321,6 +321,7 @@ const anims = (data.animations || []).filter(a => a.duration > 0.01)
 | `MeshAttachment.computeWorldVertices(slot, 0, c, v, 0, 2)` | `a.computeWorldVertices(skeleton, slot, 0, c, v, 0, 2)` |
 | `skeleton.updateWorldTransform()` | `skeleton.updateWorldTransform(spine.Physics.update)`（4.3 参数是物理模式枚举，别传 bool） |
 | `scene.drawSkeleton(skeleton, true)` | `scene.drawSkeleton(skeleton)` ❌ 第二参在 4.3 变成 `slotRangeStart`，传 `true` 会被当 1，只画部分槽位 |
+| `attachment.region` | `attachment.sequence.regions[attachment.sequence.resolveIndex(pose)]` ❌ 4.3 移除了 `a.region`，直接读会恒为 `undefined` 致黑底剔除（`inksOf`）静默失效；取像素时同时判 `degrees===90 \|\| degrees===270` 并合并 `pose.color * a.color` |
 
 其余（`SceneRenderer`/`camera`/`camera.setViewport`/`camera.zoom`/`camera.position.set`/`scene.begin/end`、
 `AnimationState`、`SkeletonJson/SkeletonBinary`、`AtlasAttachmentLoader`、`data.findSkin`、`data.defaultSkin`、

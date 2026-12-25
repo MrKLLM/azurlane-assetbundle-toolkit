@@ -1690,27 +1690,49 @@ body.night #bggrid{
 .bggal-tabs{display:inline-flex;gap:4px;background:var(--paper-2);padding:3px;border-radius:999px;border:1px solid var(--rule)}
 .bggal-tabs button{border:0!important;background:transparent;color:var(--ink-2);padding:4px 11px;font-size:12px;cursor:pointer}
 .bggal-tabs button.on{background:var(--accent-l)!important;color:var(--on-txt)!important;font-weight:600}
-.bggal-sub{display:inline-flex;gap:4px;flex-wrap:wrap}
-.bggal-sub button{border:1px solid var(--rule);background:var(--paper-2);color:var(--ink-2);padding:3px 9px;font-size:11.5px;cursor:pointer}
-.bggal-sub button.on{background:var(--accent-l)!important;border-color:transparent!important;color:var(--on-txt)!important}
-.bggal-q{margin-left:auto;min-width:190px;flex:1;max-width:280px;padding:6px 12px;border-radius:999px;
+.bggal-sub{display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center}
+.bggal-sub button,.bggal-toggle{border:1px solid var(--rule);background:var(--paper-2);color:var(--ink-2);padding:3px 9px;font-size:11.5px;cursor:pointer;white-space:nowrap}
+.bggal-sub button.on,.bggal-toggle.on{background:var(--accent-l)!important;border-color:transparent!important;color:var(--on-txt)!important;font-weight:600}
+.bggal-row2{display:flex;align-items:center;gap:8px;padding:0 0 10px;border-bottom:1px solid var(--rule);flex:none;flex-wrap:wrap}
+.bggal-row2 .lbl{font:600 10.5px/1 var(--font-ui);color:var(--ink-3);letter-spacing:.03em;margin-right:2px}
+.bggal-sel{padding:4px 10px;border-radius:999px;border:1px solid var(--rule);background:var(--paper-2);color:var(--ink);
+  font:400 11.5px/1.3 var(--font-ui);outline:none;max-width:170px}
+.bggal-sel:focus{border-color:var(--accent)}
+.bggal-q{margin-left:auto;min-width:170px;flex:1;max-width:260px;padding:6px 12px;border-radius:999px;
   border:1px solid var(--rule);background:var(--paper-2);color:var(--ink);font:400 12px/1.4 var(--font-ui);outline:none}
 .bggal-q:focus{border-color:var(--accent)}
-.bggal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));grid-auto-rows:max-content;gap:12px;
-  overflow-y:auto;overflow-x:hidden;padding:2px 4px 10px;min-height:240px;flex:1;align-content:start}
-.bggal-card{display:block!important;text-align:left!important;
+.bggal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));grid-auto-rows:max-content;gap:12px;
+  overflow-y:auto;overflow-x:hidden;padding:10px 4px 10px;min-height:240px;flex:1;align-content:start}
+.bggal-card{display:block!important;position:relative!important;text-align:left!important;
   padding:0!important;border-radius:12px!important;height:auto!important;min-height:max-content!important;
   overflow:hidden!important;border:1px solid var(--rule)!important;background:var(--paper-2)!important;cursor:pointer;
   transition:border-color .15s var(--ez)}
 .bggal-card:hover,.bggal-card.on{border-color:var(--accent)!important}
-.bggal-card .th{display:block;aspect-ratio:16/10;width:100%;background:var(--paper);overflow:hidden;position:relative}
+.bggal-card .th{display:block;aspect-ratio:16/10;width:100%;background:color-mix(in srgb,var(--paper) 88%,var(--ink) 6%);overflow:hidden;position:relative}
 .bggal-card .th img{display:block;width:100%;height:100%;object-fit:cover}
+.bggal-card.is-portrait .th img{object-fit:contain;object-position:center top}
+.bggal-card .qset{position:absolute;left:6px;bottom:6px;padding:2px 8px;border-radius:999px;
+  font:600 10.5px/1.4 var(--font-ui);color:#fff;background:rgba(15,23,42,.78);border:1px solid rgba(255,255,255,.22);
+  opacity:0;transition:opacity .15s var(--ez);cursor:pointer;z-index:2}
+.bggal-card:hover .qset,.bggal-card:focus-within .qset{opacity:1}
+.bggal-card .qset:hover{background:var(--accent);color:var(--paper-3);border-color:transparent}
 .bggal-card.on .th::after{content:'当前';position:absolute;right:6px;top:6px;font:600 10px/1 var(--font-ui);
   color:var(--paper-3);background:var(--accent);padding:3px 6px;border-radius:999px}
 .bggal-card b{display:block;width:100%;box-sizing:border-box;font:600 12px/1.35 var(--font-ui);color:var(--ink);padding:7px 9px 0;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bggal-card i{display:block;width:100%;box-sizing:border-box;font:400 10px/1.35 var(--font-mono);font-style:normal;color:var(--ink-3);
   padding:2px 9px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 大图预览与左右对比层 */
+.bggal-pv{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;background:var(--paper-3);padding:14px 18px;border-radius:24px}
+.bggal-pv.on{display:flex;animation:fadein .14s var(--ez)}
+.bggal-pv-hd{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--rule);flex:none;flex-wrap:wrap}
+.bggal-pv-hd b{font:600 14px/1.3 var(--font-display);color:var(--ink)}
+.bggal-pv-hd .meta{font:400 11.5px/1.3 var(--font-mono);color:var(--ink-3)}
+.bggal-pv-hd .sp{flex:1}
+.bggal-pv-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 0;position:relative}
+.bggal-pv-stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;background:color-mix(in srgb,var(--paper) 80%,var(--ink) 8%)}
+.bggal-pv-ft{display:flex;align-items:center;justify-content:center;gap:12px;padding-top:10px;border-top:1px solid var(--rule);flex:none}
+.bggal-pv-use{background:var(--accent)!important;color:var(--paper-3)!important;border-color:transparent!important;font-weight:600!important;padding:6px 16px!important}
 .bggal-empty{grid-column:1/-1;padding:42px 12px;text-align:center;color:var(--ink-3);font-size:13px}
 .bggal-ft{display:flex;align-items:center;justify-content:center;gap:12px;padding-top:10px;
   border-top:1px solid var(--rule);flex:none;font:400 12px/1.4 var(--font-mono);color:var(--ink-2)}
@@ -2823,19 +2845,32 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
         <button type="button" data-cat="cg">全屏 CG</button>
         <button type="button" data-cat="painting">静态立绘</button>
       </div>
-      <div class="bggal-sub" id="bggalSub">
-        <button type="button" data-grp="all" class="on">全部</button>
-        <button type="button" data-grp="scene">场景背景</button>
-        <button type="button" data-grp="login">登录·加载</button>
-        <button type="button" data-grp="other">其他</button>
-      </div>
-      <input type="search" class="bggal-q" id="bggalQ" placeholder="搜场景名 / 活动 / 舰娘 / 文件名…" autocomplete="off">
+      <button type="button" class="bggal-toggle on" id="bggalHideHx" aria-pressed="true" title="默认隐藏和谐版素材，点一下可临时显示">隐藏和谐版</button>
+      <button type="button" class="mini ghost" id="bggalReset">重置筛选</button>
+      <input type="search" class="bggal-q" id="bggalQ" placeholder="搜场景名 / 活动 / 舰娘 / 阵营…" autocomplete="off">
     </div>
+    <div class="bggal-row2" id="bggalRow2"></div>
     <div class="bggal-grid" id="bggalGrid"><div class="bggal-empty">读取资产画廊目录中…</div></div>
     <div class="bggal-ft">
       <button type="button" class="mini ghost" id="bggalPrev">上一页</button>
       <span id="bggalPage">第 1 / 1 页</span>
       <button type="button" class="mini ghost" id="bggalNext">下一页</button>
+    </div>
+    <div class="bggal-pv" id="bggalPreview" aria-hidden="true">
+      <div class="bggal-pv-hd">
+        <b id="bggalPvTitle"></b>
+        <span class="meta" id="bggalPvMeta"></span>
+        <span class="sp"></span>
+        <button type="button" class="mini bggal-pv-use" id="bggalPvUse">设为更新台背景</button>
+        <button type="button" class="mini ghost" id="bggalPvClose">返回列表 ✕</button>
+      </div>
+      <div class="bggal-pv-stage"><img id="bggalPvImg" alt=""></div>
+      <div class="bggal-pv-ft">
+        <button type="button" class="mini ghost" id="bggalPvPrev">‹ 上一张</button>
+        <span class="meta" id="bggalPvIdx">1 / 1</span>
+        <button type="button" class="mini ghost" id="bggalPvNext">下一张 ›</button>
+        <span class="meta">快捷键：← / → 切换对比 · Enter 设为背景 · Esc 返回</span>
+      </div>
     </div>
   </div>
 </div>
@@ -6170,6 +6205,7 @@ document.addEventListener('keydown',e=>{
     if($('#newmodal')&&$('#newmodal').classList.contains('on')){ closeNew(); return; }
     if($('#signmodal')&&$('#signmodal').classList.contains('on')){ closeSign(); return; }
     if($('#cleanmodal')&&$('#cleanmodal').classList.contains('on')){ closeClean(); return; }
+    if($('#bggalPreview')&&$('#bggalPreview').classList.contains('on')){ bgGalPreview(-1); return; }
     if($('#bggalmodal')&&$('#bggalmodal').classList.contains('on')){ bgGalOpen(false); return; }
     if($('#bgpick')&&$('#bgpick').classList.contains('on')){ bgPickOpen(false); return; }
     $('#help').classList.remove('on'); if(LB.open) lbClose();
@@ -6528,22 +6564,83 @@ function bgTiles(){
     bgNote(BG_NAME[b.dataset.bg][0]+' 已换上（会记住）。点右上「关闭」回主屏。');
   };
 }
-const BGGAL={cat:'bg', grp:'all', q:'', page:1, pages:1, total:0, items:[], timer:0};
+const BGGAL={cat:'bg', hideHx:true, grp:'all', char:'no_empty', series:'', sc:'ship', faction:'', stype:'', rarity:'', q:'', page:1, pages:1, total:0, items:[], timer:0, previewIdx:-1};
 function bgGalOpen(on){
   const m=$('#bggalmodal'); if(!m) return;
   m.classList.toggle('on',!!on);
   if(on){
     bgPickOpen(false);
+    bgGalPreview(-1);
     bgGalLoad();
+  }else{
+    bgGalPreview(-1);
   }
+}
+function bgGalPreview(idx){
+  const pv=$('#bggalPreview'); if(!pv) return;
+  if(idx<0||!BGGAL.items[idx]){
+    BGGAL.previewIdx=-1; pv.classList.remove('on'); pv.setAttribute('aria-hidden','true'); return;
+  }
+  BGGAL.previewIdx=idx;
+  const it=BGGAL.items[idx];
+  const img=$('#bggalPvImg');
+  if(img){
+    img.onload=()=>{ const m=$('#bggalPvMeta'); if(m) m.textContent=(it.sub||'')+' · '+img.naturalWidth+'×'+img.naturalHeight; };
+    img.src=it.full;
+  }
+  if($('#bggalPvTitle')) $('#bggalPvTitle').textContent=it.title||it.key;
+  if($('#bggalPvMeta')) $('#bggalPvMeta').textContent=it.sub||'';
+  if($('#bggalPvIdx')) $('#bggalPvIdx').textContent=(idx+1)+' / '+BGGAL.items.length+'（第 '+BGGAL.page+' 页）';
+  if($('#bggalPvPrev')) $('#bggalPvPrev').disabled=idx<=0;
+  if($('#bggalPvNext')) $('#bggalPvNext').disabled=idx>=BGGAL.items.length-1;
+  pv.classList.add('on'); pv.setAttribute('aria-hidden','false');
+}
+function bgGalRenderRow2(facets){
+  const r2=$('#bggalRow2'); if(!r2) return;
+  const f=facets||{};
+  if(BGGAL.cat==='bg'){
+    const cc=f.char_counts||{};
+    const serOpts=(f.series||[]).map(([k,v])=>'<option value="'+esc(k)+'"'+(BGGAL.series===k?' selected':'')+'>'+esc(k)+' ('+v+')</option>').join('');
+    r2.innerHTML='<span class="lbl">类目</span><div class="bggal-sub" data-r2="grp">'
+      +[['all','全部'],['scene','场景背景'],['login','登录·加载'],['other','其他']].map(([k,lb])=>'<button type="button" data-grp="'+k+'" class="'+(BGGAL.grp===k?'on':'')+'">'+lb+'</button>').join('')
+      +'</div><span class="lbl" style="margin-left:6px">画面</span><div class="bggal-sub" data-r2="char">'
+      +[['no_empty','隐藏无角色'],['all','全部'],['yes','仅确认有角色'],['no','无角色']].map(([k,lb])=>'<button type="button" data-char="'+k+'" class="'+(BGGAL.char===k?'on':'')+'">'+lb+(cc[k]!=null?' '+cc[k]:'')+'</button>').join('')
+      +'</div><select class="bggal-sel" id="bggalSeries" style="margin-left:auto"><option value="">全部系列</option>'+serOpts+'</select>';
+    r2.querySelectorAll('[data-grp]').forEach(b=>b.onclick=()=>{ BGGAL.grp=b.dataset.grp; BGGAL.series=''; BGGAL.page=1; bgGalLoad(); });
+    r2.querySelectorAll('[data-char]').forEach(b=>b.onclick=()=>{ BGGAL.char=b.dataset.char; BGGAL.page=1; bgGalLoad(); });
+    const ss=$('#bggalSeries'); if(ss) ss.onchange=()=>{ BGGAL.series=ss.value; BGGAL.page=1; bgGalLoad(); };
+  }else{
+    const cs=f.cats||{};
+    const fOpts=(f.factions||[]).map(x=>'<option value="'+esc(x)+'"'+(BGGAL.faction===x?' selected':'')+'>'+esc(x)+'</option>').join('');
+    const tOpts=(f.types||[]).map(x=>'<option value="'+esc(x)+'"'+(BGGAL.stype===x?' selected':'')+'>'+esc(x)+'</option>').join('');
+    const rOpts=(f.rarities||[]).map(x=>'<option value="'+esc(x)+'"'+(BGGAL.rarity===x?' selected':'')+'>'+esc(x)+'</option>').join('');
+    r2.innerHTML='<span class="lbl">类别</span><div class="bggal-sub" data-r2="sc">'
+      +[['ship','舰船'],['all','全部'],['story','剧情角色'],['cg','剧情 CG'],['other','其他']].map(([k,lb])=>'<button type="button" data-sc="'+k+'" class="'+(BGGAL.sc===k?'on':'')+'">'+lb+(cs[k]!=null?' '+cs[k]:'')+'</button>').join('')
+      +'</div><select class="bggal-sel" id="bggalFaction"><option value="">全部阵营</option>'+fOpts+'</select>'
+      +'<select class="bggal-sel" id="bggalType"><option value="">全部舰种</option>'+tOpts+'</select>'
+      +'<select class="bggal-sel" id="bggalRarity"><option value="">全部稀有度</option>'+rOpts+'</select>';
+    r2.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{ BGGAL.sc=b.dataset.sc; BGGAL.page=1; bgGalLoad(); });
+    const fs=$('#bggalFaction'); if(fs) fs.onchange=()=>{ BGGAL.faction=fs.value; BGGAL.page=1; bgGalLoad(); };
+    const ts=$('#bggalType'); if(ts) ts.onchange=()=>{ BGGAL.stype=ts.value; BGGAL.page=1; bgGalLoad(); };
+    const rs=$('#bggalRarity'); if(rs) rs.onchange=()=>{ BGGAL.rarity=rs.value; BGGAL.page=1; bgGalLoad(); };
+  }
+}
+function bgGalQs(extra){
+  const p=Object.assign({
+    cat:BGGAL.cat, hide_hx:BGGAL.hideHx?'1':'0',
+    group:BGGAL.grp, char:BGGAL.char, series:BGGAL.series,
+    sc:BGGAL.sc, faction:BGGAL.faction, stype:BGGAL.stype, rarity:BGGAL.rarity,
+    q:BGGAL.q, page:String(BGGAL.page), limit:'36'
+  }, extra||{});
+  return new URLSearchParams(p).toString();
 }
 async function bgGalLoad(){
   const grid=$('#bggalGrid'), cnt=$('#bggalCount'), pg=$('#bggalPage');
-  const sub=$('#bggalSub'); if(sub) sub.style.display=BGGAL.cat==='bg'?'inline-flex':'none';
+  const hxBtn=$('#bggalHideHx');
+  if(hxBtn){ hxBtn.classList.toggle('on',!!BGGAL.hideHx); hxBtn.setAttribute('aria-pressed',BGGAL.hideHx?'true':'false'); hxBtn.textContent=BGGAL.hideHx?'隐藏和谐版':'含和谐版'; }
   if(grid) grid.innerHTML='<div class="bggal-empty">读取资产画廊目录中…</div>';
   try{
-    const qs=new URLSearchParams({cat:BGGAL.cat, group:BGGAL.grp, q:BGGAL.q, page:String(BGGAL.page), limit:'36'});
-    const r=await fetch('/api/gallery-bg-list?'+qs.toString(), {cache:'no-store'});
+    const r=await fetch('/api/gallery-bg-list?'+bgGalQs(), {cache:'no-store'});
     const d=await r.json();
     BGGAL.page=d.page||1; BGGAL.pages=d.pages||1; BGGAL.total=d.total||0; BGGAL.items=d.items||[];
     if(d.counts){
@@ -6554,20 +6651,23 @@ async function bgGalLoad(){
         b.classList.toggle('on', c===BGGAL.cat);
       });
     }
+    bgGalRenderRow2(d.facets);
     if(cnt) cnt.textContent='共 '+BGGAL.total+' 张';
     if(pg) pg.textContent='第 '+BGGAL.page+' / '+BGGAL.pages+' 页';
     if($('#bggalPrev')) $('#bggalPrev').disabled=BGGAL.page<=1;
     if($('#bggalNext')) $('#bggalNext').disabled=BGGAL.page>=BGGAL.pages;
     if(!grid) return;
     if(!BGGAL.items.length){
-      grid.innerHTML='<div class="bggal-empty">没有匹配的图片，换个关键词或分类试试。</div>';
+      grid.innerHTML='<div class="bggal-empty">没有匹配的图片，换个筛选条件或关键词试试。</div>';
       return;
     }
+    const pCls=BGGAL.cat==='painting'?' is-portrait':'';
     grid.innerHTML=BGGAL.items.map((it,i)=>{
       const cur=BG.img===it.full?' on':'';
-      return '<button type="button" class="bggal-card'+cur+'" data-idx="'+i+'" title="'+esc(it.title)+'">'+
-        '<span class="th"><img loading="lazy" src="'+esc(it.thumb)+'" alt=""></span>'+
-        '<b>'+esc(it.title)+'</b><i>'+esc(it.sub)+'</i></button>';
+      return '<div role="button" tabindex="0" class="bggal-card'+pCls+cur+'" data-idx="'+i+'" title="点击查看大图对比：'+esc(it.title)+'">'+
+        '<span class="th"><img loading="lazy" src="'+esc(it.thumb)+'" alt="">'+
+        '<span class="qset" data-bggal-set="'+i+'">设为背景</span></span>'+
+        '<b>'+esc(it.title)+'</b><i>'+esc(it.sub)+'</i></div>';
     }).join('');
   }catch(err){
     if(grid) grid.innerHTML='<div class="bggal-empty">读取失败：'+esc(err&&err.message||err)+'</div>';
@@ -6653,13 +6753,16 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
   const bgGalTabs=$('#bggalTabs');
   if(bgGalTabs) bgGalTabs.onclick=e=>{
     const b=e.target.closest('button[data-cat]'); if(!b) return;
-    BGGAL.cat=b.dataset.cat; BGGAL.page=1; bgGalLoad();
+    BGGAL.cat=b.dataset.cat; BGGAL.page=1; bgGalPreview(-1); bgGalLoad();
   };
-  const bgGalSub=$('#bggalSub');
-  if(bgGalSub) bgGalSub.onclick=e=>{
-    const b=e.target.closest('button[data-grp]'); if(!b) return;
-    BGGAL.grp=b.dataset.grp; BGGAL.page=1;
-    $$('#bggalSub button').forEach(x=>x.classList.toggle('on',x===b));
+  const bgGalHx=$('#bggalHideHx');
+  if(bgGalHx) bgGalHx.onclick=()=>{ BGGAL.hideHx=!BGGAL.hideHx; BGGAL.page=1; bgGalLoad(); };
+  const bgGalReset=$('#bggalReset');
+  if(bgGalReset) bgGalReset.onclick=()=>{
+    BGGAL.grp='all'; BGGAL.char='no_empty'; BGGAL.series='';
+    BGGAL.sc='ship'; BGGAL.faction=''; BGGAL.stype=''; BGGAL.rarity='';
+    BGGAL.q=''; BGGAL.page=1; BGGAL.hideHx=true;
+    if($('#bggalQ')) $('#bggalQ').value='';
     bgGalLoad();
   };
   const bgGalQ=$('#bggalQ');
@@ -6669,15 +6772,26 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
   };
   const bgGalGrid=$('#bggalGrid');
   if(bgGalGrid) bgGalGrid.onclick=e=>{
+    const qsBtn=e.target.closest('[data-bggal-set]');
+    if(qsBtn){ e.stopPropagation(); const it=BGGAL.items[+qsBtn.dataset.bggalSet]; if(it) bgGalPick(it); return; }
     const c=e.target.closest('.bggal-card'); if(!c) return;
-    const it=BGGAL.items[+c.dataset.idx]; if(it) bgGalPick(it);
+    bgGalPreview(+c.dataset.idx);
   };
+  if($('#bggalPvClose')) $('#bggalPvClose').onclick=()=>bgGalPreview(-1);
+  if($('#bggalPvPrev')) $('#bggalPvPrev').onclick=()=>{ if(BGGAL.previewIdx>0) bgGalPreview(BGGAL.previewIdx-1); };
+  if($('#bggalPvNext')) $('#bggalPvNext').onclick=()=>{ if(BGGAL.previewIdx<BGGAL.items.length-1) bgGalPreview(BGGAL.previewIdx+1); };
+  if($('#bggalPvUse')) $('#bggalPvUse').onclick=()=>{ const it=BGGAL.items[BGGAL.previewIdx]; if(it) bgGalPick(it); };
+  document.addEventListener('keydown',e=>{
+    if(!$('#bggalPreview')||!$('#bggalPreview').classList.contains('on')) return;
+    if(e.key==='ArrowLeft'&&BGGAL.previewIdx>0){ e.preventDefault(); bgGalPreview(BGGAL.previewIdx-1); }
+    else if(e.key==='ArrowRight'&&BGGAL.previewIdx<BGGAL.items.length-1){ e.preventDefault(); bgGalPreview(BGGAL.previewIdx+1); }
+    else if(e.key==='Enter'){ const it=BGGAL.items[BGGAL.previewIdx]; if(it){ e.preventDefault(); bgGalPick(it); } }
+  });
   if($('#bggalPrev')) $('#bggalPrev').onclick=()=>{ if(BGGAL.page>1){ BGGAL.page--; bgGalLoad(); } };
   if($('#bggalNext')) $('#bggalNext').onclick=()=>{ if(BGGAL.page<BGGAL.pages){ BGGAL.page++; bgGalLoad(); } };
   if($('#bggalRand')) $('#bggalRand').onclick=async()=>{
     try{
-      const qs=new URLSearchParams({cat:BGGAL.cat, group:BGGAL.grp, q:BGGAL.q, rand:'1'});
-      const d=await (await fetch('/api/gallery-bg-list?'+qs.toString(), {cache:'no-store'})).json();
+      const d=await (await fetch('/api/gallery-bg-list?'+bgGalQs({rand:'1'}), {cache:'no-store'})).json();
       if(d.item) bgGalPick(d.item);
     }catch(e){}
   };
