@@ -613,6 +613,19 @@ header > .ctl:has(#search)::before{content:'⌕';position:absolute;left:13px;top
 header .grow{order:5}
 #count{order:6;font-family:var(--font-ui);font-size:12px;color:var(--dim)}
 header > .ctl:has(#gTheme){order:7}
+#zenBtn{order:8;padding:6px 13px;border-radius:999px;border:1px solid transparent;cursor:pointer;
+  font:500 12.5px/1.2 var(--font-ui);color:var(--txt2);background:var(--panel2);white-space:nowrap;
+  transition:background .18s var(--ease-ios),color .18s var(--ease-ios),transform .16s ease}
+#zenBtn:hover{background:color-mix(in srgb,var(--txt) 6%,var(--panel2));color:var(--txt)}
+#zenBtn.on{background:var(--on-bg);color:var(--on-txt);font-weight:600}
+main{transition:opacity .32s ease,transform .35s cubic-bezier(.22,1,.36,1)}
+body.zen main{opacity:0;pointer-events:none;transform:translateY(16px)}
+body.zen header.main-toolbar{background:transparent!important;border-bottom:0!important;box-shadow:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.zen header.main-toolbar > *:not(#zenBtn){opacity:0;pointer-events:none}
+body.zen #zenBtn{position:fixed;top:12px;right:16px;z-index:35;opacity:1;pointer-events:auto;
+  background:color-mix(in srgb,var(--panel) 78%,transparent);border-color:var(--glass-line);
+  backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5)}
 header > .ctl:has(#fCat){order:11}
 header > .ctl:has(#fSort){order:12}
 #foldBtn{order:13}
@@ -924,6 +937,7 @@ setTimeout(function(){var b=document.getElementById('bootveil');if(b&&!b.classLi
   <div class="ctl"><label>配色</label><div class="opt" id="gTheme" title="昼 / 夜配色（状态会记住）">
     <button data-t="light">昼</button><button data-t="dark">夜</button>
   </div></div>
+  <button type="button" class="zenbtn" id="zenBtn" aria-pressed="false" title="纯净观景模式（Z）：隐藏界面，纯享背景与水波">纯净</button>
   <div class="ctl pagenav"><span class="navlab">页面</span><div class="opt"><button class="on" aria-current="page" onclick="location.href='index.html'">资产馆</button><button onclick="location.href='bgm.html'" title="游戏原声 BGM（opus，536 首）在线试听">音乐库</button><button onclick="location.href='backgrounds.html'" title="场景/界面背景图 1897 张，带配置表来的中文命名">背景库</button></div></div>
   <div class="t-more foldable" id="tMore">
     <div class="ctl"><label>阵营</label><select id="fFaction"><option value="">全部</option></select></div>
@@ -4235,6 +4249,21 @@ paintClearBg();
 /* 收藏的委托监听必须在 apply() 之前挂上：apply() 一次性建出满屏卡片，而星标是拼进 innerHTML 的，
    没有委托就没人接它们的点击（也不会报错，只是点了没反应——最难查的那种）。 */
 if(window.Fav) Fav.bind();
+function toggleZen(force){
+  const next=force===undefined?!document.body.classList.contains('zen'):!!force;
+  document.body.classList.toggle('zen',next);
+  const zb=document.getElementById('zenBtn');
+  if(zb){ zb.classList.toggle('on',next); zb.setAttribute('aria-pressed',next?'true':'false'); zb.textContent=next?'还原':'纯净'; }
+}
+const _zb=document.getElementById('zenBtn'); if(_zb) _zb.onclick=()=>toggleZen();
+document.addEventListener('keydown',e=>{
+  if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const m=document.getElementById('mask');
+  if(m&&m.classList.contains('on')) return;
+  const k=(e.key||'').toLowerCase();
+  if(k==='z'){ e.preventDefault(); toggleZen(); }
+  else if(k==='escape'&&document.body.classList.contains('zen')){ toggleZen(false); }
+});
 try{
   apply();
 }catch(e){

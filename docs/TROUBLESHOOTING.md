@@ -13958,6 +13958,17 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 
 ---
 
+## §277 水波 60Hz 定频柔化 + 更新台步骤条原地 DOM 复用 + 全站纯净观景模式（2026-12-25）
+
+**问题与修法**：
+1. **资产馆水波停得比音乐库/背景库快**：`water_bg.js` 的波动方程按渲染帧率步进（缺固定物理步长），在无重 `backdrop-filter` 的资产馆里帧率更高、波浪更快冲到池边被吸收，且阻尼 `0.11/s` 偏激进。改为 `BG_FIXED_DT = 1/60` 固定物理时间步累加器（彻底解耦 60/120/144Hz 屏与无头帧率差异）、阻尼调柔为 `0.36/s`（优雅延续 3~4 秒余波），并校准常驻水滴（`950~1900ms` / `amt 0.018~0.030`）与边缘微涌（`2200~3400ms` / `amt 0.014`），同步微调 `gallery_motion_probe.py` 5b 常驻峰值上限 `0.08→0.12`。
+2. **更新台步骤条点击闪烁重绘**：`scripts/panel_page.html` 的 `render()` 此前每次切步骤都 `bar.querySelectorAll('.snode').forEach(e=>e.remove())` 全删重建并重加 `.in` 动画。改为独立 `mountedSteps` 集合 + 原地复用 5 个 `.snode` DOM 节点（仅首次挂载播 `.in` 并在 `animationend` 移除），切步骤只原地切换 class、文本、进度宽与 `.dot` 状态。
+3. **全站补齐「纯净」观景模式（快捷键 `Z` / `Esc` 退出）**：给 `gallery_src/index.html`、`gallery_src/backgrounds.html`、`gallery_src/room3d.html`（`#zenBtn`，3D 宿舍自动触发 `resize` 全屏铺满）及 `scripts/panel_page.html`（`#bZen`）全部补齐「纯净 / 还原」按钮，平滑淡隐 UI 直看完整背景与动效。
+
+**涉及文件**：`gallery_src/water_bg.js`、`gallery_src/index.html`、`gallery_src/backgrounds.html`、`gallery_src/room3d.html`、`scripts/panel_page.html`、`scripts/diag/gallery_motion_probe.py`。
+
+---
+
 ## §277 无背景版立绘缺少独立 `paintingface` 导致透明脸洞（14 张）+ 画廊皮肤排序打散与选图器船名重复（2026-12-25）
 
 **症状**：

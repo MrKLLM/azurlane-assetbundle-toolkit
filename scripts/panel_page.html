@@ -2605,6 +2605,22 @@ body.night #mainNow .link2:hover:not(:disabled){
 #stepsbar .snode{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease!important}
 #stepsbar .snode:hover{transform:translateY(-1px)!important}
 #stepsbar .snode:active{transform:scale(.985)!important}
+
+/* ── 纯净观景模式（Z / #bZen） ─────────────────────────────────────── */
+.zenbtn.on{background:var(--accent)!important;color:#fff!important;border-color:transparent!important;font-weight:600!important}
+body.night .zenbtn.on{color:#06253c!important}
+#mainNow,#liveBox,#stepsbar,#runline,#warn{
+  transition:opacity .32s ease,transform .35s cubic-bezier(.22,1,.36,1)}
+body.zen #mainNow,body.zen #liveBox,body.zen #stepsbar,
+body.zen #runline,body.zen #warn{
+  opacity:0!important;pointer-events:none!important;transform:translateY(16px)!important}
+body.zen header{background:transparent!important;border-bottom-color:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.zen header .brand,body.zen header .act>*:not(#bZen){
+  opacity:0!important;pointer-events:none!important}
+body.zen #bZen{position:fixed!important;top:14px!important;right:20px!important;z-index:60!important;
+  opacity:1!important;pointer-events:auto!important;
+  backdrop-filter:blur(16px) saturate(1.5)!important;-webkit-backdrop-filter:blur(16px) saturate(1.5)!important}
 #liveBox #liveMode button{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease!important}
 #liveBox #liveMode button:hover{transform:translateY(-2px)!important}
 
@@ -2671,6 +2687,7 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
   </div>
   <div class="act">
     <button id="bBg" class="ghost" title="B：背景（银河星海 / 樱落星潮 / 极光幕帘 / 纯净画布 / 自定义图片）" aria-expanded="false">背景</button>
+    <button id="bZen" class="ghost zenbtn" aria-pressed="false" title="Z：纯净观景模式（隐藏控制台，纯享背景与星海粒子）">纯净</button>
     <button id="bLive" class="ghost" title="切到第 1 步：拉取与核对实时更新">实时更新</button>
     <button id="bClean" class="ghost" aria-haspopup="dialog" title="盘面管理 · 清理中心：磁盘占用一目了然，可清理项在这里清">盘面管理</button>
     <button id="bDetail" class="ghost" title="D：展开证据（全部阶段 / 日志 / 对照表 / 指纹）">细节</button>
@@ -2686,8 +2703,8 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
         <button id="bSelf" class="ghost" role="menuitem" title="这台机器能不能跑：依赖 / 源包 / 权威输入 / 运行时 / 外部工具">自检</button>
       </div>
     </div>
-    <span class="kbd" title="1-5 切步骤 · R 跑当前这一步 · D 细节 · B 背景 · P 只看计划 · H 帮助 · Esc 关闭 · S 夜读 · M 动效从简">
-      <b>1-5</b> 步骤 · <b>R</b> 跑 · <b>D</b> 细节 · <b>B</b> 背景</span>
+    <span class="kbd" title="1-5 切步骤 · R 跑当前这一步 · D 细节 · B 背景 · Z 纯净 · P 只看计划 · H 帮助 · Esc 关闭 · S 夜读 · M 动效从简">
+      <b>1-5</b> 步骤 · <b>R</b> 跑 · <b>D</b> 细节 · <b>B</b> 背景 · <b>Z</b> 纯净</span>
     <button id="bHelp" class="help">怎么用</button>
   </div>
 </header>
@@ -3718,6 +3735,7 @@ function calmApply(){
    ② 才是根因修复 —— 就算状态真的变了，也不该有整屏淡入。 */
 let SIG='', RENDERED=false, LASTSTEP=-1;
 const mounted=new Set();
+const mountedSteps=new Set();
 function sigOf(j){
   try{ return JSON.stringify([j.fingerprint,j.scope,j.state,j.running,j.sheets,j.runs,
                               j.stages,j.steps,j.error,j.skin_gap]); }
@@ -4465,8 +4483,12 @@ function render(){
      会把人骗去找一件已经做完的事（2026-10-17 用户截图就是这个状态）。 */
   if(rcur) rcur.textContent=(S.running?'正在跑 ':(allStagesPass()?'已跑完 ':'待办 '))+
     String(cur).padStart(2,'0');
-  bar.querySelectorAll('.snode').forEach(e=>e.remove());
-  Object.keys(steps).sort().forEach(k=>{
+  const stepKeys=Object.keys(steps).sort();
+  const validSteps=new Set(stepKeys.map(k=>String(+k)));
+  bar.querySelectorAll('.snode').forEach(el=>{
+    if(!validSteps.has(String(el.dataset.step))) el.remove();
+  });
+  stepKeys.forEach(k=>{
     const n=+k, list=activeStages(n), allList=stagesOf(n);
     const worst=list.map(s=>statusOf(s.key))
       .reduce((a,b)=>['fail','run','await','pass','idle'].indexOf(a)<=['fail','run','await','pass','idle'].indexOf(b)?a:b,'idle');
@@ -4475,26 +4497,58 @@ function render(){
        计数改画「—」，别用 0/N 冒充"没开始"（2026-10-23 用户截图里 01/02 全是 0）。 */
     const skipped=list.length>0 && doneN===0 &&
       list.every(s=>statusOf(s.key)==='idle') && hasProgressAfter(n);
-    const b=document.createElement('button');
-    const fresh='s'+n, first=!mounted.has(fresh); mounted.add(fresh);
-    b.className='snode'+(n===step?' on':'')+(n===cur?' cur':'')+(first?' in':'')+
-      (worst==='fail'?' fail':worst==='await'?' await':worst==='run'?' run':
-       doneN===list.length&&list.length?' done':'');
+    let b=bar.querySelector('.snode[data-step="'+n+'"]');
+    const isNew=!b;
+    if(isNew){
+      b=document.createElement('button');
+      b.dataset.step=n;
+      const first=!mountedSteps.has(n); mountedSteps.add(n);
+      b.innerHTML='<span class="bead"></span><label></label><span class="sdots"></span><span class="cnt"></span><span class="sfill"><i></i></span>';
+      if(first){
+        b.classList.add('in');
+        b.style.animationDelay=(n*70)+'ms';
+        b.addEventListener('animationend',()=>{ b.classList.remove('in'); b.style.animationDelay=''; },{once:true});
+      }
+      b.onclick=()=>{ if(step===n) return; step=n; render(); };
+      bar.appendChild(b);
+    }
+    /* 原地更新状态类与文本，绝不 remove 重建、绝不重播进场动画 */
+    b.classList.toggle('snode', true);
+    b.classList.toggle('on', n===step);
+    b.classList.toggle('cur', n===cur);
+    b.classList.toggle('fail', worst==='fail');
+    b.classList.toggle('await', worst==='await');
+    b.classList.toggle('run', worst==='run');
+    b.classList.toggle('done', worst!=='fail'&&worst!=='await'&&worst!=='run'&&doneN===list.length&&list.length>0);
     b.title = n===1 ? '拉取设备新包 & 确认本地输入在位'
       : skipped ? '这一轮没有重新检查（上一轮已做过）；点进来可以重跑'
       : n===cur ? (allStagesPass() ? '这一步也跑完了' : '待办：这一步还有没跑完的阶段')
                 : '查看第 '+n+' 步（不改变待办，按钮照样能按）';
-    if(first) b.style.animationDelay=(n*70)+'ms';
-    b.dataset.step=n; b.dataset.done=doneN; b.dataset.total=list.length;
-    if(skipped) b.dataset.skipped='1';
+    b.dataset.done=doneN; b.dataset.total=list.length;
+    if(skipped) b.dataset.skipped='1'; else delete b.dataset.skipped;
     const dispLabel=n===1?'拉取与核对':steps[k][0];
-    b.innerHTML='<span class="bead"></span><label>'+esc(dispLabel)+'</label>'+
-      '<span class="sdots">'+allList.map(s=>'<i class="dot '+statusOf(s.key)+(optionalIdle(s)?' opt':'')+
-        '" data-key="'+esc(s.key)+'" title="'+esc(s.key)+(optionalIdle(s)?'（可选复核，不占本步分母）':'')+'"></i>').join('')+'</span>'+
-      '<span class="cnt">'+(skipped?'—':doneN+'/'+list.length)+'</span>'+
-      '<span class="sfill"><i style="width:'+(list.length?Math.round(doneN/list.length*100):0)+'%"></i></span>';
-    b.onclick=()=>{ step=n; render(); };
-    bar.appendChild(b);
+    const lbl=b.querySelector('label'); if(lbl && lbl.textContent!==dispLabel) lbl.textContent=dispLabel;
+    const cntEl=b.querySelector('.cnt'), cntTxt=skipped?'—':doneN+'/'+list.length;
+    if(cntEl && cntEl.textContent!==cntTxt) cntEl.textContent=cntTxt;
+    const fillBar=b.querySelector('.sfill i');
+    const pct=(list.length?Math.round(doneN/list.length*100):0)+'%';
+    if(fillBar && fillBar.style.width!==pct) fillBar.style.width=pct;
+    const dotsBox=b.querySelector('.sdots');
+    if(dotsBox){
+      const keySig=allList.map(s=>s.key).join('|');
+      if(dotsBox.dataset.sig!==keySig){
+        dotsBox.dataset.sig=keySig;
+        dotsBox.innerHTML=allList.map(s=>'<i class="dot" data-key="'+esc(s.key)+'"></i>').join('');
+      }
+      const dotEls=dotsBox.querySelectorAll('.dot');
+      allList.forEach((s,i)=>{
+        const d=dotEls[i]; if(!d) return;
+        const cls='dot '+statusOf(s.key)+(optionalIdle(s)?' opt':'');
+        if(d.className!==cls) d.className=cls;
+        const ti=s.key+(optionalIdle(s)?'（可选复核，不占本步分母）':'');
+        if(d.title!==ti) d.title=ti;
+      });
+    }
   });
   stepFill();
   /* 「正在看」与「待办」分开显示：点别的步骤只换视图，不改变待办；
@@ -6191,6 +6245,19 @@ $('#packageBuild').onclick=async function(){
   finally{this.disabled=$('#previewScan').disabled=$('#previewInputs').disabled=$('#packageNew').disabled=false;}
 };
 
+function toggleZen(force){
+  const next=force===undefined?!document.body.classList.contains('zen'):!!force;
+  document.body.classList.toggle('zen',next);
+  const zb=$('#bZen');
+  if(zb){ zb.classList.toggle('on',next); zb.setAttribute('aria-pressed',next?'true':'false'); zb.textContent=next?'还原':'纯净'; }
+  if(next){
+    if($('#moreMenu')&&!$('#moreMenu').hidden) setMore(false);
+    if($('#bgpick')&&$('#bgpick').classList.contains('on')) bgPickOpen(false);
+    if(typeof closeDetail==='function') closeDetail();
+  }
+}
+if($('#bZen')) $('#bZen').onclick=()=>toggleZen();
+
 document.addEventListener('keydown',e=>{
   if($('#assetPreview').open || $('#liveBox').open) return;
   // e.target 不一定是元素（在 document 上 dispatch 时就是 document，没有 .matches）——
@@ -6209,7 +6276,9 @@ document.addEventListener('keydown',e=>{
     if($('#bggalmodal')&&$('#bggalmodal').classList.contains('on')){ bgGalOpen(false); return; }
     if($('#bgpick')&&$('#bgpick').classList.contains('on')){ bgPickOpen(false); return; }
     $('#help').classList.remove('on'); if(LB.open) lbClose();
+    if(document.body.classList.contains('zen')){ toggleZen(false); return; }
     closeDetail(); return; }
+  if(k==='z'){ toggleZen(); e.preventDefault(); return; }
   if(k==='d'){ toggleDetail(); e.preventDefault(); return; }
   if(k>='1'&&k<='9'&&Object.keys((S&&S.steps)||{}).map(Number).includes(Number(k))){
     step=Number(k); render(); e.preventDefault(); return; }

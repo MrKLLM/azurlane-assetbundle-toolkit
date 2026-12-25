@@ -671,7 +671,7 @@ def main():
               f'main底部常驻空带={bg["mb"]}（应为 0px）')
         if bg['mb'] not in ('0px', ''):
             fails.append(f'5b 背景：main 还留着 {bg["mb"]} 的底部常驻空带')
-        print(f'5b 常驻  frames {bg["frames"]}→{bg2["frames"]} 循环在跑={bg2["raf"]} 峰值={bg2["peak"]:.5f}（期望常驻轻柔微澜 <=0.08）')
+        print(f'5b 常驻  frames {bg["frames"]}→{bg2["frames"]} 循环在跑={bg2["raf"]} 峰值={bg2["peak"]:.5f}（期望常驻轻柔微澜 <=0.12）')
         if bg['pe'] != 'none':
             fails.append(f'5b 背景：pointer-events={bg["pe"]}，会吃掉卡片点击')
         if int(bg['z']) >= int(bg['mz']):
@@ -687,8 +687,8 @@ def main():
                 fails.append(f'5b 背景：第 {k+1} 团色块又自己动起来了（animation-name={an}）')
         if not bg2['raf'] or bg2['frames'] <= bg['frames']:
             fails.append('5b 常驻：水波未按新口径常驻推进（raf/frames 未涨）')
-        if bg2['peak'] > 0.08:
-            fails.append(f'5b 常驻：无人操作时常驻峰值过高（peak={bg2["peak"]:.5f} > 0.08）')
+        if bg2['peak'] > 0.12:
+            fails.append(f'5b 常驻：无人操作时常驻峰值过高（peak={bg2["peak"]:.5f} > 0.12）')
 
         # ── 5c. 划过激起船头浪 + 打开 #mask 弹窗自动停帧清屏 ──────────────────
         yy = win[1] * 0.62

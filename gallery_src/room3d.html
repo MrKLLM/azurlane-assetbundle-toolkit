@@ -76,6 +76,19 @@ canvas{display:block}
 #load .txt{font-size:12.5px;color:var(--dim)}
 #load.err .txt{color:var(--pop-d)}
 #load.hide{display:none}
+.zenbtn{font:500 12px/1.2 var(--font-ui);color:var(--txt2);background:var(--panel2);
+  border:1px solid transparent;border-radius:999px;padding:6px 13px;cursor:pointer;white-space:nowrap;
+  transition:background .18s var(--ease-ios),color .18s var(--ease-ios)}
+.zenbtn:hover{background:var(--on-bg);color:var(--on-txt)}
+.zenbtn.on{background:var(--on-bg);color:var(--on-txt);font-weight:600}
+body.zen header{position:fixed;top:0;left:0;right:0;z-index:30;background:transparent!important;
+  border-bottom:0!important;box-shadow:none!important;pointer-events:none;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.zen header > *:not(#zenBtn){opacity:0;pointer-events:none}
+body.zen .bar,body.zen #hud,body.zen #hudToggle{display:none!important}
+body.zen #zenBtn{position:fixed;top:12px;right:16px;z-index:35;opacity:1;pointer-events:auto;
+  background:color-mix(in srgb,var(--panel) 78%,transparent);border:1px solid var(--line);
+  backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5)}
 </style>
 </head>
 <body>
@@ -83,6 +96,7 @@ canvas{display:block}
   <a class="back" href="index.html">← 返回</a>
   <h1>3D 宿舍 · 天狼星旅馆</h1>
   <span class="sp"></span>
+  <button type="button" class="zenbtn" id="zenBtn" aria-pressed="false" title="纯净观景模式（Z）：隐藏工具条，全屏欣赏 3D 房间">纯净</button>
   <div class="opt" id="gTheme" title="昼 / 夜配色（状态会记住）">
     <button data-t="light">昼</button><button data-t="dark">夜</button>
   </div>
@@ -598,6 +612,8 @@ window.addEventListener('keydown',e=>{
   if(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const key=String(e.key||'').toLowerCase();
   if(key===' ') return;
+  if(key==='z'){ e.preventDefault(); toggleZen(); return; }
+  if(key==='escape'&&document.body.classList.contains('zen')){ toggleZen(false); return; }
   if(['arrowup','arrowdown','arrowleft','arrowright'].indexOf(key)>=0) e.preventDefault();
   walk.keys.add(key==='shift'?'shift':key);
   S.keysSeen=[...walk.keys];
@@ -695,6 +711,14 @@ function syncTheme(){
   document.querySelectorAll('#gTheme button').forEach(b=>b.classList.toggle('on', b.dataset.t===document.documentElement.dataset.theme));
   renderer.setClearColor(themeColor(),1); if(composer) composer.setSize(stage.clientWidth||1, stage.clientHeight||1); draw();
 }
+function toggleZen(force){
+  const next=force===undefined?!document.body.classList.contains('zen'):!!force;
+  document.body.classList.toggle('zen',next);
+  const zb=document.getElementById('zenBtn');
+  if(zb){ zb.classList.toggle('on',next); zb.setAttribute('aria-pressed',next?'true':'false'); zb.textContent=next?'还原':'纯净'; }
+  requestAnimationFrame(()=>{ window.dispatchEvent(new Event('resize')); });
+}
+const _zb=document.getElementById('zenBtn'); if(_zb) _zb.onclick=()=>toggleZen();
 syncTheme();
 boot().catch(e=>fail(e));
 </script>

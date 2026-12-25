@@ -273,6 +273,19 @@ header .sub{font-family:var(--font-ui);font-size:12px;color:var(--dim)}
 #clearBg:hover:not(:disabled){background:var(--on-bg);color:var(--on-txt)}
 #clearBg.on{border-color:color-mix(in srgb,var(--brand) 38%,transparent);color:var(--brand-d)}
 #clearBg:disabled{opacity:.38;cursor:not-allowed}
+.zenbtn{font:500 12px/1.2 var(--font-ui);color:var(--txt2);background:var(--panel2);
+  border:1px solid transparent;border-radius:999px;padding:6px 13px;cursor:pointer;white-space:nowrap;
+  transition:background .18s var(--ease-ios),color .18s var(--ease-ios)}
+.zenbtn:hover{background:var(--on-bg);color:var(--on-txt)}
+.zenbtn.on{background:var(--on-bg);color:var(--on-txt);font-weight:600}
+.wrap{transition:opacity .32s ease,transform .35s cubic-bezier(.22,1,.36,1)}
+body.zen .wrap{opacity:0;pointer-events:none;transform:translateY(16px)}
+body.zen header{background:transparent!important;border-bottom-color:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.zen header > *:not(#zenBtn){opacity:0;pointer-events:none}
+body.zen #zenBtn{position:fixed;top:12px;right:16px;z-index:35;opacity:1;pointer-events:auto;
+  background:color-mix(in srgb,var(--panel) 78%,transparent);border-color:var(--glass-line);
+  backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5)}
 
 .wrap{max-width:1880px;padding:20px 28px 64px}
 .tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;background:transparent!important}
@@ -416,6 +429,7 @@ html[data-theme=dark].has-sitebg .card{background:rgba(19,19,20,.16);border-colo
   <h1>背景库</h1>
   <span class="sub" id="sub">载入中…</span>
   <span class="sp"></span>
+  <button type="button" class="zenbtn" id="zenBtn" aria-pressed="false" title="纯净观景模式（Z）：隐藏列表，纯享背景与水波">纯净</button>
   <div class="opt" id="gTheme" title="昼 / 夜配色（状态会记住）">
     <button data-t="light">昼</button><button data-t="dark">夜</button>
   </div>
@@ -907,9 +921,19 @@ $('fsprev').addEventListener('click',()=>{if(cur>0){cur--;paint()}});
 $('fsnext').addEventListener('click',()=>{if(cur<view.length-1){cur++;paint()}});
 /* 用系统方式退出全屏（Esc 被浏览器吃掉 / F11）时，遮罩层不能留在屏幕上 */
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)$('fs').classList.remove('on')});
+function toggleZen(force){
+  const next=force===undefined?!document.body.classList.contains('zen'):!!force;
+  document.body.classList.toggle('zen',next);
+  const zb=$('zenBtn');
+  if(zb){ zb.classList.toggle('on',next); zb.setAttribute('aria-pressed',next?'true':'false'); zb.textContent=next?'还原':'纯净'; }
+}
+if($('zenBtn')) $('zenBtn').onclick=()=>toggleZen();
 addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('fs').classList.contains('on')){fsClose();return}
   if(e.key==='Escape'&&cur>=0){close();return}
+  if(e.key==='Escape'&&document.body.classList.contains('zen')){toggleZen(false);return}
+  if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if((e.key==='z'||e.key==='Z')&&cur<0){e.preventDefault();toggleZen();return}
   if(e.key==='/'&&cur<0){e.preventDefault();$('q').focus();return}
   /* 缩放键盘档：当前打开的是哪一层就作用在哪一层（全屏壁纸优先于详情弹窗） */
   if(cur>=0 && (e.key==='+'||e.key==='='||e.key==='-'||e.key==='0'||e.key==='_')){

@@ -61,7 +61,7 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)');   // 动效总开关�
 const maskOn = ()=>{ const m=document.getElementById('mask'); return !!(m&&m.classList.contains('on')); };
 
 const BG = { mode:'none', err:'', cv:null, gl:null, prog:null, u:{}, tex:null, pack:null,
-             raf:0, lastT:0, last:null, t0:0, w:0, h:0, sw:0, sh:0, cur:null, prv:null, buf:null,
+             raf:0, lastT:0, last:null, t0:0, acc:0, w:0, h:0, sw:0, sh:0, cur:null, prv:null, buf:null,
              energy:0, peak:0, frames:0, strokes:0, rs:0.72, HS:620, P:null, texN:0,
              ambient:true, nextDrop:0, nextSwell:0 };
 function bgHex(h){ h=(h||'').trim();
@@ -91,7 +91,7 @@ function bgResize(){
   BG.sw=240; BG.sh=Math.max(60, Math.round(240*BG.h/Math.max(1,BG.w)));
   const n=BG.sw*BG.sh;
   BG.cur=new Float32Array(n); BG.prv=new Float32Array(n); BG.buf=new Float32Array(n);
-  BG.pack=new Uint8Array(n); BG.t0=0; BG.texN=0;   /* texN=0 ⇒ 下一帧重新分配纹理存储 */
+  BG.pack=new Uint8Array(n); BG.t0=0; BG.acc=0; BG.texN=0;   /* texN=0 ⇒ 下一帧重新分配纹理存储 */
   BG.last=null; BG.energy=0; BG.peak=0;
   if(BG.gl){ BG.gl.viewport(0,0,BG.cv.width,BG.cv.height); bgClear(); }
 }
@@ -105,13 +105,12 @@ function bgStamp(sx, sy, amt, rad){
     for(let x=x0;x<x1;x++){ const dx=x-sx, d2=dx*dx+dy*dy;
       if(d2<r2) cur[row+x]+=amt*(1-d2/r2); } }
 }
-/* ⚠️ 阻尼必须按**秒**算，不能按帧：写成"每帧乘 0.964"的话，浪多久平完全取决于帧率——
-   60fps 下 2.4 秒平，挂上毛玻璃后无头只有十几帧，实测 20 秒还剩 0.015 不平（本轮撞到）。
-   真机上低端设备同样会被判成"背景永远在动"，所以这不是探针的问题，是实现的问题。
-   0.11 这个数是换算来的：0.964^60 ≈ 0.111，即"一秒衰减到 11%"，与原设计等价。 */
+/* 阻尼与步长（2026-12-25 修高刷差异）：
+   bgDraw 采用 60Hz 固定物理时间步（FIXED_DT=1/60），彻底解耦 60Hz/120Hz/144Hz 屏与无头帧率差异；
+   阻尼由 0.11/s 调柔为 0.36/s（每秒保留 36% 能量），三页余波都能优雅延续 3~4 秒。 */
 function bgStep(dt){
   const sw=BG.sw, sh=BG.sh, cur=BG.cur, prv=BG.prv, buf=BG.buf,
-        damp=Math.pow(0.11, Math.min(0.1, Math.max(0.001, dt)));
+        damp=Math.pow(0.36, Math.min(0.1, Math.max(0.001, dt)));
   let e=0, pk=0;
   for(let y=1;y<sh-1;y++){ const row=y*sw;
     for(let x=1;x<sw-1;x++){ const i=row+x;
@@ -222,27 +221,36 @@ const BG_EPS = 0.012;
    切后台 / 开弹窗 / 动态背景 / 减少动效时自动停帧省电。 */
 function bgAmbient(ts){
   if(!BG.ambient || !BG.sw || !BG.sh) return;
-  if(!BG.nextDrop) BG.nextDrop = ts + 250;
-  if(!BG.nextSwell) BG.nextSwell = ts + 1100;
+  if(!BG.nextDrop) BG.nextDrop = ts + 220;
+  if(!BG.nextSwell) BG.nextSwell = ts + 900;
   if(ts >= BG.nextDrop){
     const sx = BG.sw * (0.10 + Math.random() * 0.80);
     const sy = BG.sh * (0.12 + Math.random() * 0.76);
-    bgStamp(sx, sy, 0.009 + Math.random() * 0.007, 3.2 + Math.random() * 2.2);
-    BG.nextDrop = ts + 1400 + Math.random() * 1600;
+    bgStamp(sx, sy, 0.018 + Math.random() * 0.012, 3.6 + Math.random() * 2.2);
+    BG.nextDrop = ts + 950 + Math.random() * 950;
   }
   if(ts >= BG.nextSwell){
     const fromTop = Math.random() > 0.55;
     const sx = fromTop ? BG.sw * (0.18 + Math.random() * 0.64) : BG.sw * 0.06;
     const sy = fromTop ? BG.sh * 0.92 : BG.sh * (0.20 + Math.random() * 0.60);
-    bgStamp(sx, sy, 0.0065, 6.2);
-    BG.nextSwell = ts + 2800 + Math.random() * 1600;
+    bgStamp(sx, sy, 0.014, 6.5);
+    BG.nextSwell = ts + 2200 + Math.random() * 1200;
   }
 }
+const BG_FIXED_DT = 1 / 60;
 function bgDraw(ts){
-  if(RM.matches || maskOn() || siteBgOn() || document.hidden){ BG.raf=0; bgClear(); return; }
-  const dt=BG.t0 ? Math.min(0.1,(ts-BG.t0)/1000) : 1/60; BG.t0=ts;
+  if(RM.matches || maskOn() || siteBgOn() || document.hidden){ BG.raf=0; BG.t0=0; BG.acc=0; bgClear(); return; }
+  const dt=BG.t0 ? Math.min(0.08,(ts-BG.t0)/1000) : BG_FIXED_DT; BG.t0=ts;
   bgAmbient(ts);
-  bgStep(dt); bgUpload(); bgRender(); BG.frames++;
+  BG.acc = Math.min(BG_FIXED_DT * 3, BG.acc + dt);
+  let stepped = false;
+  while(BG.acc >= BG_FIXED_DT){
+    bgStep(BG_FIXED_DT);
+    BG.acc -= BG_FIXED_DT;
+    stepped = true;
+  }
+  if(stepped || BG.frames === 0){ bgUpload(); bgRender(); }
+  BG.frames++;
   if(BG.ambient || BG.peak > BG_EPS){ BG.raf=requestAnimationFrame(bgDraw); }
   else { BG.raf=0; bgClear(); }
 }
@@ -305,8 +313,8 @@ function bgSync(){
     window.addEventListener('resize',bgResize);
     if(BG.mode!=='gl'){ BG.cv.remove(); BG.cv=null; return; }
     /* 首帧立刻落两颗轻柔涟漪，打开页面第一秒就能看到细腻自然的水波微光 */
-    bgStamp(BG.sw*0.28, BG.sh*0.62, 0.015, 4.6);
-    bgStamp(BG.sw*0.72, BG.sh*0.38, 0.013, 4.2);
+    bgStamp(BG.sw*0.28, BG.sh*0.62, 0.022, 4.8);
+    bgStamp(BG.sw*0.72, BG.sh*0.38, 0.018, 4.4);
   }
   bgStart();
 }
@@ -323,7 +331,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 RM.addEventListener('change',bgSync);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){ if(BG.raf){ cancelAnimationFrame(BG.raf); BG.raf=0; } }
-  else { BG.t0=0; bgSync(); }
+  else { BG.t0=0; BG.acc=0; bgSync(); }
 });
 /* 设 / 取消站用背景时立刻切水面层的运行状态。不监听的话正在跑的循环会一直画到下一次
    bgSync（只有 resize、减少动效变化才触发），用户"取消背景"之后海面就不回来了。 */
