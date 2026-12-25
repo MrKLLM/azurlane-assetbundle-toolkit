@@ -14053,3 +14053,23 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - **根因**：`body.night header .act button`（特异度 `0,2,2`）盖过 `.zenbtn.on`（`0,2,0`）的 `background:var(--accent)!important`，而 `body.night .zenbtn.on`（`0,3,1`）又压了深藏青字色，导致夜读进入纯净模式后「还原」按钮变成透明底+深蓝字几乎融进暗背景；另 `body.zen header` 只清了 `border-bottom-color`，上/左/右三条边框仍残留。
 - **修法**：`scripts/panel_page.html` 改为 `body.zen header` 四边 `border-color:transparent!important` + `pointer-events:none!important`，并以 `body.zen header .act button#bZen` / `body.night.zen header .act button#bZen` 高特异度规则锁定昼（白底蓝字）/夜（冰蓝底深墨字）不透明悬浮胶囊与 `::after` 禁用。
 - **验证**：`verify_panel_zen_fix.py`（独立端口，不扰动运行中服务）实测 `bgAlpha=0.94`、`contrast=9.74:1`、四边边框全透明、**真实 CDP 鼠标点击** `realMouseClick=True`、`Z`/`Esc` 进退正常，截图目视确认；`panel_live_probe.py` PASS 全绿。
+
+---
+
+## §280 更新台对照表出现 29 张「有脸变没脸/倒车」：临时区陈年残留未按本轮范围过滤（2026-12-26）
+
+**症状**：本轮新增 21 张立绘跑完 `review` 后，对照表除 21 张新增外还报出 29 张「内容有变」，其中 14 张 `_n` 无背景版在右列（"新"）变回白脸洞、其余 15 张（`bailong_3`/`qiye_dark_memory`/`yunlong_3` 等）也退回旧版。
+
+**根因**：
+1. **不是最新还原脚本回退**：现场只读实测 `compose_paintings_v2.py` 跑 `daleike_n`/`daqinghuayu_idol_n` 均命中 `fallback_no_bg` 且 `hole=True`（正常补脸）；本轮真新增 21 张逐张检测亦全部 `ok=True`（不透明度 `0.994~1.000`）。
+2. **真凶是 `.diag/pipeline/Paintings_v2/` 里囤着 4,571 张 12-15/16 的陈年旧图**：12-24（`c5dff6b` 叠脸原层级/激活态/首帧修复）与 12-25（`3f48f54` 14 张 `_n` 缺脸修复）均为定向修复直换正式区 `Output/Paintings_v2/`，而旧临时区未清空；本轮只新渲 21 张后，`st_review()` 仍全目录扫描全部 4,592 张做 MD5 比对，导致 29 张陈年旧图反被当成「新图」列入 `changed_paintings.txt`（逐文件核对 **29/29 全部 `WORK` 早于 `PROD` 9~10 天**）。
+3. **Spine / Live2D 无此问题**：`st_cg` 与 `st_derive` 调用 `promote_staged(kind, stems)` 时已严格按本轮范围过滤。
+
+**修法**：
+1. `scripts/update_pipeline.py`：`st_review(full=False)`（同步改阶段表 `lambda a, f: st_review(f)`）新增双重防护——① 增量模式（`not full` 且 `scope_state(False)` 为 `ok`）只比对 `stems_for('painting', payload, main_only=True)` 内的文件，其余记「已忽略临时区非本轮残留 N 张」；② **无论增量还是 `--full`**，只要 `WORK` 文件 `mtime < OUT` 文件 `mtime - 1.0` 且 MD5 不同，一律拦截不进 `changed_paintings.txt` 并报出数量与样例。
+2. `st_swapin(approved)` 同步加纵深防御：调用 `painting_swap_in.py` 前再验 `mtime`，若发现任一待换入项比正式区更旧则直接判红拒绝换入。
+3. 清理 `.diag/pipeline/Paintings_v2/` 中 4,571 张早于 `2026-12-25 23:00:00` 的陈年旧图（保留本轮 21 张新图，正式区 `4,618` 张零改动），重跑 `update_pipeline.py --only review` 得到干净的 `线上新增 21 / 内容有变 0` 对照表（`sheet_paintings.png` 2 组皮肤、`sheet_paintings_bases.png` 5 组本体）。
+
+**验证**：`scripts/diag/test_pipeline_gating.py` 新增 `[21] review/swap-in：增量范围过滤 + 禁旧暂存覆盖新正式区`（覆盖增量过滤、`--full` 拦截、正向对照 `fresh_edit` 放行与 `swap-in` 拒旧四分支），全套 21 组 PASS。
+
+**涉及文件**：`scripts/update_pipeline.py`、`scripts/diag/test_pipeline_gating.py`、`docs/TROUBLESHOOTING.md`、`.agents/skills/safe-pipeline-fix-targeted-rerun/SKILL.md`。

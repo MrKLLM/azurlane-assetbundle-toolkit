@@ -1351,9 +1351,10 @@ def st_cg(full, approved):
 
 
 # ---------------------------------------------------------- 6 review（出对照，不写正式）
-def st_review():
+def st_review(full=False):
     lines = []
-    chg, new_only, todo = [], [], []
+    chg, new_only, todo, older_blocked = [], [], [], []
+    stale_ignored = 0
     p_new = os.path.join(WORK, 'Paintings_v2')
     live_p = os.path.join(OUT, 'Paintings_v2')
     # ⚠️ 每次 review 先把上一批的对照图移进 archive：面板的 `glob_sheets()` 读的是
@@ -1378,7 +1379,16 @@ def st_review():
     if failed:
         lines.append(f'⚠️ {failed} 张旧图被占用，没能归档（会继续出现在列表里）')
     if os.path.isdir(p_new) and os.path.isdir(live_p):
-        news = [os.path.basename(x)[:-4] for x in glob.glob(os.path.join(p_new, '*.png'))]
+        all_news = [os.path.basename(x)[:-4] for x in glob.glob(os.path.join(p_new, '*.png'))]
+        news = all_news
+        # 增量模式下只认本轮范围（scope_state），防止临时区囤积的旧图混进对比表
+        # （2026-12-26 真实事故：12-15/16 旧临时区 4,571 张残留盖过 12-24/25 定向修复）。
+        if not full:
+            mode, payload = scope_state(False)
+            if mode == 'ok':
+                scope_set = set(stems_for('painting', payload, main_only=True))
+                news = [s for s in all_news if s in scope_set]
+                stale_ignored = len(all_news) - len(news)
         same_n = 0
         for s in news:
             sp, lp = os.path.join(p_new, s + '.png'), os.path.join(live_p, s + '.png')
@@ -1386,12 +1396,22 @@ def st_review():
                 new_only.append(s)          # 线上根本没有 = 必须换入的新皮肤
                 continue
             if hashlib.md5(open(sp, 'rb').read()).digest() != hashlib.md5(open(lp, 'rb').read()).digest():
-                chg.append(s)
+                # 双重纵深防护：临时区文件比正式区更旧（>1s）时拒绝列入待换入，防倒车覆盖。
+                if os.path.getmtime(sp) < os.path.getmtime(lp) - 1.0:
+                    older_blocked.append(s)
+                else:
+                    chg.append(s)
             else:
                 same_n += 1
         # ⚠️ 换入清单以前只收"线上已有且内容不同"的 ⇒ 新增皮肤永远进不了清单：
         # review 报「与线上不同 0 张」、swap-in 报「清单为空」，用户跑完更新却什么都没有。
         todo = sorted(set(new_only) | set(chg))
+        if stale_ignored > 0:
+            lines.append(f'已忽略临时区非本轮残留 {stale_ignored} 张')
+        if older_blocked:
+            older_blocked.sort()
+            lines.append(f'⚠️ 拦截 {len(older_blocked)} 张比正式区更旧的临时区残留，防倒车覆盖：'
+                         f'{", ".join(older_blocked[:5])}')
         open(os.path.join(WORK, 'changed_paintings.txt'), 'w', encoding='utf-8') \
             .write('\n'.join(todo))
         open(os.path.join(WORK, 'new_paintings.txt'), 'w', encoding='utf-8') \
@@ -1466,6 +1486,19 @@ def st_swapin(approved):
     if not os.path.isfile(lst) or not open(lst, encoding='utf-8').read().strip():
         return verdict('swap-in', True, '没有待换入的立绘（清单为空）')
     stems = [l.strip() for l in open(lst, encoding='utf-8') if l.strip()]
+    p_new = os.path.join(WORK, 'Paintings_v2')
+    live_p = os.path.join(OUT, 'Paintings_v2')
+    older_refused = [
+        s for s in stems
+        if os.path.isfile(os.path.join(p_new, s + '.png'))
+        and os.path.isfile(os.path.join(live_p, s + '.png'))
+        and os.path.getmtime(os.path.join(p_new, s + '.png'))
+            < os.path.getmtime(os.path.join(live_p, s + '.png')) - 1.0
+    ]
+    if older_refused:
+        return verdict('swap-in', False,
+                       f'拒绝换入：{len(older_refused)} 张临时区立绘比正式区更旧'
+                       f'（{", ".join(older_refused[:5])}），请清理临时区旧图并重跑 review')
     hl = [l for l in open(os.path.join(WORK, 'hardlinks.txt'), encoding='utf-8') if l.strip()]
     bak = os.path.join(OUT, '_OLD_bak', f'pipeline_{time.strftime("%Y%m%d_%H%M")}')
     argv = [PY, 'scripts/diag/painting_swap_in.py', '--list', lst,
@@ -1613,7 +1646,7 @@ STAGES = [
     Stage('cg', 'Spine 全屏 CG 导出', 'live', lambda a, f: st_cg(f, a),
           '必须读到「完成N 跳过N 失败N」且失败=0',
           step=3, writes='Output/Spine_v2（先换入本轮 Spine，带备份）+ Output/gallery_v2/index.js + Output/CG_v2', rate=1.3, unit='张'),
-    Stage('review', '出改前|改后总表 + 硬链扫描', 'read', lambda a, f: st_review(),
+    Stage('review', '出改前|改后总表 + 硬链扫描', 'read', lambda a, f: st_review(f),
           '只出表；看图是人工',
           step=4, writes='.diag/pipeline/*.png 对照表 + 两份清单'),
     Stage('swap-in', '备份换入 Paintings_v2', 'live', lambda a, f: st_swapin(a),

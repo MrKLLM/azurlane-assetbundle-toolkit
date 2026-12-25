@@ -866,6 +866,78 @@ def t_panel_gauge_progress():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_review_and_swapin_block_stale_paintings():
+    """review 与 swap-in 必须双重拦截临时区陈年残留，防倒车覆盖正式区。"""
+    print('\n[21] review/swap-in：增量范围过滤 + 禁旧暂存覆盖新正式区')
+    def body(d):
+        real_out, real_ab, real_run, real_scope = up.OUT, up.AB, up.run, up.scope_state
+        real_main = up.is_main_painting
+        out_dir = os.path.join(d, 'out')
+        ab_dir = os.path.join(d, 'ab')
+        p_new = os.path.join(d, 'Paintings_v2')
+        p_live = os.path.join(out_dir, 'Paintings_v2')
+        os.makedirs(p_new, exist_ok=True)
+        os.makedirs(p_live, exist_ok=True)
+        os.makedirs(os.path.join(ab_dir, 'painting'), exist_ok=True)
+        os.makedirs(os.path.join(out_dir, 'gallery_v2'), exist_ok=True)
+        for name in ('new_skin', 'stale_old_n', 'fixed_n', 'fresh_edit'):
+            open(os.path.join(ab_dir, 'painting', name), 'wb').write(b'b')
+        now = time.time()
+        def _put(path, data, mtime):
+            open(path, 'wb').write(data)
+            os.utime(path, (mtime, mtime))
+
+        # 1) 新增：只在临时区有
+        _put(os.path.join(p_new, 'new_skin.png'), b'new-art', now)
+        # 2) 非本轮陈年残留：与正式区不同且不在本轮 scope
+        _put(os.path.join(p_new, 'stale_old_n.png'), b'old-faceless', now - 7200)
+        _put(os.path.join(p_live, 'stale_old_n.png'), b'fixed-face', now - 60)
+        # 3) 即使 --full，临时区比正式区更旧也必须拦
+        _put(os.path.join(p_new, 'fixed_n.png'), b'older-stale', now - 3600)
+        _put(os.path.join(p_live, 'fixed_n.png'), b'newer-fixed', now)
+        # 4) 正向对照：临时区比正式区更新且内容不同 => 允许进清单
+        _put(os.path.join(p_new, 'fresh_edit.png'), b'fresh-new', now + 10)
+        _put(os.path.join(p_live, 'fresh_edit.png'), b'old-live', now - 10)
+
+        calls = []
+        def _fake_run(argv, **kw):
+            calls.append(list(argv))
+            return 0, '', ''
+
+        up.OUT, up.AB, up.run = out_dir, ab_dir, _fake_run
+        up.is_main_painting = lambda s: True
+        try:
+            # A. 增量范围过滤：scope 只含 new_skin
+            up.scope_state = lambda full, fp=None: ('ok', ['AssetBundles/painting/new_skin'])
+            ok_inc = up.st_review(False)
+            lst = [l.strip() for l in open(os.path.join(d, 'changed_paintings.txt'), encoding='utf-8') if l.strip()]
+            det_inc = up.RESULTS['review']['detail']
+            ck('增量 review 只收录本轮 scope 内的 new_skin', lst == ['new_skin'], f'lst={lst}')
+            ck('增量 review 说明忽略非本轮残留数', ok_inc and '已忽略临时区非本轮残留 3 张' in det_inc, det_inc)
+
+            # B. --full 模式下 mtime 护栏仍拦下 fixed_n / stale_old_n，但放行正向对照 fresh_edit
+            ok_full = up.st_review(True)
+            lst_f = [l.strip() for l in open(os.path.join(d, 'changed_paintings.txt'), encoding='utf-8') if l.strip()]
+            det_full = up.RESULTS['review']['detail']
+            ck('--full 拦截比正式区更旧的残留，同时放行更新的 fresh_edit',
+               ok_full and lst_f == ['fresh_edit', 'new_skin'] and '拦截 2 张比正式区更旧' in det_full,
+               f'lst={lst_f} det={det_full}')
+
+            # C. swap-in 纵深防御：手工塞入 fixed_n 也必须拒绝且不调用 painting_swap_in.py
+            calls.clear()
+            open(os.path.join(d, 'changed_paintings.txt'), 'w', encoding='utf-8').write('fixed_n\n')
+            open(os.path.join(d, 'hardlinks.txt'), 'w', encoding='utf-8').write('')
+            ok_sw = up.st_swapin({'swap-in'})
+            det_sw = up.RESULTS['swap-in']['detail']
+            ck('swap-in 拒绝换入比正式区更旧的临时区立绘且不调用子脚本',
+               ok_sw is False and '拒绝换入' in det_sw and not calls,
+               f'ok={ok_sw} det={det_sw} calls={calls}')
+        finally:
+            up.OUT, up.AB, up.run, up.scope_state = real_out, real_ab, real_run, real_scope
+            up.is_main_painting = real_main
+    tmp_work(body)
+
+
 def main():
     t_stems()
     t_no_scope()
@@ -888,6 +960,7 @@ def main():
     t_pull_diff_failure_resume()
     t_panel_newround_clears_round_artifacts()
     t_panel_gauge_progress()
+    t_review_and_swapin_block_stale_paintings()
     print('\n' + ('[FAIL] ' + '；'.join(FAIL) if FAIL else '[PASS] 签字门与增量范围闸门全绿'))
     return 1 if FAIL else 0
 
