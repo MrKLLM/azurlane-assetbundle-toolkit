@@ -2692,6 +2692,428 @@ body.calm #liveBox .lv-main::after,body.calm #liveBox .lpf-btn::after,body.calm 
   #liveBox .lpf-btn::after,#mainNow .link2::after{transition:none!important}
 }
 body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
+
+/* ══════════════════════════════════════════════════════════════════════
+   2026-12-25 · 碧蓝航线 · 精致星海破浪进度卡（Observatory Naval Voyage）
+   纯星海蓝金磨砂外框 + 双层视差流畅 SVG 波浪 + 现代驱逐舰剪影 + 6px 分段胶囊总条。
+   保留全部既有 DOM ID / 探针契约（#gFill/#vFill/#vBoat/#vHint/#vTail/#vAge/#gSt）。
+   ══════════════════════════════════════════════════════════════════════ */
+@keyframes navPulse{
+  0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}
+  50%{transform:scale(1.12);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 0%,transparent)}
+}
+@keyframes navWaveBack{from{transform:translate3d(0,0,0)}to{transform:translate3d(-96px,0,0)}}
+@keyframes navWaveFront{from{transform:translate3d(0,0,0)}to{transform:translate3d(-68px,0,0)}}
+@keyframes navShip{
+  0%,100%{transform:translate3d(0,0,0) rotate(-1.2deg)}
+  35%{transform:translate3d(0,-2px,0) rotate(1.1deg)}
+  70%{transform:translate3d(0,.8px,0) rotate(.2deg)}
+}
+@keyframes navShipIdle{
+  0%,100%{transform:translate3d(0,0,0) rotate(-.5deg)}
+  50%{transform:translate3d(0,-1.4px,0) rotate(.6deg)}
+}
+@keyframes navBeacon{0%,100%{opacity:1}50%{opacity:.42}}
+@keyframes navSpray{
+  0%,100%{opacity:.85;transform:scale(1) translateX(0)}
+  50%{opacity:.45;transform:scale(.92) translateX(-1px)}
+}
+@keyframes navTwinkle{0%,100%{opacity:.78}50%{opacity:.28}}
+@keyframes navSegPulse{0%,100%{opacity:.95}50%{opacity:.68}}
+@keyframes navShine{from{transform:translateX(-110%)}to{transform:translateX(130%)}}
+
+/* ── 卡片外框：纯星海蓝金磨砂（移除粗左蓝边与重复四色彩虹顶线） ── */
+.gauge{
+  margin:16px 0 22px!important;
+  padding:15px 18px 14px!important;
+  gap:11px!important;
+  border-radius:18px!important;
+  border:1px solid rgba(27,77,156,.20)!important;
+  border-left:1px solid rgba(27,77,156,.20)!important;
+  background:linear-gradient(155deg,rgba(255,255,255,.88),rgba(235,243,253,.80))!important;
+  backdrop-filter:blur(18px) saturate(145%)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(145%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 14px 32px -18px rgba(15,35,75,.20)!important;
+  color:var(--ink-2)!important;
+  font-family:var(--font-ui)!important;
+}
+body.night .gauge{
+  border:1px solid rgba(124,196,250,.22)!important;
+  border-left:1px solid rgba(124,196,250,.22)!important;
+  background:linear-gradient(155deg,rgba(13,24,46,.82),rgba(8,15,31,.88))!important;
+  box-shadow:inset 0 1px 0 rgba(190,224,255,.16),0 18px 38px -14px rgba(0,4,16,.66)!important;
+}
+/* 覆盖上方 Gemini 四色流光条，改为静态精致星光细线 */
+.gauge.on::after{
+  content:'';position:absolute!important;left:0!important;right:0!important;top:0!important;
+  height:1px!important;pointer-events:none!important;animation:none!important;
+  background:linear-gradient(90deg,transparent 3%,color-mix(in srgb,var(--accent) 68%,transparent) 28%,
+    color-mix(in srgb,var(--star-gold) 78%,transparent) 52%,
+    color-mix(in srgb,var(--accent) 68%,transparent) 76%,transparent 97%)!important;
+}
+
+/* ── 顶栏指标分组 ── */
+.gauge .g-head{
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:8px 16px;
+}
+.gauge .g-id{display:flex;align-items:center;gap:9px;min-width:0;flex:1 1 auto}
+.gauge .gdot{
+  width:7px!important;height:7px!important;border-radius:50%!important;
+  background:var(--accent)!important;flex:0 0 auto!important;
+  animation:navPulse 2.2s ease-in-out infinite!important;
+}
+body.night .gauge .gdot{background:#7CC4FA!important}
+.gauge .g-pill{
+  display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+  padding:3px 9px;border-radius:999px;
+  font:500 11px/1.2 var(--font-mono);font-variant-numeric:tabular-nums;
+  background:color-mix(in srgb,var(--accent) 10%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 22%,transparent);
+  color:var(--ink-2);
+}
+body.night .gauge .g-pill{
+  background:rgba(124,196,250,.11);border-color:rgba(124,196,250,.24);color:#BFD8F8;
+}
+.gauge .g-pill b{color:var(--accent)!important;font-weight:600!important}
+body.night .gauge .g-pill b{color:#B8E0FF!important}
+.gauge .gnote{
+  display:inline-flex;align-items:center;
+  padding:2px 7px;border-radius:999px;
+  font:500 10.5px/1.2 var(--font-mono);
+  background:color-mix(in srgb,var(--star-gold) 14%,transparent);
+  border:1px solid color-mix(in srgb,var(--star-gold) 28%,transparent);
+  color:var(--star-gold)!important;
+}
+.gauge .gst{
+  font:600 13px/1.3 var(--font-ui)!important;
+  color:var(--ink)!important;letter-spacing:.01em;
+  max-width:30ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.gauge .g-metrics{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;
+  font:400 11px/1.2 var(--font-mono);font-variant-numeric:tabular-nums;
+  color:var(--ink-3);
+}
+.gauge .g-stat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.gauge .g-stat b{color:var(--ink)!important;font-weight:600!important}
+.gauge .g-stat.is-eta b{color:var(--accent)!important}
+body.night .gauge .g-stat.is-eta b{color:#F3D38A!important}
+.gauge .g-msep{width:1px;height:11px;background:var(--rule);flex:0 0 auto}
+
+/* ── 中部星海破浪航行轨道（58px 均衡精致） ── */
+.gauge .voyage{display:flex;flex-direction:column;gap:8px}
+.gauge .v-track{
+  position:relative;height:58px!important;border-radius:12px!important;
+  overflow:hidden!important;
+  border:1px solid rgba(27,77,156,.22)!important;
+  background:
+    radial-gradient(ellipse 68% 90% at 50% 62%,rgba(255,255,255,.55) 0%,transparent 72%),
+    linear-gradient(180deg,#d8e9fb 0%,#edf5ff 50%,#cde2fa 53%,#b4d3f6 100%)!important;
+  box-shadow:inset 0 1px 4px rgba(15,35,75,.09),inset 0 -1px 0 rgba(255,255,255,.6)!important;
+}
+body.night .gauge .v-track{
+  border:1px solid rgba(124,196,250,.22)!important;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 56%,rgba(56,128,220,.22) 0%,transparent 70%),
+    linear-gradient(180deg,#050d20 0%,#091a38 49%,#0f2954 53%,#081731 100%)!important;
+  box-shadow:inset 0 2px 8px rgba(0,4,14,.52),inset 0 -1px 0 rgba(124,196,250,.14)!important;
+}
+/* 海平线细光与航程刻度 */
+.gauge .v-horizon{
+  position:absolute;left:0;right:0;top:52%;height:1px;pointer-events:none;z-index:1;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.72) 22%,rgba(124,196,250,.55) 50%,rgba(255,255,255,.72) 78%,transparent);
+  opacity:.72;
+}
+body.night .gauge .v-horizon{
+  background:linear-gradient(90deg,transparent,rgba(124,196,250,.35) 20%,rgba(243,211,138,.45) 50%,rgba(124,196,250,.35) 80%,transparent);
+  opacity:.85;
+}
+.gauge .v-scale{
+  position:absolute;left:0;right:0;top:52%;height:6px;transform:translateY(-50%);
+  pointer-events:none;z-index:1;opacity:.22;
+  background:repeating-linear-gradient(90deg,
+    transparent 0,transparent calc(10% - 1px),
+    currentColor calc(10% - 1px),currentColor 10%);
+  color:#1B4D9C;
+}
+body.night .gauge .v-scale{color:#9AD0FF;opacity:.20}
+/* 稀疏微闪星点（日间极淡高光，夜间清晰星尘） */
+.gauge .v-sky{
+  position:absolute;left:0;right:0;top:0;height:52%;pointer-events:none;z-index:1;
+  background-image:
+    radial-gradient(1px 1px at 8% 36%,rgba(255,255,255,.9) 50%,transparent 100%),
+    radial-gradient(1.2px 1.2px at 18% 64%,rgba(255,255,255,.85) 50%,transparent 100%),
+    radial-gradient(1px 1px at 29% 28%,rgba(186,224,255,.9) 50%,transparent 100%),
+    radial-gradient(1.5px 1.5px at 42% 48%,rgba(243,211,138,.95) 50%,transparent 100%),
+    radial-gradient(1px 1px at 56% 24%,rgba(255,255,255,.9) 50%,transparent 100%),
+    radial-gradient(1.3px 1.3px at 67% 62%,rgba(186,224,255,.85) 50%,transparent 100%),
+    radial-gradient(1px 1px at 78% 34%,rgba(243,211,138,.9) 50%,transparent 100%),
+    radial-gradient(1.2px 1.2px at 89% 54%,rgba(255,255,255,.85) 50%,transparent 100%),
+    radial-gradient(1px 1px at 95% 26%,rgba(186,224,255,.9) 50%,transparent 100%);
+  opacity:.18;animation:navTwinkle 4.8s ease-in-out infinite;
+}
+body.night .gauge .v-sky{opacity:.82}
+
+/* 渐进发光海流尾迹（右侧柔化消散，避免硬竖线切过舰体） */
+.gauge .v-fill{
+  position:absolute;left:0;top:0;bottom:0;width:0;z-index:1;
+  overflow:hidden;pointer-events:none;
+  transition:width .48s cubic-bezier(.22,1,.36,1)!important;
+  background:linear-gradient(90deg,
+    rgba(27,77,156,.05) 0%,
+    rgba(35,112,214,.16) 62%,
+    rgba(56,154,244,.24) 88%,
+    rgba(56,154,244,.04) 100%)!important;
+  border-right:0!important;
+}
+body.night .gauge .v-fill{
+  background:linear-gradient(90deg,
+    rgba(34,104,196,.06) 0%,
+    rgba(64,158,244,.18) 60%,
+    rgba(124,196,250,.28) 86%,
+    rgba(124,196,250,.04) 100%)!important;
+  border-right:0!important;
+}
+/* 水线白色/青蓝泡沫尾迹 */
+.gauge .v-fill::before{
+  content:'';position:absolute;left:0;right:6px;bottom:13px;height:3px;
+  border-radius:999px;
+  background:linear-gradient(90deg,
+    transparent 0%,
+    rgba(255,255,255,.12) 35%,
+    rgba(255,255,255,.60) 80%,
+    rgba(255,255,255,.10) 100%);
+  filter:blur(.35px);
+}
+body.night .gauge .v-fill::before{
+  background:linear-gradient(90deg,
+    transparent 0%,
+    rgba(124,196,250,.12) 30%,
+    rgba(154,218,255,.62) 78%,
+    rgba(235,248,255,.10) 100%);
+  box-shadow:0 0 8px rgba(124,196,250,.42);
+}
+.gauge .v-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.26),transparent);
+  transform:translateX(-110%);animation:navShine 3.2s linear infinite!important;
+}
+body.night .gauge .v-fill::after{
+  background:linear-gradient(90deg,transparent,rgba(186,228,255,.18),transparent);
+}
+
+/* 双层视差流畅正弦 SVG 波浪：后浪在舰后 (z:2)，前浪轻覆水线 (z:4) */
+.gauge .v-waves{display:contents}
+.gauge .v-waves i{
+  position:absolute!important;left:0!important;right:auto!important;bottom:0!important;
+  top:auto!important;width:calc(100% + 192px)!important;
+  pointer-events:none!important;background-repeat:repeat-x!important;
+  will-change:transform;opacity:1!important;
+}
+.gauge .v-waves i.wv-back{
+  z-index:2;height:26px!important;bottom:1px!important;
+  background-size:96px 26px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='26' viewBox='0 0 96 26'%3E%3Cpath d='M0 13 C16 4,32 4,48 13 C64 22,80 22,96 13 L96 26 L0 26 Z' fill='rgba(27,77,156,0.16)'/%3E%3Cpath d='M0 13 C16 4,32 4,48 13 C64 22,80 22,96 13' fill='none' stroke='rgba(255,255,255,0.68)' stroke-width='1.3'/%3E%3C/svg%3E")!important;
+  animation:navWaveBack 7.6s linear infinite!important;
+}
+.gauge .v-waves i.wv-front{
+  z-index:4;height:18px!important;bottom:-1px!important;
+  background-size:68px 18px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='18' viewBox='0 0 68 18'%3E%3Cpath d='M0 9 C11.3 2,22.7 2,34 9 C45.3 16,56.7 16,68 9 L68 18 L0 18 Z' fill='rgba(27,77,156,0.28)'/%3E%3Cpath d='M0 9 C11.3 2,22.7 2,34 9 C45.3 16,56.7 16,68 9' fill='none' stroke='rgba(255,255,255,0.85)' stroke-width='1.2'/%3E%3C/svg%3E")!important;
+  animation:navWaveFront 4.8s linear infinite!important;
+}
+body.night .gauge .v-waves i.wv-back{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='26' viewBox='0 0 96 26'%3E%3Cpath d='M0 13 C16 4,32 4,48 13 C64 22,80 22,96 13 L96 26 L0 26 Z' fill='rgba(24,84,164,0.42)'/%3E%3Cpath d='M0 13 C16 4,32 4,48 13 C64 22,80 22,96 13' fill='none' stroke='rgba(124,196,250,0.42)' stroke-width='1.2'/%3E%3C/svg%3E")!important;
+}
+body.night .gauge .v-waves i.wv-front{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='18' viewBox='0 0 68 18'%3E%3Cpath d='M0 9 C11.3 2,22.7 2,34 9 C45.3 16,56.7 16,68 9 L68 18 L0 18 Z' fill='rgba(12,42,92,0.72)'/%3E%3Cpath d='M0 9 C11.3 2,22.7 2,34 9 C45.3 16,56.7 16,68 9' fill='none' stroke='rgba(154,218,255,0.68)' stroke-width='1.25'/%3E%3C/svg%3E")!important;
+}
+
+/* ── 现代碧蓝舰艇剪影（驱逐舰 / 巡洋舰） ── */
+.gauge .v-boat{
+  position:absolute!important;bottom:10px!important;left:6px;z-index:3!important;
+  width:68px!important;height:34px!important;
+  transform-origin:52% 82%;
+  transition:left .48s cubic-bezier(.22,1,.36,1)!important;
+  animation:navShip 3.2s ease-in-out infinite!important;
+  filter:drop-shadow(0 3px 6px rgba(15,27,51,.22));
+  pointer-events:none!important;
+}
+body.night .gauge .v-boat{
+  filter:drop-shadow(0 2px 10px rgba(124,196,250,.32));
+}
+.gauge .v-boat.idle{animation:navShipIdle 3.8s ease-in-out infinite!important}
+.gauge .v-boat svg{width:100%;height:100%;overflow:visible;display:block}
+.gauge .v-boat .hull{fill:#1E365C}
+.gauge .v-boat .hull-hi{fill:#3C659C}
+.gauge .v-boat .waterline{stroke:#68B8FA;stroke-width:1.1;opacity:.85}
+.gauge .v-boat .bridge{fill:#264470}
+.gauge .v-boat .bridge-hi{fill:#5080BF}
+.gauge .v-boat .bridge-win{fill:#F3D38A}
+.gauge .v-boat .turret{fill:#1A2F52;stroke:#4B76AD;stroke-width:.55}
+.gauge .v-boat .barrel{stroke:#243E68;stroke-width:1.25;stroke-linecap:round}
+.gauge .v-boat .mast{stroke:#2C4D7D;stroke-width:1.15;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.gauge .v-boat .nav-light{fill:#D99A2B;animation:navBeacon 1.8s ease-in-out infinite}
+.gauge .v-boat .bow-spray{fill:none;stroke:#FFFFFF;stroke-width:1.4;stroke-linecap:round;opacity:.85;
+  animation:navSpray 1.4s ease-in-out infinite}
+.gauge .v-boat.idle .bow-spray{opacity:.22;animation:none}
+body.night .gauge .v-boat .hull{fill:#DCEBFB}
+body.night .gauge .v-boat .hull-hi{fill:#9ACCF8}
+body.night .gauge .v-boat .waterline{stroke:#7CC4FA;opacity:.95}
+body.night .gauge .v-boat .bridge{fill:#EAF4FF}
+body.night .gauge .v-boat .bridge-hi{fill:#7CC4FA}
+body.night .gauge .v-boat .bridge-win{fill:#0A1B38}
+body.night .gauge .v-boat .turret{fill:#CFE5FA;stroke:#0B1E3D}
+body.night .gauge .v-boat .barrel{stroke:#EAF4FF}
+body.night .gauge .v-boat .mast{stroke:#CFE5FA}
+body.night .gauge .v-boat .nav-light{fill:#F3D38A}
+body.night .gauge .v-boat .bow-spray{stroke:#D8F0FF}
+
+/* 轨道右上角真实百分比微标（仅 unit_total > 0 时显示） */
+.gauge .v-pct{
+  position:absolute;top:6px;right:9px;z-index:6;
+  padding:2px 8px;border-radius:999px;
+  font:600 10.5px/1.3 var(--font-mono);font-variant-numeric:tabular-nums;
+  color:var(--accent);
+  background:rgba(255,255,255,.78);
+  border:1px solid rgba(27,77,156,.20);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  pointer-events:none;
+}
+body.night .gauge .v-pct{
+  color:#E6F4FF;
+  background:rgba(8,20,42,.66);
+  border-color:rgba(124,196,250,.28);
+}
+.gauge .v-pct:empty,.gauge .v-pct[hidden]{display:none!important}
+
+/* ── 提示行 & 实时日志尾行条 ── */
+.gauge .v-hint{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:12px!important;
+  font:400 12px/1.4 var(--font-ui)!important;
+  color:var(--ink-3)!important;
+}
+.gauge .v-hint b{
+  color:var(--ink)!important;font-weight:600!important;letter-spacing:.01em!important;
+}
+.gauge .gun{
+  font:500 11.5px/1.3 var(--font-mono)!important;font-variant-numeric:tabular-nums;
+  color:var(--accent)!important;
+}
+body.night .gauge .gun{color:#9FD3FC!important}
+.gauge .v-tail{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:12px!important;min-height:0!important;
+  padding:5px 10px;border-radius:8px;
+  background:rgba(27,77,156,.055);
+  border:1px solid rgba(27,77,156,.10);
+  font:400 11px/1.4 var(--font-mono)!important;
+  color:var(--ink-3)!important;
+}
+body.night .gauge .v-tail{
+  background:rgba(4,10,24,.48);
+  border-color:rgba(124,196,250,.12);
+  color:#8DA5C9!important;
+}
+.gauge .v-tail.is-empty{display:none!important}
+.gauge .v-tail #vTail{max-width:78%!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gauge .v-tail #vAge{
+  flex:0 0 auto;font-size:10.5px;color:var(--ink-3);
+}
+body.night .gauge .v-tail #vAge{color:#7CC4FA}
+
+/* ── 底部「本轮」6px 分段胶囊总进度条 ── */
+.gauge .v-overall{
+  display:flex!important;align-items:center!important;gap:10px!important;
+  padding-top:2px;
+}
+.gauge .v-olabel{
+  font:500 11px/1 var(--font-ui)!important;letter-spacing:.04em!important;
+  color:var(--ink-3)!important;flex:0 0 auto!important;
+}
+.gauge .gbar{
+  position:relative!important;flex:1 1 auto!important;
+  height:7px!important;border-radius:999px!important;
+  background:transparent!important;border:0!important;overflow:visible!important;
+}
+/* 探针兼容隐藏层：保留 #gFill width 持续更新，视觉由下方分段胶囊接管 */
+.gauge .gbar i#gFill.gfill-compat{
+  position:absolute!important;left:0!important;top:0!important;height:1px!important;
+  opacity:0!important;pointer-events:none!important;background:transparent!important;
+}
+.gauge .gbar u.gsegs{
+  position:relative!important;inset:auto!important;
+  display:flex!important;gap:4px!important;width:100%!important;height:7px!important;
+  pointer-events:auto!important;
+}
+.gauge .gbar u.gsegs s.gseg{
+  position:relative!important;flex:1 1 0!important;height:100%!important;
+  border-right:0!important;border-radius:999px!important;overflow:hidden!important;
+  text-decoration:none!important;cursor:help;
+  background:rgba(27,77,156,.12)!important;
+  transition:transform .16s ease,box-shadow .16s ease!important;
+}
+body.night .gauge .gbar u.gsegs s.gseg{background:rgba(124,196,250,.12)!important}
+.gauge .gbar u.gsegs s.gseg:hover{transform:scaleY(1.35)}
+.gauge .gbar u.gsegs s.gseg em{
+  display:block;height:100%;width:0%;border-radius:inherit;
+  font-style:normal;transition:width .42s cubic-bezier(.22,1,.36,1);
+}
+.gauge .gbar u.gsegs s.gseg.is-done em{
+  width:100%!important;
+  background:linear-gradient(90deg,#1B4D9C,#2E7BE0)!important;
+}
+body.night .gauge .gbar u.gsegs s.gseg.is-done em{
+  background:linear-gradient(90deg,#3A8AE8,#7CC4FA)!important;
+}
+.gauge .gbar u.gsegs s.gseg.is-run{
+  background:rgba(27,77,156,.18)!important;
+  box-shadow:0 0 0 1px rgba(27,77,156,.26),0 0 10px rgba(46,123,224,.32)!important;
+}
+body.night .gauge .gbar u.gsegs s.gseg.is-run{
+  background:rgba(124,196,250,.18)!important;
+  box-shadow:0 0 0 1px rgba(124,196,250,.40),0 0 10px rgba(124,196,250,.38)!important;
+}
+.gauge .gbar u.gsegs s.gseg.is-run em{
+  background:linear-gradient(90deg,#2E7BE0,#D9A63B)!important;
+  animation:navSegPulse 1.8s ease-in-out infinite;
+}
+body.night .gauge .gbar u.gsegs s.gseg.is-run em{
+  background:linear-gradient(90deg,#7CC4FA,#F3D38A)!important;
+}
+.gauge .gbar u.gsegs s.gseg.is-skip{
+  background:repeating-linear-gradient(-45deg,
+    rgba(158,114,39,.18) 0 4px,rgba(158,114,39,.05) 4px 8px)!important;
+}
+body.night .gauge .gbar u.gsegs s.gseg.is-skip{
+  background:repeating-linear-gradient(-45deg,
+    rgba(243,211,138,.22) 0 4px,rgba(243,211,138,.06) 4px 8px)!important;
+}
+
+/* ── calm / reduced-motion 全停降级 ── */
+body.calm .gauge .gdot,
+body.calm .gauge .v-sky,
+body.calm .gauge .v-waves i,
+body.calm .gauge .v-fill::after,
+body.calm .gauge .v-boat,
+body.calm .gauge .v-boat .nav-light,
+body.calm .gauge .v-boat .bow-spray,
+body.calm .gauge .gbar u.gsegs s.gseg.is-run em{
+  animation:none!important;
+}
+body.calm .gauge .v-fill,
+body.calm .gauge .v-boat,
+body.calm .gauge .gbar u.gsegs s.gseg em{
+  transition:none!important;
+}
+@media (prefers-reduced-motion:reduce){
+  .gauge .gdot,.gauge .v-sky,.gauge .v-waves i,.gauge .v-fill::after,
+  .gauge .v-boat,.gauge .v-boat .nav-light,.gauge .v-boat .bow-spray,
+  .gauge .gbar u.gsegs s.gseg.is-run em{animation:none!important}
+  .gauge .v-fill,.gauge .v-boat,.gauge .gbar u.gsegs s.gseg em{transition:none!important}
+}
 </style></head><body>
 <dialog id="assetPreview" aria-labelledby="previewTitle">
   <form method="dialog" style="float:right"><button class="ghost">关闭</button></form>
@@ -3997,25 +4419,55 @@ function gaugeTick(){
         frac = has ? Math.min(1, Math.max(0, G.unit_done/G.unit_total)) : 0;
   if(u) u.textContent = has ? (G.unit_done+' / '+G.unit_total) : '';
   if(f) f.style.width = (G.total ? Math.min(100, (G.done+frac)/G.total*100) : 0).toFixed(1)+'%';
-  /* 航行条只画**本阶段**：有 a/b 才推进，没有就置空让浪/船起伏。
-     阶段切换时 gaugeSet 重建骨架，这里自然从 0 重新填满。 */
-  const vf=$('#vFill'), vb=$('#vBoat'), vh=$('#vHint');
-  /* 有 a/b 按 a/b；没有就按**终端真实输出行数**推进（单调增、渐近封顶），
-     让不打 a/b 的阶段也有推进感，而不是阶段级 2/9 半天不动像卡死。 */
+  /* 航行条只画**本阶段**：有 a/b 按 a/b；没有就按终端真实输出行数渐近推进。 */
+  const vf=$('#vFill'), vb=$('#vBoat'), vh=$('#vHint'), vp=$('#vPct');
   const act = (G.stage_lines>0) ? (1-Math.exp(-G.stage_lines/45)) : 0;
   const vpct = has ? Math.min(100, Math.max(0, G.unit_done/G.unit_total*100))
                    : Math.min(96, act*100);
   if(vf) vf.style.width = vpct.toFixed(1)+'%';
   if(vb){
-    vb.style.left='clamp(0px, calc('+vpct.toFixed(1)+'% - 16px), calc(100% - 36px))';
+    vb.style.left='clamp(6px, calc('+vpct.toFixed(1)+'% - 46px), calc(100% - 70px))';
     vb.classList.toggle('idle', !has && vpct<1);
+  }
+  if(vp){
+    if(has){ vp.textContent=vpct.toFixed(1)+'%'; vp.hidden=false; }
+    else{ vp.textContent=''; vp.hidden=true; }
   }
   if(vh) vh.textContent=voyageHint(G);
   const gst=$('#gSt'); if(gst) gst.textContent=gaugeStageName(G);
+  /* 底部 6px 分段胶囊：已完成 / 进行中 / 已跳过 / 未开始四态，悬浮看中文阶段名 */
+  const segWrap=$('#gSegs');
+  if(segWrap){
+    const doneSet=new Set(Array.isArray(G.done_keys)?G.done_keys:[]);
+    const skipSet=new Set(Array.isArray(G.skipped_keys)?G.skipped_keys:[]);
+    const hasKeys=Array.isArray(G.scope_keys)&&G.scope_keys.length>0;
+    const doneN=G.done||0;
+    segWrap.querySelectorAll('s.gseg').forEach((seg,idx)=>{
+      const k=seg.dataset.k||'';
+      const label=k?stageHuman(k):('第 '+(idx+1)+' 阶段');
+      let st='wait', emW=0, stTx='未开始';
+      if(k && skipSet.has(k)){ st='skip'; emW=0; stTx='已跳过'; }
+      else if(k && doneSet.has(k)){ st='done'; emW=100; stTx='已完成'; }
+      else if(k && G.stage && k===G.stage){
+        st='run'; emW=has?Math.max(14,vpct):Math.max(20,vpct);
+        stTx=has?('进行中 ('+G.unit_done+'/'+G.unit_total+')'):'进行中';
+      }else if(!hasKeys || !doneSet.size){
+        if(idx<doneN){ st='done'; emW=100; stTx='已完成'; }
+        else if(idx===doneN && G.stage){ st='run'; emW=has?Math.max(14,vpct):Math.max(20,vpct); stTx='进行中'; }
+      }
+      seg.className='gseg is-'+st;
+      seg.title=label+' · '+stTx;
+      const em=seg.firstElementChild;
+      if(em) em.style.width=emW.toFixed(1)+'%';
+    });
+  }
   syncRunningCopy();
-  const vt=$('#vTail'), va=$('#vAge');
-  if(vt) vt.textContent=G.last_line||'';
-  if(va) va.textContent=(G.last_age==null?'':(G.last_age<2?'刚刚输出':G.last_age+'s 前输出'));
+  const vt=$('#vTail'), va=$('#vAge'), vtw=$('#vTailWrap');
+  const tailTx=G.last_line||'';
+  const ageTx=(G.last_age==null?'':(G.last_age<2?'刚刚输出':G.last_age+'s 前输出'));
+  if(vt) vt.textContent=tailTx;
+  if(va) va.textContent=ageTx;
+  if(vtw) vtw.classList.toggle('is-empty', !tailTx && !ageTx);
   /* 五步主页那条**每一步自己的进度条**：跑起来才推进（含本阶段内比例），
      没在跑时整行 display:none —— 静止帧逐像素相同的判据不受影响。 */
   const rl=$('#runline');
@@ -4050,38 +4502,65 @@ function gaugeSet(g){
           if(GT){ clearInterval(GT); GT=null; } return; }
   /* 骨架只在"结构变了"时重建：每 8 秒 innerHTML 一次会让脉冲重启、条宽从 0 重跑 transition，
      看着就是在闪。数字与宽度交给 gaugeTick 原地改。 */
-  const key=(g.total||0)+'|'+(g.stage||'')+'|'+(g.unit_total?1:0);
+  const scope=(Array.isArray(g.scope_keys)&&g.scope_keys.length)?g.scope_keys:[];
+  const key=(g.total||0)+'|'+(g.stage||'')+'|'+(g.unit_total?1:0)+'|'+scope.join(',');
   if(key!==GKEY){
     GKEY=key;
+    const segCount=scope.length||Math.max(1,g.total||0);
     let ticks='';
-    for(let i=0;i<Math.max(1,g.total||0);i++) ticks+='<s></s>';
+    for(let i=0;i<segCount;i++){
+      const sk=scope[i]||'';
+      ticks+='<s class="gseg is-wait" data-idx="'+i+'" data-k="'+esc(sk)+'"><em></em></s>';
+    }
     el.innerHTML=
-      '<div class="grow"><i class="gdot"></i>'+
-        '<span>阶段 <b>'+g.done+'/'+(g.total||'—')+'</b>'+
-          (g.skipped?' <span class="gnote">跳过 '+g.skipped+'</span>':'')+'</span>'+
-        '<span class="gst" id="gSt">'+esc(gaugeStageName(g))+'</span>'+
-        '<span class="gsep"></span>'+
-        '<span>已用 <b id="gEl">—</b></span>'+
-        '<span>内存 <b id="gMem">—</b></span>'+
-        '<span>剩余 <b id="gEta">—</b></span>'+
+      '<div class="g-head">'+
+        '<div class="g-id">'+
+          '<i class="gdot"></i>'+
+          '<span class="g-pill">阶段 <b>'+g.done+'/'+(g.total||'—')+'</b></span>'+
+          (g.skipped?'<span class="gnote">跳过 '+g.skipped+'</span>':'')+
+          '<span class="gst" id="gSt">'+esc(gaugeStageName(g))+'</span>'+
+        '</div>'+
+        '<div class="g-metrics">'+
+          '<span class="g-stat">已用 <b id="gEl">—</b></span>'+
+          '<span class="g-msep"></span>'+
+          '<span class="g-stat">内存 <b id="gMem">—</b></span>'+
+          '<span class="g-msep"></span>'+
+          '<span class="g-stat is-eta">剩余 <b id="gEta">—</b></span>'+
+        '</div>'+
       '</div>'+
-      /* 航行条：本阶段自己的水道。阶段一换，GKEY 变 → 骨架重建 → 水道置空重新填满；
-         小船跟着本阶段 a/b 往前走，没有 a/b 时只在浪里起伏，不拿旧值假装在动。 */
+      /* 航行条：本阶段自己的星海水道，现代驱逐舰剪影破浪前行；没有 a/b 时不造假百分比。 */
       '<div class="voyage">'+
         '<div class="v-track">'+
-          '<span class="v-waves"><i></i><i></i></span>'+
+          '<span class="v-sky" aria-hidden="true"></span>'+
+          '<span class="v-horizon" aria-hidden="true"></span>'+
+          '<span class="v-scale" aria-hidden="true"></span>'+
           '<i class="v-fill" id="vFill"></i>'+
+          '<span class="v-waves" aria-hidden="true"><i class="wv-back"></i><i class="wv-front"></i></span>'+
           '<span class="v-boat" id="vBoat" aria-hidden="true">'+
-            '<svg viewBox="0 0 48 36"><path class="hull" d="M6 24 L42 24 L36 32 L12 32 Z"/>'+
-            '<path class="mast" d="M24 24 L24 5"/><path class="sail" d="M24 6 L38 20 L24 20 Z"/>'+
-            '<path class="flag" d="M24 5 L31 8 L24 11 Z"/></svg>'+
+            '<svg viewBox="0 0 80 38" aria-hidden="true">'+
+              '<path class="bow-spray" d="M68 27 Q73 21 77 25 M66 25 Q71 19 74 21"/>'+
+              '<path class="hull" d="M6 27 L9 21 L24 21 L27 19 L55 19 L62 17 L72 19 L68 27 Z"/>'+
+              '<path class="hull-hi" d="M9 21 L24 21 L27 19 L55 19 L62 17 L72 19 L71 20.6 L61.5 18.8 L54.5 20.6 L27.5 20.6 L24.5 22.3 L9.5 22.3 Z"/>'+
+              '<line class="waterline" x1="7" y1="26.2" x2="68.5" y2="26.2"/>'+
+              '<path class="bridge" d="M27 19 L29 13 L35 13 L37 15 L44 15 L47 10 L51 10 L52 13 L56 13 L57 19 Z"/>'+
+              '<path class="bridge-hi" d="M29 13 L35 13 L37 15 L44 15 L47 10 L51 10 L51.4 11.4 L47.4 11.4 L44.6 16.2 L36.6 16.2 L34.6 14.3 L29.4 14.3 Z"/>'+
+              '<rect class="bridge-win" x="48" y="12.2" width="3.8" height="1.6" rx=".6"/>'+
+              '<rect class="bridge-win" x="39.2" y="16.4" width="3.2" height="1.3" rx=".5"/>'+
+              '<path class="mast" d="M46 10 L44.5 3.5 M44.5 3.5 L42.5 10 M41 6.2 L48.2 6.2 M33 13 L31.2 7.8 M28.6 8.8 L33.6 8.8"/>'+
+              '<circle class="nav-light" cx="44.5" cy="3.2" r="1.45"/>'+
+              '<rect class="turret" x="59" y="15.4" width="4.4" height="2.4" rx=".8"/>'+
+              '<line class="barrel" x1="63.4" y1="16.3" x2="69.2" y2="14.7"/>'+
+              '<rect class="turret" x="15" y="18.6" width="4.2" height="2.4" rx=".8"/>'+
+              '<line class="barrel" x1="15" y1="19.5" x2="9.4" y2="18.1"/>'+
+            '</svg>'+
           '</span>'+
+          '<span class="v-pct" id="vPct" hidden></span>'+
         '</div>'+
         '<div class="v-hint"><b id="vHint">—</b><span class="gun" id="gUn">—</span></div>'+
-        '<div class="v-tail"><span id="vTail"></span><span id="vAge"></span></div>'+
+        '<div class="v-tail is-empty" id="vTailWrap"><span id="vTail"></span><span id="vAge"></span></div>'+
       '</div>'+
-      '<div class="grow v-overall"><span class="v-olabel">本轮</span>'+
-        '<span class="gbar"><i id="gFill"></i><u>'+ticks+'</u></span></div>';
+      '<div class="v-overall"><span class="v-olabel">本轮</span>'+
+        '<span class="gbar"><i id="gFill" class="gfill-compat"></i><u id="gSegs" class="gsegs">'+ticks+'</u></span></div>';
   }
   el.classList.add('on');
   gaugeTick();
