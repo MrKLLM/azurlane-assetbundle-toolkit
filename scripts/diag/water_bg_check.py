@@ -107,6 +107,12 @@ def check_page(page, httpd_port, win):
             return r.get('result', {}).get('value')
 
         fails = []
+        # 在文档加载前清掉上一个被测页在同一 profile 里可能残留的站用背景
+        cmd('Page.enable')
+        cmd('Page.addScriptToEvaluateOnNewDocument',
+            {'source': "try{localStorage.removeItem('gallery.sitebg')}catch(e){}"})
+        cmd('Page.reload', {'ignoreCache': True})
+        time.sleep(0.6)
         # 等模块就绪（DOMContentLoaded 之后才建 canvas）
         st = None
         for _ in range(40):
@@ -144,29 +150,55 @@ def check_page(page, httpd_port, win):
             fails.append('② 划动后 strokes 没涨 ⇒ 指针没注进水场')
         if not st2['peak'] > 0:
             fails.append('② peak=0 ⇒ 场是平的，画不出东西')
-        # ③ 设站用背景：普通页让位（停循环 + 藏 canvas）；
-        #    音乐库（force-water）例外——它有自己的海图背景，水面要留在上面。
+        # ③a 设静态背景（bg/skin）：全站三页统一保留并叠加透明 WebGL 水波。
         force = bool(ev("document.body.classList.contains('force-water')"))
         ev("window.SiteBg&&SiteBg.set({url:'/probe-not-exist.png',kind:'bg',key:'probe',label:'probe'})")
+        time.sleep(0.5)
+        f_bg0 = json.loads(ev(STATS))['frames']
+        for i in range(10):
+            x = W * (0.20 + 0.60 * (i / 9.0))
+            y = H * 0.50
+            cmd('Input.dispatchMouseEvent',
+                {'type': 'mouseMoved', 'x': x, 'y': y, 'buttons': 0, 'pointerType': 'mouse'})
+            time.sleep(0.03)
+        time.sleep(0.5)
+        st3a = json.loads(ev(STATS))
+        disp3a = ev("(()=>{const c=document.querySelector('#bgfx canvas');"
+                    "return c?getComputedStyle(c).display:'none';})()")
+        site_set = bool(ev("!!(window.SiteBg&&SiteBg.get())"))
+        print(f'  设静态背景后: frames {f_bg0}→{st3a["frames"]} · peak={st3a["peak"]} '
+              f'· siteBg={st3a["siteBg"]} · force={force} · canvas display={disp3a}')
+        if not site_set:
+            fails.append('③a 静态背景没设成功（探针前置失败）')
+        if st3a['siteBg']:
+            fails.append('③a 静态背景下 siteBg 应为 false（全站统一叠加水波）')
+        if disp3a == 'none':
+            fails.append('③a 静态背景下 canvas 不该被藏（应叠加水波）')
+        if st3a['frames'] <= f_bg0 or not st3a['peak'] > 0:
+            fails.append('③a 静态背景下划动没起浪（frames/peak 未涨）')
+
+        # ③b 设动态背景（spine/live2d）：非 force-water 页必须停循环（siteBg=true、raf=false）；
+        #     canvas 显隐由 html.has-livebg CSS 契约保证（注：probe_spine 为假 key，site_bg_live.js
+        #     加载失败时会按设计自动摘掉 has-livebg 退回静态底，因此这里一并验 CSS 规则本身）。
+        ev("window.SiteBg&&SiteBg.set({kind:'spine',key:'probe_spine',label:'probe_spine'})")
         time.sleep(0.6)
         st3 = json.loads(ev(STATS))
-        disp = ev("(()=>{const c=document.querySelector('#bgfx canvas');"
-                  "return c?getComputedStyle(c).display:'none';})()")
-        site_set = bool(ev("!!(window.SiteBg&&SiteBg.get())"))
-        print(f'  设背景后: raf={st3["raf"]} · siteBg={st3["siteBg"]} · '
-              f'force={force} · canvas display={disp}')
-        if not site_set:
-            fails.append('③ 站用背景没设成功（探针前置失败）')
+        disp = ev("(()=>{document.documentElement.classList.add('has-livebg');"
+                  "const c=document.querySelector('#bgfx canvas');"
+                  "const d=c?getComputedStyle(c).display:'none';"
+                  "document.documentElement.classList.remove('has-livebg');return d;})()")
+        print(f'  设动态背景后: raf={st3["raf"]} · siteBg={st3["siteBg"]} · '
+              f'force={force} · has-livebg 下 canvas display={disp}')
         if force:
             if not st3['raf']:
-                fails.append('③ force-water 页设背景后水面不该停')
+                fails.append('③b force-water 页设动态背景后水面不该停')
             if disp == 'none':
-                fails.append('③ force-water 页设背景后 canvas 不该被藏')
+                fails.append('③b force-water 页设动态背景后 canvas 不该被藏')
         else:
             if st3['raf']:
-                fails.append('③ 设了站用背景但水面循环还在跑 ⇒ 白烧帧')
+                fails.append('③b 设了动态背景但水面循环还在跑 ⇒ 白烧帧')
             if disp != 'none':
-                fails.append(f'③ 设了站用背景但 canvas 没被藏（display={disp}）')
+                fails.append(f'③b has-livebg 下 canvas 没被藏（display={disp}）')
         # ④ 取消背景 ⇒ 循环自己回来。**优先走产品按钮**（有 #clearBg 的页），没有才回落 API ——
         #    直接调 SiteBg.clear() 验不到"按钮点了到底有没有用"这条。
         has_btn = bool(ev("!!document.getElementById('clearBg')"))
@@ -185,7 +217,7 @@ def check_page(page, httpd_port, win):
         # force-water 页水面从头到尾都没停；取消后理应处于"平静"的 raf=false，
         # 不能拿"已经停了"当失败。普通页才检查"停过的循环要自己回来"。
         if not force and not st4['raf']:
-            fails.append('④ 取消背景后水面没自己回来（老 bug：循环停在那不重启）')
+            fails.append('④ 取消动态背景后水面没自己回来（老 bug：循环停在那不重启）')
         if has_btn and not ev("document.getElementById('clearBg').disabled"):
             fails.append('⑤ 取消后「去掉背景图」按钮没置灰（会让人以为还能再点）')
         return fails or None

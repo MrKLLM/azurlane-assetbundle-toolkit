@@ -1,860 +1,694 @@
 /* ══════════════════════════════════════════════════════════════════════
-   音乐库 · 航海日志 / 海图皮肤（2026-10-23）
+   音乐库 · 澄澈冰海琉璃（2026-12-25）
 
-   这是 bgm.html 的最终视觉层：它叠在 theme.css 与页面基础布局之上，
-   只改「看起来是什么」，不改搜索 / 筛选 / 队列 / 播放逻辑。
-
-   为什么换掉拟态玻璃：
-     · 玻璃靠模糊与半透明，背后是动态立绘时文字永远在跟背景抢对比度；
-     · 本页有 575 行，曲目行不能挂 backdrop-filter（成本按盒子数算）。
-   新语言：海图纸、墨线、黄铜、朱砂。动态站用背景保留，但被一层
-   **纸色薄雾 + 经纬网**压住；内容落在纸片/账页上，不再靠玻璃。
-
-   ⚠️ 本文件不出现 backdrop-filter / blur；组件颜色全部走 --ch-* token。
-   ⚠️ 选择器统一带 body.chart，用来稳定压过 bgm.html 里的旧皮肤层。
+   视觉方向：
+     · 苹果 Liquid Glass（真实边缘折射 + 锐利双层镜面高光边）
+     · 荣耀 MagicOS（柔润通透内光晕 + 细微冰青棱镜边光）
+     · 框上光学水珠（#barDrops）+ 透明玻璃细管物理活水进度条（#tideCv）
+     · 591 条普通 .row 严格零 backdrop-filter，保证长列表 60fps 丝滑滚动
+     · 颜色全走 token，昼/夜两套主题同步切换且选中 chip 对比度均 ≥ 4.5:1
    ══════════════════════════════════════════════════════════════════════ */
 
 html[data-theme=light] body.chart{
-  --ch-deep:#c8d5d2;
-  --ch-paper:#f0e5cf;
-  --ch-paper-2:#e7d8bb;
-  --ch-paper-3:#dcc7a2;
-  --ch-ink:#24333b;
-  --ch-ink-2:#42565c;
-  --ch-ink-3:#5d6b6b;
-  --ch-rule:rgba(36,51,59,.16);
-  --ch-rule-2:rgba(36,51,59,.30);
-  --ch-sea:#3f6670;
-  --ch-sea-l:#d8e5e2;
-  --ch-brass:#8a5f2f;
-  --ch-brass-2:#b4864b;
-  --ch-red:#94443a;
-  --ch-red-l:#e8d0c8;
-  --ch-wash:rgba(242,233,214,.3);
-  --ch-bar:rgb(240,229,207);
-  --ch-shadow:0 18px 44px -30px rgba(20,38,45,.55);
-  --ch-hi:rgba(255,255,255,.42);
-  /* 浅色纸面上的水波改成墨绿，不用白泡沫（白浪在米色纸上等于看不见） */
-  --w-foam:#3e6d74; --w-glint:#7aa6a2; --w-deep:#2a4f5a;
-  --w-alpha:1; --w-gain:14; --w-foamth:.005;
+  --ch-deep:#d9ecf7;
+  --ch-paper:rgba(246,251,255,.72);
+  --ch-paper-2:rgba(232,245,253,.56);
+  --ch-paper-3:rgba(210,234,248,.66);
+  --ch-ink:#0c2233;
+  --ch-ink-2:#23455c;
+  --ch-ink-3:#4a6b82;
+  --ch-rule:rgba(20,90,140,.13);
+  --ch-rule-2:rgba(20,90,140,.24);
+  --ch-sea:#0670a8;
+  --ch-sea-2:#16b4d9;
+  --ch-sea-l:rgba(210,240,255,.92);
+  --ch-brass:#9a6714;
+  --ch-brass-2:#c78a22;
+  --ch-red:#b43448;
+  --ch-red-l:rgba(255,224,230,.85);
+  --ch-wash:rgba(222,241,252,.22);
+  --ch-bar:rgba(244,251,255,.68);
+  --ch-shadow:0 18px 46px -22px rgba(10,58,92,.32);
+  --ch-hi:rgba(255,255,255,.88);
+  /* 玻璃分层 */
+  --gl-head:rgba(244,251,255,.62);
+  --gl-panel:rgba(246,252,255,.52);
+  --gl-panel-strong:rgba(248,253,255,.66);
+  --gl-bar:rgba(245,252,255,.56);
+  --gl-edge:rgba(255,255,255,.82);
+  --gl-edge-2:rgba(120,205,240,.34);
+  --gl-row-hover:rgba(255,255,255,.56);
+  --gl-row-play:rgba(198,236,255,.52);
+  --gl-chip-on-bg:#075e96;
+  --gl-chip-on-fg:#f4fbff;
+  --gl-thumb:rgba(255,255,255,.92);
+  /* 液态水播放条与框上水珠 token */
+  --lq-water-1:#49d6ff;
+  --lq-water-2:#0d96d4;
+  --lq-water-deep:rgba(7,98,154,.72);
+  --lq-caustic:rgba(255,255,255,.72);
+  --lq-spec:rgba(255,255,255,.92);
+  --lq-tube-bg:rgba(18,74,116,.11);
+  --lq-tube-edge:rgba(255,255,255,.86);
+  --lq-buf:rgba(22,140,202,.18);
+  --lq-drop-tint:rgba(204,242,255,.32);
+  --lq-drop-edge:rgba(255,255,255,.88);
+  --lq-drop-shade:rgba(12,62,98,.24);
+  --lq-drop-caustic:rgba(116,228,255,.68);
+  --lq-prism:rgba(66,196,245,.42);
+  /* 背景 WebGL 水波（浅底清晰碧蓝） */
+  --w-foam:#1486c4; --w-glint:#e6f9ff; --w-deep:#084e80;
+  --w-alpha:.92; --w-gain:13; --w-foamth:.005;
 }
+
 html[data-theme=dark] body.chart{
-  --ch-deep:#0a1418;
-  --ch-paper:#18262c;
-  --ch-paper-2:#1d2f34;
-  --ch-paper-3:#263b3e;
-  --ch-ink:#e8dfca;
-  --ch-ink-2:#c3cbbf;
-  --ch-ink-3:#94a19b;
-  --ch-rule:rgba(232,223,202,.14);
-  --ch-rule-2:rgba(232,223,202,.28);
-  --ch-sea:#84b0b2;
-  --ch-sea-l:#203639;
-  --ch-brass:#d1aa6d;
-  --ch-brass-2:#8e6c3c;
-  --ch-red:#c9715e;
-  --ch-red-l:#3b211d;
-  --ch-wash:rgba(7,17,21,.42);
-  --ch-bar:rgb(24,38,44);
-  --ch-shadow:0 18px 44px -30px rgba(0,0,0,.9);
-  --ch-hi:rgba(232,223,202,.18);
-  --w-foam:#9ed3d8; --w-glint:#d7f2ef; --w-deep:#2a6470;
-  --w-alpha:1; --w-gain:13; --w-foamth:.006;
+  --ch-deep:#05101b;
+  --ch-paper:rgba(10,27,44,.64);
+  --ch-paper-2:rgba(13,34,54,.54);
+  --ch-paper-3:rgba(20,52,78,.66);
+  --ch-ink:#eaf6ff;
+  --ch-ink-2:#b7d6ea;
+  --ch-ink-3:#86adc7;
+  --ch-rule:rgba(160,224,255,.12);
+  --ch-rule-2:rgba(160,224,255,.24);
+  --ch-sea:#68dcff;
+  --ch-sea-2:#28b8e8;
+  --ch-sea-l:rgba(14,72,108,.76);
+  --ch-brass:#f6cf7e;
+  --ch-brass-2:#caa04c;
+  --ch-red:#ff9aa6;
+  --ch-red-l:rgba(88,28,42,.58);
+  --ch-wash:rgba(4,15,28,.22);
+  --ch-bar:rgba(10,30,48,.58);
+  --ch-shadow:0 22px 54px -20px rgba(0,0,0,.78);
+  --ch-hi:rgba(218,246,255,.42);
+  /* 玻璃分层 */
+  --gl-head:rgba(7,22,38,.56);
+  --gl-panel:rgba(8,26,44,.44);
+  --gl-panel-strong:rgba(9,30,50,.58);
+  --gl-bar:rgba(9,30,50,.48);
+  --gl-edge:rgba(195,240,255,.32);
+  --gl-edge-2:rgba(82,212,255,.28);
+  --gl-row-hover:rgba(84,188,238,.12);
+  --gl-row-play:rgba(42,172,226,.22);
+  --gl-chip-on-bg:#6ad9ff;
+  --gl-chip-on-fg:#042033;
+  --gl-thumb:rgba(78,204,248,.28);
+  /* 液态水播放条与框上水珠 token */
+  --lq-water-1:#7be9ff;
+  --lq-water-2:#1ea4dc;
+  --lq-water-deep:rgba(9,68,118,.80);
+  --lq-caustic:rgba(205,248,255,.68);
+  --lq-spec:rgba(255,255,255,.94);
+  --lq-tube-bg:rgba(6,20,34,.38);
+  --lq-tube-edge:rgba(182,238,255,.38);
+  --lq-buf:rgba(120,218,252,.20);
+  --lq-drop-tint:rgba(148,232,255,.24);
+  --lq-drop-edge:rgba(220,248,255,.68);
+  --lq-drop-shade:rgba(0,10,22,.46);
+  --lq-drop-caustic:rgba(110,236,255,.78);
+  --lq-prism:rgba(92,224,255,.46);
+  /* 背景 WebGL 水波（暗底清冽冰青） */
+  --w-foam:#8be4ff; --w-glint:#e6faff; --w-deep:#1a76a8;
+  --w-alpha:.92; --w-gain:12; --w-foamth:.006;
 }
+
 body.chart{
-  --ch-serif:'Songti SC','STSong','Source Han Serif SC','Noto Serif SC','Iowan Old Style',Georgia,'Times New Roman',serif;
-  --ch-sans:'Segoe UI','Microsoft YaHei',system-ui,sans-serif;
+  --ch-serif:var(--font-display);
+  --ch-sans:var(--font-ui);
   --ch-mono:'Cascadia Mono',Consolas,'Courier New',monospace;
   background:var(--ch-deep) fixed;
   color:var(--ch-ink);
   font-family:var(--ch-sans);
-  padding-bottom:180px;
+  padding-bottom:154px;
+  min-height:100vh;
 }
 body.chart .amb{display:none!important}
 
-/* ── 海图背景：音乐库页自己的图，不依赖站点背景设置 ───────────────────── */
-.chartbg{position:fixed;inset:-10px;z-index:0;pointer-events:none;opacity:.68;
-  background:url('bgm_chart_bg.webp') center/cover no-repeat #0b1418;
-  filter:blur(3px) brightness(.62) saturate(.9);transform:scale(1.03)}
-html[data-theme=light] .chartbg{opacity:.6;filter:blur(3px) brightness(.62) saturate(.8)}
+/* ── 背景层：掀开旧版 90% 灰幕，让壁纸与水波通透呈现 ─────────────────── */
+.chartbg{
+  position:fixed;inset:-10px;z-index:0;pointer-events:none;
+  background:url('bgm_chart_bg.webp') center/cover no-repeat var(--ch-deep);
+  opacity:.58;filter:brightness(.72) saturate(1.12);transform:scale(1.03);
+  transition:opacity .45s var(--ease-ios)}
+html[data-theme=light] .chartbg{opacity:.38;filter:brightness(1.06) saturate(1.05)}
+/* 有站用壁纸时淡出默认底图，完全让用户壁纸做主角 */
+html.has-sitebg .chartbg{opacity:0!important}
 
-/* 水波回到音乐库：水面层在背景图之上，用 screen 混合只加浪花/高光，
-   不把下面的海图盖死。站用背景的隐藏规则在这里被本页显式放行。 */
 body.chart #bgfx{z-index:1;mix-blend-mode:normal;opacity:1}
-body.chart #bgfx .glow{opacity:.22!important}
+body.chart #bgfx .glow{opacity:.24!important}
 html.has-sitebg body.chart #bgfx canvas{display:block!important}
 
-/* ── 海图层：压在背景图上的纸色薄雾与经纬网 ─────────────────────────── */
-.chartlayer{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;
+.chartlayer{
+  position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;
   background:
-    radial-gradient(120% 88% at 50% -10%,
-      color-mix(in srgb,var(--ch-paper) 28%,transparent),transparent 64%),
-    linear-gradient(180deg,var(--ch-wash),
-      color-mix(in srgb,var(--ch-wash) 82%,transparent) 52%,var(--ch-wash))}
-.chartlayer .grid{position:absolute;inset:0;
-  background-image:
-    repeating-linear-gradient(0deg,transparent 0 63px,var(--ch-rule) 63px 64px),
-    repeating-linear-gradient(90deg,transparent 0 63px,var(--ch-rule) 63px 64px);
-  opacity:.38;
-  -webkit-mask-image:linear-gradient(180deg,transparent,#000 10%,#000 90%,transparent);
-  mask-image:linear-gradient(180deg,transparent,#000 10%,#000 90%,transparent)}
-.chartlayer .frame{position:absolute;inset:16px;border:1px solid var(--ch-rule-2)}
-.chartlayer .frame::before,.chartlayer .frame::after{content:'';position:absolute;
-  width:26px;height:26px;border:0 solid var(--ch-brass);opacity:.72}
-.chartlayer .frame::before{left:-1px;top:-1px;border-left-width:3px;border-top-width:3px}
-.chartlayer .frame::after{right:-1px;bottom:-1px;border-right-width:3px;border-bottom-width:3px}
-.chart-route{position:absolute;inset:0;width:100%;height:100%;color:var(--ch-sea);opacity:.22}
-.chart-route path{fill:none;stroke:currentColor;stroke-width:1.1;stroke-dasharray:2 8;stroke-linecap:round}
-.chart-coast{position:absolute;inset:0;width:100%;height:100%;color:var(--ch-sea);opacity:.16}
-.chart-coast path{fill:none;stroke:currentColor;stroke-width:1;stroke-linejoin:round}
-.soundings{position:absolute;inset:0;pointer-events:none;color:var(--ch-ink-2)}
-.soundings span{position:absolute;font:9px var(--ch-mono);letter-spacing:.16em;opacity:.2}
-.chart-rose{position:absolute;right:max(20px,calc(50vw - 620px));top:112px;
-  width:220px;height:220px;color:var(--ch-ink-2);opacity:.2}
-.chart-rose circle,.chart-rose path{fill:none;stroke:currentColor;stroke-width:1}
-.chart-rose text{font:9px var(--ch-mono);fill:currentColor;stroke:none;letter-spacing:.18em}
+    radial-gradient(95% 70% at 15% 0%,color-mix(in srgb,var(--ch-sea-2) 18%,transparent),transparent 62%),
+    radial-gradient(85% 65% at 88% 100%,color-mix(in srgb,var(--ch-sea) 16%,transparent),transparent 60%),
+    linear-gradient(180deg,var(--ch-wash),transparent 42%,var(--ch-wash))}
+.chartlayer .grid,.chartlayer .frame,.chart-rose,
+.chart-route,.chart-coast,.soundings{display:none}
 
-/* ── 顶栏：纸本标题牌，不再是一条湿玻璃 ─────────────────────────────── */
-body.chart header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:16px;
-  flex-wrap:wrap;padding:13px 24px;border:0;border-bottom:1px solid var(--ch-rule-2);
-  background:
-    repeating-linear-gradient(90deg,var(--ch-rule) 0 1px,transparent 1px 48px) bottom/100% 5px no-repeat,
-    color-mix(in srgb,var(--ch-paper) 96%,transparent);
-  box-shadow:none;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* ── 顶栏：通透冰海玻璃导航 ─────────────────────────────────────────── */
+body.chart header{
+  position:sticky;top:0;z-index:30;
+  display:flex;align-items:center;gap:14px;flex-wrap:nowrap;
+  padding:11px 24px;border:0;
+  border-bottom:1px solid var(--gl-edge);
+  background:var(--gl-head)!important;
+  box-shadow:0 8px 30px -22px rgba(0,40,70,.55),inset 0 -1px 0 var(--gl-edge-2);
+  backdrop-filter:blur(22px) saturate(1.65)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.65)!important;
+  transition:background .3s var(--ease-ios),border-color .3s var(--ease-ios)}
 body.chart header::before,body.chart header::after{display:none!important}
 body.chart header>*{position:relative;z-index:1}
-body.chart .mast{position:relative;display:flex;flex-direction:column;gap:2px;flex:none;
-  padding:3px 14px 4px;border-top:1px solid var(--ch-rule-2);border-bottom:1px solid var(--ch-rule-2)}
-body.chart .mast::before,body.chart .mast::after{content:'';position:absolute;width:5px;height:5px;
-  border:1px solid var(--ch-brass);opacity:.75}
-body.chart .mast::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
-body.chart .mast::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
-body.chart header h1{font-family:var(--ch-serif);font-size:27px;font-weight:600;
-  line-height:1.05;letter-spacing:.08em;color:var(--ch-ink);white-space:nowrap}
-body.chart header .sub{font-family:var(--ch-mono);font-size:10px;line-height:1.5;
-  letter-spacing:.05em;color:var(--ch-ink-3);white-space:nowrap;margin-left:4px}
-body.chart .chartmark{width:34px;height:34px;color:var(--ch-brass);opacity:.8;flex:none}
-body.chart .chartmark circle,body.chart .chartmark path{fill:none;stroke:currentColor;stroke-width:1.2}
-body.chart a.back{font-size:11px;letter-spacing:.06em;color:var(--ch-ink-2);text-decoration:none;
-  padding:5px 0;border:0;border-bottom:1px solid transparent;border-radius:0;
-  background:none;box-shadow:none;transition:color .2s var(--ease-ios),border-color .2s var(--ease-ios)}
-body.chart a.back:hover{color:var(--ch-red);border-bottom-color:var(--ch-red);
-  transform:none;box-shadow:none}
-body.chart .opt{display:flex;gap:0;border:1px solid var(--ch-rule-2);border-radius:0;overflow:hidden;
-  background:transparent}
-body.chart .opt button{font:11px/1.4 var(--ch-sans);letter-spacing:.08em;border:0;cursor:pointer;
-  padding:5px 12px;background:transparent;color:var(--ch-ink-3)}
-body.chart .opt button+button{border-left:1px solid var(--ch-rule)}
-body.chart .opt button:hover{background:color-mix(in srgb,var(--ch-brass) 10%,transparent);color:var(--ch-ink)}
-body.chart .opt button.on{background:var(--ch-ink);color:var(--ch-paper);box-shadow:none}
 
-/* ── 页面 ────────────────────────────────────────────────────────────── */
-body.chart .wrap{position:relative;z-index:3;max-width:1240px;margin:0 auto;padding:26px 24px 0;
-  display:grid;grid-template-columns:268px minmax(0,1fr);gap:38px;align-items:start}
-body.chart .legend{position:sticky;top:86px;max-height:calc(100vh - 240px);overflow:auto;
-  padding:14px 16px 12px;border:1px solid var(--ch-rule);border-radius:4px;
-  background:color-mix(in srgb,var(--ch-paper) 86%,transparent);
-  box-shadow:0 16px 34px -30px color-mix(in srgb,var(--ch-ink) 55%,transparent);
-  scrollbar-width:thin;scrollbar-color:var(--ch-rule-2) transparent}
-body.chart .legend::-webkit-scrollbar{width:5px}
-body.chart .legend::-webkit-scrollbar-thumb{background:var(--ch-rule-2)}
-body.chart .legend-head{position:relative;display:flex;flex-direction:column;gap:3px;padding-bottom:10px;
-  margin-bottom:12px;border-bottom:1px solid var(--ch-rule-2)}
-body.chart .legend-head b{font-family:var(--ch-serif);font-size:16px;font-weight:600;
-  letter-spacing:.08em;color:var(--ch-ink)}
-body.chart .ledger{min-width:0;width:100%}
-body.chart .tools{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  margin-bottom:18px;border-bottom:1px solid var(--ch-rule-2)}
-body.chart .tools::before{content:'⌕';position:absolute;left:3px;top:8px;z-index:1;
-  font:400 21px/1 var(--ch-serif);color:var(--ch-brass);pointer-events:none}
-body.chart input.q{flex:1;min-width:230px;font-family:var(--ch-serif);font-size:15px;color:var(--ch-ink);
-  background:transparent!important;border:0!important;border-radius:0!important;padding:10px 8px 9px 32px;
-  outline:none;box-shadow:none!important;transition:color .2s var(--ease-ios)}
-body.chart input.q::placeholder{color:var(--ch-ink-3);font-style:italic}
-body.chart input.q:focus{background:transparent!important;border:0!important;box-shadow:none!important;
-  color:var(--ch-ink)}
-body.chart .tools:focus-within{border-bottom-color:var(--ch-red)}
-
-/* 筛选图例：文字 + 细线，不再是一排玻璃胶囊 */
-body.chart .grp{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;margin:0 0 15px;
-  padding-bottom:10px;border-bottom:1px dotted var(--ch-rule)}
-body.chart .grp>span:not(.chip){flex:none;min-width:44px;padding:0;border:0;border-radius:0;
-  background:none!important;font:600 9px/1.7 var(--ch-sans);letter-spacing:.2em;
-  color:var(--ch-brass);text-transform:uppercase;white-space:nowrap}
-body.chart .chip{position:relative;padding:2px 0;border:0!important;border-radius:0!important;
-  background:none!important;box-shadow:none!important;color:var(--ch-ink-2);
-  font:400 13px/1.6 var(--ch-serif);white-space:nowrap;user-select:none;cursor:pointer;
-  transition:color .2s var(--ease-ios)}
-body.chart .chip::before{content:'·';margin-right:5px;color:var(--ch-brass)}
-body.chart .chip:hover{color:var(--ch-ink);transform:none;border:0!important}
-body.chart .chip.on{color:var(--ch-red);background:none!important}
-body.chart .chip.on::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:1px;
-  background:var(--ch-red)}
-body.chart .chip b{font-family:var(--ch-mono);font-size:9px;font-weight:400;opacity:.68;
-  margin-left:4px;font-variant-numeric:tabular-nums}
-body.chart #fEvent{font-family:var(--ch-serif);font-size:13px;color:var(--ch-ink-2);cursor:pointer;
-  background-color:transparent!important;border:0;border-bottom:1px solid var(--ch-rule-2);
-  border-radius:0;padding:3px 24px 3px 2px;max-width:min(300px,58vw);
-  appearance:none;-webkit-appearance:none;
-  background-image:linear-gradient(45deg,transparent 50%,var(--ch-brass) 50%),
-    linear-gradient(135deg,var(--ch-brass) 50%,transparent 50%);
-  background-position:calc(100% - 12px) 55%,calc(100% - 7px) 55%;
-  background-size:5px 5px,5px 5px;background-repeat:no-repeat;transition:border-color .2s var(--ease-ios)}
-body.chart #fEvent:hover{border-bottom-color:var(--ch-red);color:var(--ch-ink)}
-body.chart #fEvent:focus{outline:none;border-bottom-color:var(--ch-red)}
-body.chart #fEvent:disabled{opacity:.45;cursor:default}
-
-/* 图例竖排：左栏是一张海图边注，账页从右上开始 */
-body.chart .legend .tools{margin-bottom:14px}
-body.chart .legend .grp{display:block;margin:0 0 14px;padding-bottom:10px;
-  border-bottom:1px dotted var(--ch-rule)}
-body.chart .legend .grp>span:not(.chip){display:block;margin-bottom:5px;padding-bottom:3px;
-  min-width:0;border-bottom:1px solid var(--ch-rule)}
-body.chart .legend .chip{display:inline-block;margin:2px 8px 2px 0;font-size:12.5px}
-body.chart .legend #fEvent{width:100%;max-width:none;margin-top:3px}
-
-/* ── 账页表头与曲目行 ───────────────────────────────────────────────── */
-body.chart .ledger-head{display:grid;grid-template-columns:44px 1fr 72px 92px 44px;gap:18px;
-  align-items:end;padding:8px 16px 7px;border:1px solid var(--ch-rule);
-  border-bottom:1px solid var(--ch-rule-2);border-radius:2px 2px 0 0;
-  background:color-mix(in srgb,var(--ch-paper) 90%,transparent);
-  font:600 8.5px/1 var(--ch-sans);letter-spacing:.2em;color:var(--ch-ink-2);text-transform:uppercase}
-body.chart .ledger-head span:nth-child(3),body.chart .ledger-head span:nth-child(4){text-align:right}
-body.chart .row{display:grid;grid-template-columns:44px 1fr 72px 92px 44px;gap:18px;align-items:center;
-  margin:0;padding:13px 16px;border:0;border-bottom:1px solid var(--ch-rule);
-  border-radius:0;background:color-mix(in srgb,var(--ch-paper) 92%,transparent);
-  box-shadow:none!important;opacity:0;transform:translateY(6px);
-  transition:opacity .42s var(--ease-ios),transform .42s var(--ease-ios),
-    background .2s var(--ease-ios),border-color .2s var(--ease-ios)}
-body.chart .row.in{opacity:1;transform:none}
-body.chart .row:hover{background:color-mix(in srgb,var(--ch-paper-2) 92%,transparent);
-  border-bottom-color:var(--ch-rule-2);transform:none;box-shadow:none!important}
-body.chart .row.playing{background:color-mix(in srgb,var(--ch-red) 7%,var(--ch-paper));
-  border-left:3px solid var(--ch-red);padding-left:13px}
-body.chart .row .no{position:relative;font-family:var(--ch-serif);font-style:italic;font-size:12.5px;
-  line-height:1.4;color:var(--ch-brass);text-align:right;font-variant-numeric:tabular-nums;
-  letter-spacing:.04em}
-body.chart .row .no::after{content:'';position:absolute;right:-9px;top:-13px;bottom:-13px;width:1px;
-  background:color-mix(in srgb,var(--ch-red) 15%,transparent);pointer-events:none}
-body.chart .row .nm{font-family:var(--ch-serif);font-size:15.5px;font-weight:600;line-height:1.35;
-  color:var(--ch-ink);letter-spacing:.02em;word-break:break-word}
-body.chart .row .en{display:block;margin-top:3px;font-family:var(--ch-mono);font-size:9.5px;
-  line-height:1.4;letter-spacing:.07em;color:var(--ch-ink-3);font-weight:400;word-break:break-all;
-  text-transform:lowercase}
-body.chart .row .tags{display:flex;gap:0;flex-wrap:wrap;margin-top:5px}
-body.chart .tag{display:inline;padding:0;border:0!important;border-radius:0!important;
-  background:none!important;font:400 10.5px/1.5 var(--ch-sans);color:var(--ch-ink-3);
-  white-space:nowrap}
-body.chart .tag::before{content:'[';color:var(--ch-brass)}
-body.chart .tag::after{content:']';color:var(--ch-brass)}
-body.chart .tag+.tag{margin-left:7px}
-body.chart .tag+.tag::before{content:'· ['}
-body.chart .tag.al{color:var(--ch-brass)}
-body.chart .tag.sh{color:var(--ch-sea)}
-body.chart .tag.ev{color:var(--ch-red)}
-body.chart .row .mt{font-family:var(--ch-serif);font-style:italic;font-size:11.5px;line-height:1.2;
-  color:var(--ch-ink-2);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-body.chart .row .mt i{display:block;margin-top:3px;font-family:var(--ch-mono);font-style:normal;
-  font-size:9px;color:var(--ch-ink-3);opacity:.85}
-body.chart .row.playing .nm::before{content:'在播';display:inline-block;margin-right:8px;
-  padding:1px 4px;border:1px solid var(--ch-red);color:var(--ch-red);
-  font:600 8px/1.5 var(--ch-sans);letter-spacing:.12em;vertical-align:2px}
-body.chart .play{width:30px;height:30px;border:1px solid var(--ch-rule-2);border-radius:50%;
-  background:transparent;color:var(--ch-ink);box-shadow:none!important;
-  display:grid;place-items:center;overflow:hidden;cursor:pointer;
-  transition:background .2s var(--ease-ios),color .2s var(--ease-ios),border-color .2s var(--ease-ios)}
-body.chart .play:hover{background:var(--ch-ink);color:var(--ch-paper);border-color:var(--ch-ink);
-  transform:none;box-shadow:none!important}
-body.chart .play:active{transform:none}
-body.chart .play svg{width:13px;height:13px;fill:currentColor}
-body.chart .row.playing .play{background:var(--ch-red);border-color:var(--ch-red);color:var(--ch-paper)}
-body.chart .row.playing .eq{display:flex;color:var(--ch-paper)}
-body.chart .eq u{width:2px;background:currentColor}
-body.chart .row .favc{display:flex;align-items:center;justify-content:flex-end;gap:4px}
-body.chart .favc .favbtn{width:23px;height:23px;border:1px solid var(--ch-rule-2);border-radius:0;
-  background:transparent;color:var(--ch-brass);box-shadow:none;transition:none}
-body.chart .favc .favbtn:hover{transform:none;color:var(--ch-red);border-color:var(--ch-red)}
-body.chart .favc .favbtn.on{background:var(--ch-brass);border-color:var(--ch-brass);color:var(--ch-paper)}
-body.chart .favc .favbtn svg{width:11px;height:11px}
-body.chart .rownext{width:20px;height:20px;border:1px solid transparent;border-radius:0;
-  background:transparent;color:var(--ch-ink-3);font:12px/1 var(--ch-sans);cursor:pointer;padding:0;
-  display:grid;place-items:center;opacity:.5;transition:opacity .14s var(--ease-ios),
-    color .14s var(--ease-ios),border-color .14s var(--ease-ios)}
-body.chart .row:hover .rownext,body.chart .row:focus-within .rownext{opacity:1;color:var(--ch-red);
-  border-color:var(--ch-rule-2)}
-body.chart .row.nextflash{box-shadow:inset 3px 0 0 var(--ch-red)!important}
-body.chart .empty{padding:52px 10px;text-align:center;color:var(--ch-ink-3);
-  font-family:var(--ch-serif);font-style:italic;font-size:14px;line-height:1.9}
-
-/* ── 播放器：一张压在海图上的账台 ─────────────────────────────────────── */
-body.chart .bar{left:50%;bottom:14px;width:min(980px,calc(100vw - 28px));
-  padding:0;border:1px solid var(--ch-rule-2);border-top:3px double var(--ch-ink);
-  border-radius:9px;
-  background:var(--ch-bar);
-  box-shadow:var(--ch-shadow),
-    inset 0 1px 0 color-mix(in srgb,var(--ch-hi) 70%,transparent),
-    inset 0 -1px 0 var(--ch-rule);
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;overflow:hidden}
-body.chart .bar::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;
-  background:
-    radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--ch-hi) 55%,transparent),transparent 62%),
-    repeating-linear-gradient(0deg,
-      color-mix(in srgb,var(--ch-ink) 2.5%,transparent) 0 1px,transparent 1px 3px);
-  opacity:.4}
-body.chart .bar::after{display:none!important}
-body.chart .bar>*{position:relative;z-index:1}
-body.chart .bar .barcompass{position:absolute;right:14px;top:10px;width:86px;height:86px;z-index:0;
-  color:var(--ch-ink);opacity:.07;pointer-events:none}
-body.chart .bar .barcompass circle,body.chart .bar .barcompass path{
-  fill:none;stroke:currentColor;stroke-width:1}
-body.chart .bar .barwave{position:absolute;left:12px;right:12px;top:3px;width:calc(100% - 24px);height:5px;
-  z-index:2;color:var(--ch-brass);opacity:.72;pointer-events:none;overflow:visible}
-body.chart .bar .barwave path{fill:none;stroke:currentColor;stroke-width:1.1;vector-effect:non-scaling-stroke}
-body.chart .bar .barwater{position:absolute;left:-1%;bottom:0;width:102%;height:18px;z-index:0;
-  opacity:.62;pointer-events:none;animation:barTide 16s ease-in-out infinite alternate}
-body.chart .bar .barwater .bw1{fill:color-mix(in srgb,var(--ch-sea) 24%,transparent)}
-body.chart .bar .barwater .bw2{fill:color-mix(in srgb,var(--ch-sea) 12%,transparent)}
-body.chart .bar .barwater .bwcrest{fill:none;stroke:color-mix(in srgb,var(--ch-sea) 58%,#fff);
-  stroke-width:1;opacity:.5;vector-effect:non-scaling-stroke}
-@keyframes barTide{from{transform:translateX(-1.2%)}to{transform:translateX(1.2%)}}
-@media (prefers-reduced-motion:reduce){body.chart .bar .barwater{animation:none!important}}
-body.chart .bar::after{display:block!important;content:'';position:absolute;left:0;right:0;bottom:0;height:9px;
-  z-index:0;pointer-events:none;
-  background:radial-gradient(circle at 8px 9px,transparent 0 6px,
-    color-mix(in srgb,var(--ch-paper-2) 70%,transparent) 6.5px) repeat-x;
-  background-size:16px 16px;opacity:.28}
-body.chart .bar .bc{position:absolute;width:11px;height:11px;border:1px solid var(--ch-brass);
-  opacity:.55;pointer-events:none;z-index:2}
-body.chart .bar .bc.tl{left:6px;top:6px;border-right:0;border-bottom:0}
-body.chart .bar .bc.tr{right:6px;top:6px;border-left:0;border-bottom:0}
-body.chart .bar .bc.bl{left:6px;bottom:6px;border-right:0;border-top:0}
-body.chart .bar .bc.br{right:6px;bottom:6px;border-left:0;border-top:0}
-body.chart .bar.on{transform:translateX(-50%) translateY(0);opacity:1}
-
-/* 模式条：四种模式常驻、可读；当前项用朱砂下划线 */
-body.chart .bar .modes{display:flex;align-items:center;gap:0;padding:5px 16px;
-  border-bottom:1px dashed var(--ch-rule);background:color-mix(in srgb,var(--ch-paper-2) 68%,transparent)}
-body.chart .bar .modes .mlabel{font:600 8.5px/1.4 var(--ch-sans);letter-spacing:.2em;color:var(--ch-brass);
-  text-transform:uppercase;margin-right:14px;white-space:nowrap}
-body.chart .bar .modes button{position:relative;border:0;border-radius:0;background:none;box-shadow:none;
-  color:var(--ch-ink-3);font:400 11px/1.4 var(--ch-sans);letter-spacing:.04em;padding:4px 9px;
-  width:auto;height:auto;min-width:0;cursor:pointer;transition:color .2s var(--ease-ios)}
-body.chart .bar .modes button:hover{color:var(--ch-ink);background:none;transform:none;box-shadow:none}
-body.chart .bar .modes button.on{color:var(--ch-ink);background:none;border:0;box-shadow:none}
-body.chart .bar .modes button.on::after{content:'';position:absolute;left:9px;right:9px;bottom:0;
-  height:2px;background:var(--ch-red)}
-body.chart .bar .modes .mhint{margin-left:auto;font-family:var(--ch-serif);font-style:italic;
-  font-size:10px;color:var(--ch-ink-3);white-space:nowrap}
-body.chart .seekrow{display:flex;align-items:center;gap:10px;margin:0;padding:8px 18px 0}
-body.chart .seekrow .tm{flex:none;min-width:54px;text-align:left;font-family:var(--ch-serif);
-  font-size:15px;font-weight:600;color:var(--ch-ink);letter-spacing:.04em;
-  font-variant-numeric:tabular-nums}
-body.chart .seekrow #t1{text-align:right}
-body.chart .seekrow .tide{flex:1;margin:0}
-body.chart .bar .top{display:flex;align-items:center;gap:11px;padding:5px 18px 9px}
-body.chart .bar .curwrap{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
-body.chart .bar .cur{display:block;flex:none;font-family:var(--ch-serif);font-size:14px;font-weight:600;
-  letter-spacing:.02em;color:var(--ch-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.chart .bar .cur i{font-family:var(--ch-serif);font-size:11px;font-weight:400;font-style:italic;
-  letter-spacing:.04em;color:var(--ch-ink-3);margin-left:9px}
-body.chart .cmeta{font-family:var(--ch-mono);font-size:9px;line-height:1.5;letter-spacing:.04em;
-  color:var(--ch-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.chart .bar button{width:33px;height:33px;border:1px solid var(--ch-rule-2);border-radius:50%;
-  background:transparent;color:var(--ch-ink-2);box-shadow:none!important;
-  display:grid;place-items:center;cursor:pointer;
-  transition:background .2s var(--ease-ios),color .2s var(--ease-ios),border-color .2s var(--ease-ios)}
-body.chart .bar button:hover{background:var(--ch-ink);color:var(--ch-paper);border-color:var(--ch-ink);
-  transform:none;box-shadow:none!important}
-body.chart .bar button:active{transform:none}
-body.chart .bar button.on{background:var(--ch-red);border-color:var(--ch-red);color:var(--ch-paper);
-  box-shadow:none}
-body.chart .bar svg{width:15px;height:15px;fill:currentColor;stroke-width:0}
-body.chart #pp{width:45px;height:45px;border:0;background:var(--ch-ink);color:var(--ch-paper);
-  box-shadow:none!important;position:relative}
-body.chart #pp::before{content:'';position:absolute;inset:-5px;border-radius:50%;z-index:0;
-  background:repeating-conic-gradient(var(--ch-brass) 0 1deg,transparent 1deg 30deg);
-  -webkit-mask:radial-gradient(circle,transparent 0 58%,#000 59% 100%);
-  mask:radial-gradient(circle,transparent 0 58%,#000 59% 100%);
-  opacity:.55;pointer-events:none}
-body.chart #pp svg{width:18px;height:18px;position:relative;z-index:1}
-body.chart #pp:hover{background:var(--ch-red);color:var(--ch-paper);
-  box-shadow:none!important}
-body.chart .bar .vol{width:76px;height:3px;-webkit-appearance:none;appearance:none;outline:none;
-  cursor:pointer;background:var(--ch-rule-2);border-radius:0}
-body.chart .bar .vol::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;
-  border-radius:0;background:var(--ch-brass);border:1px solid var(--ch-paper);
-  box-shadow:none;cursor:pointer;transition:none}
-body.chart .bar .vol::-moz-range-thumb{width:10px;height:10px;border-radius:0;
-  background:var(--ch-brass);border:1px solid var(--ch-paper);cursor:pointer}
-body.chart .bar .buf{font-family:var(--ch-mono);font-size:9px;color:var(--ch-red);
-  border:1px solid var(--ch-red);padding:1px 5px;border-radius:0;white-space:nowrap}
-body.chart .bar .hint{font-family:var(--ch-serif);font-style:italic;font-size:10.5px;
-  letter-spacing:.03em;color:var(--ch-ink-3);text-align:left;margin:0;padding:0 18px 6px}
-body.chart .disc{width:26px;height:26px;border-radius:50%;flex:none;
+body.chart a.back{
+  font-size:12.5px;font-weight:500;color:var(--ch-ink-2);text-decoration:none;
+  padding:6px 14px;border-radius:999px;white-space:nowrap;
   border:1px solid var(--ch-rule-2);
-  background:
-    radial-gradient(circle at 50% 50%,var(--ch-red) 0 2px,transparent 2.5px),
-    repeating-radial-gradient(circle at 50% 50%,transparent 0 3px,var(--ch-rule) 3px 4px);
-  animation:discspin 9s linear infinite;animation-play-state:paused}
-body.chart .disc::after{display:none}
-body.chart .disc.on{animation-play-state:running}
-@media (prefers-reduced-motion:reduce){body.chart .disc{animation:none!important}}
+  background:var(--ch-paper-2);
+  transition:color .2s var(--ease-ios),background .2s var(--ease-ios),border-color .2s var(--ease-ios),transform .2s var(--ease-ios)}
+body.chart a.back:hover{
+  color:var(--ch-ink);background:var(--ch-sea-l);border-color:var(--gl-edge-2);transform:translateY(-1px)}
 
-/* 进度：一条墨线 + 朱砂针；水波退成极淡的墨晕 */
-body.chart .tide{height:30px;margin:0;border:0;border-bottom:1px solid var(--ch-rule-2);
-  border-radius:2px;
-  background:
-    linear-gradient(180deg,transparent 0 42%,color-mix(in srgb,var(--ch-sea) 16%,transparent)),
-    repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),
-      color-mix(in srgb,var(--ch-rule) 80%,transparent) calc(10% - 1px) 10%) left bottom/100% 5px no-repeat,
-    transparent;
-  box-shadow:none;transition:border-color .2s var(--ease-ios)}
-body.chart .tide:hover{border-bottom-color:var(--ch-red)}
-body.chart .tide svg{border-radius:0;clip-path:none;overflow:visible}
-body.chart .tide::after{background:linear-gradient(90deg,transparent,
-  color-mix(in srgb,var(--ch-red) 38%,transparent) 12%,
-  color-mix(in srgb,var(--ch-red) 38%,transparent) 88%,transparent)}
-body.chart .tide .trough{fill:color-mix(in srgb,var(--ch-sea) 9%,transparent)}
-body.chart .tide .w1{fill:color-mix(in srgb,var(--ch-sea) 70%,transparent);opacity:.58}
-body.chart .tide .w2{fill:color-mix(in srgb,var(--ch-sea) 38%,transparent);opacity:.38}
-body.chart .tide .crest{stroke:color-mix(in srgb,var(--ch-sea) 82%,var(--ch-paper));
-  stroke-width:1.5;fill:none;filter:none;opacity:.9}
-body.chart .tide .spec{display:block;stroke:color-mix(in srgb,#fff 65%,transparent);
-  stroke-width:.8;fill:none;opacity:.5}
-body.chart .tide .bead{display:none}
-body.chart .tide .rip{stroke:var(--ch-sea);stroke-width:1.4;opacity:.8}
-body.chart .tide .rail{height:2px;background:var(--ch-rule)}
-body.chart .tide .rail em{background:color-mix(in srgb,var(--ch-sea) 45%,transparent);border-radius:0}
-body.chart .tide .rail i{background:var(--ch-red);box-shadow:none;border-radius:0}
-body.chart .tide .rail b{position:relative;width:2px;height:14px;background:var(--ch-red);border:0;
-  border-radius:0;box-shadow:none;transform:translate(-50%,-50%) rotate(18deg)}
-body.chart .tide .rail b::after{content:'';position:absolute;left:50%;top:50%;width:15px;height:15px;
-  border:1px solid var(--ch-sea);border-radius:50%;transform:translate(-50%,-50%);
-  opacity:.65;pointer-events:none}
-body.chart .tide:hover .rail b{width:2px;height:16px}
-body.chart .tide .bub{font-family:var(--ch-serif);font-style:italic;color:var(--ch-ink-2)}
-
-/* ── 播放列表：航线清单纸片 ─────────────────────────────────────────── */
-body.chart .queue{left:50%;bottom:214px;width:min(580px,calc(100vw - 28px));
-  max-height:48vh;border:1px solid var(--ch-rule-2);border-top:3px double var(--ch-ink);
-  border-radius:9px;
-  background:var(--ch-bar);
-  box-shadow:var(--ch-shadow),inset 0 1px 0 color-mix(in srgb,var(--ch-hi) 65%,transparent);
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;position:fixed}
-body.chart .queue::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  z-index:0;background:repeating-linear-gradient(0deg,
-    color-mix(in srgb,var(--ch-ink) 2.5%,transparent) 0 1px,transparent 1px 3px);opacity:.35}
-body.chart .qhead{position:relative;z-index:1;display:flex;align-items:center;gap:9px;padding:8px 12px;
-  border-bottom:1px solid var(--ch-rule-2);flex:none}
-body.chart .qseal{width:20px;height:20px;display:grid;place-items:center;flex:none;
-  border:1px solid var(--ch-red);color:var(--ch-red);font:500 11px/1 var(--ch-serif);
-  background:transparent;border-radius:0}
-body.chart .qhead b{font:500 13px/1.4 var(--ch-serif);color:var(--ch-ink)}
-body.chart .qcount,body.chart .qmode{font-family:var(--ch-mono);font-size:9px;line-height:1.4;
-  color:var(--ch-ink-3);letter-spacing:.04em}
-body.chart .qmode{color:var(--ch-red);margin-left:auto}
-body.chart .qhint{font:9px/1.4 var(--ch-sans);letter-spacing:.06em;color:var(--ch-ink-3);white-space:nowrap}
-body.chart .qhead #qclose,
-body.chart .qhead #qreset,
-body.chart .qhead #qorder{width:22px;height:22px;border:1px solid var(--ch-rule-2);border-radius:0;
-  background:transparent;color:var(--ch-ink-3);font:14px/1 var(--ch-sans);cursor:pointer;padding:0;
-  display:grid;place-items:center}
-body.chart .qhead #qorder[hidden]{display:none}
-body.chart .qhead #qclose:hover,
-body.chart .qhead #qreset:hover,
-body.chart .qhead #qorder:hover{color:var(--ch-red);border-color:var(--ch-red)}
-body.chart .qlist{position:relative;z-index:1;overflow:auto;padding:0 6px 4px;min-height:44px;
-  scrollbar-width:thin;scrollbar-color:var(--ch-rule-2) transparent}
-body.chart .qlist::-webkit-scrollbar{width:5px}
-body.chart .qlist::-webkit-scrollbar-thumb{background:var(--ch-rule-2)}
-body.chart .qempty{padding:18px 10px;text-align:center;font-family:var(--ch-serif);font-style:italic;
-  font-size:12px;color:var(--ch-ink-3)}
-body.chart .qrow{display:grid;grid-template-columns:16px 24px minmax(0,1fr) auto 46px;gap:6px;
-  align-items:center;padding:6px 7px;border-bottom:1px solid var(--ch-rule);cursor:pointer;
-  border-left:2px solid transparent;position:relative;transition:background .16s var(--ease-ios)}
-body.chart .qrow:last-child{border-bottom:0}
-body.chart .qrow:hover{background:color-mix(in srgb,var(--ch-brass) 8%,transparent)}
-body.chart .qrow.on{background:color-mix(in srgb,var(--ch-red) 7%,transparent);border-left-color:var(--ch-red)}
-body.chart .qrow.dragging{opacity:.35}
-body.chart .qrow.dropbefore{box-shadow:inset 0 2px 0 var(--ch-red)}
-body.chart .qrow.dropafter{box-shadow:inset 0 -2px 0 var(--ch-red)}
-body.chart .qrow .qhandle{cursor:grab;color:var(--ch-brass);font:9px/1 var(--ch-mono);letter-spacing:-2px;
-  user-select:none;opacity:.65}
-body.chart .qrow .qhandle:active{cursor:grabbing}
-body.chart .qrow .qn{text-align:right;font-family:var(--ch-serif);font-style:italic;font-size:10px;
-  color:var(--ch-brass);font-variant-numeric:tabular-nums}
-body.chart .qrow .qt{min-width:0;font:12px/1.45 var(--ch-serif);color:var(--ch-ink);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.chart .qrow .qt i{display:block;font:8.5px/1.4 var(--ch-mono);color:var(--ch-ink-3);
-  font-style:normal;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
-body.chart .qrow .qm{font:10px/1.4 var(--ch-serif);font-style:italic;color:var(--ch-ink-3);
-  font-variant-numeric:tabular-nums}
-body.chart .qacts{display:flex;gap:1px;justify-content:flex-end;opacity:.5;
-  transition:opacity .14s var(--ease-ios)}
-body.chart .qrow:hover .qacts,body.chart .qrow:focus-within .qacts{opacity:1}
-body.chart .qact{width:20px;height:20px;border:0;border-radius:0;background:transparent;
-  color:var(--ch-ink-3);font:12px/1 var(--ch-sans);cursor:pointer;padding:0;display:grid;place-items:center}
-body.chart .qact:hover{color:var(--ch-red);background:color-mix(in srgb,var(--ch-red) 8%,transparent)}
-body.chart .qact.qdel{font-size:14px}
-@media (hover:none){body.chart .qacts{opacity:1}}
-
-/* ── 窄屏 ────────────────────────────────────────────────────────────── */
-@media (max-width:980px){
-  body.chart .wrap{display:block;max-width:1120px;padding:18px 16px 0}
-  body.chart .legend{position:static;max-height:none;overflow:visible;padding:12px;
-    margin-bottom:10px;border:1px solid var(--ch-rule);border-radius:4px;
-    background:color-mix(in srgb,var(--ch-paper) 88%,transparent)}
-  body.chart .legend-head{display:none}
-  body.chart .legend .grp{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;
-    margin:0 0 11px;padding-bottom:8px}
-  body.chart .legend .grp>span:not(.chip){display:inline;min-width:38px;border:0;padding:0;margin:0}
-  body.chart .legend .chip{display:inline-block;margin:2px 0}
-  body.chart .legend #fEvent{width:auto;max-width:min(300px,58vw)}
-}
-@media (max-width:860px){
-  body.chart{padding-bottom:196px}
-  body.chart header{padding:10px 14px;gap:10px}
-  body.chart header h1{font-size:22px}
-  body.chart .chartmark{display:none}
-  body.chart header .sub{margin-left:0;flex:1 1 100%;min-width:0;font-size:9px;
-    white-space:normal;overflow-wrap:anywhere;line-height:1.45}
-  body.chart .wrap{padding:16px 12px 0}
-  body.chart .legend{min-width:0}
-  body.chart .legend .grp{min-width:0;gap:8px}
-  body.chart .legend .chip{white-space:normal;overflow-wrap:anywhere}
-  body.chart .ledger-head{display:none}
-  body.chart .row{grid-template-columns:28px minmax(0,1fr) 52px 46px 28px;gap:6px;padding:10px 8px}
-  body.chart .row .en,body.chart .tag{overflow-wrap:anywhere;white-space:normal}
-  body.chart .row.playing{padding-left:7px}
-  body.chart .row .nm{font-size:14px}
-  body.chart .row .en{font-size:8.5px}
-  body.chart .row .tags{margin-top:4px}
-  body.chart .tag{font-size:9.5px}
-  body.chart .row .mt{font-size:10.5px}
-  body.chart .row .mt i{font-size:8.5px}
-  body.chart .play{width:27px;height:27px}
-  body.chart .favc .favbtn{width:21px;height:21px}
-  body.chart .chart-rose,body.chart .chart-route{display:none}
-  body.chart .bar{left:8px;right:8px;width:auto;bottom:8px;padding:0}
-  body.chart .bar .modes{padding:4px 8px;overflow-x:auto}
-  body.chart .bar .modes .mlabel,body.chart .bar .modes .mhint{display:none}
-  body.chart .bar .modes button{font-size:10px;padding:4px 7px}
-  body.chart .bar .modes button.on::after{left:7px;right:7px}
-  body.chart .seekrow{padding:6px 10px 0}
-  body.chart .seekrow .tm{min-width:42px;font-size:12.5px}
-  body.chart .bar .top{display:grid;grid-template-columns:32px 42px 32px minmax(0,1fr) 30px;
-    gap:6px;padding:3px 10px 7px}
-  body.chart .bar .vol,body.chart .bar .disc{display:none}
-  body.chart .bar .cur{font-size:12px}
-  body.chart .cmeta{display:none}
-  body.chart .bar .hint{display:none}
-  body.chart .queue{bottom:184px;max-height:44vh}
-  body.chart .qhint{display:none}
-  body.chart .tools{margin-bottom:12px}
-  body.chart .grp{gap:10px;margin-bottom:11px;padding-bottom:8px}
-  body.chart .grp>span:not(.chip){min-width:38px;font-size:8px}
-  body.chart .chip{font-size:12px}
-}
-@media (prefers-reduced-motion:reduce){
-  body.chart .row{transition:opacity .18s linear}
-  body.chart .row.playing .eq u{animation:none;height:60%}
-}
-
-/* ── 站用背景（has-sitebg）下的覆盖 ───────────────────────────────────
-   favorites.js 会在注入的 <style> 里给所有页面加"照片背景可读性"规则：
-   控件补玻璃底、搜索框 blur(24px)、header 提亮、行卡换 --panel 底。
-   本页已经决定不用玻璃，且纸张/墨色比照片更稳；这里用更高特异度 + !important
-   把那些规则压回海图纸面。只保留 body 的背景图本身（用户明确要保留动态背景）。 */
-html.has-sitebg body.chart .row{background:color-mix(in srgb,var(--ch-paper) 92%,transparent)!important}
-html.has-sitebg body.chart .grp .chip,
-html.has-sitebg body.chart header .opt,
-html.has-sitebg body.chart .tools input.q{
-  background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
-  box-shadow:none!important;border:0!important}
-html.has-sitebg body.chart .grp .chip.on{
-  background:transparent!important;color:var(--ch-red)!important;border:0!important;
-  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-html.has-sitebg body.chart header{
-  background:color-mix(in srgb,var(--ch-paper) 90%,transparent)!important;
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-html.has-sitebg body.chart :is(.sub,.en,.mt,.dim){color:var(--ch-ink-3)!important;opacity:1!important}
-html.has-sitebg body.chart .hint{text-shadow:none!important}
-
-/* 站用照片与海图纸本气质不合（奶油纸 + 灰云）：不新增层，直接把既有 .chartlayer
-   的薄雾换成更密的纸色 veil（z-index:2 本就在照片之上、内容之下），照片往纸色压。 */
-html.has-sitebg body.chart .chartlayer{
-  background:
-    radial-gradient(120% 88% at 50% -10%,
-      color-mix(in srgb,var(--ch-paper) 42%,transparent),transparent 64%),
-    linear-gradient(180deg,
-      color-mix(in srgb,var(--ch-paper) 60%,transparent),
-      color-mix(in srgb,var(--ch-paper) 52%,transparent) 52%,
-      color-mix(in srgb,var(--ch-paper) 60%,transparent))}
-
-/* ── 紧凑档：只压排版不删信息（slug 与曲名同行、tags/体积缩小），577 首一屏更多 ── */
-body.chart.compact .row{padding:7px 16px}
-body.chart.compact .row.playing{padding-left:13px}
-body.chart.compact .row .nm{font-size:13.5px}
-body.chart.compact .row .en{display:inline;margin-top:0;margin-left:8px;font-size:9px}
-body.chart.compact .row .tags{margin-top:2px}
-body.chart.compact .row .tag{font-size:9.5px}
-body.chart.compact .row .mt{font-size:10.5px}
-body.chart.compact .row .mt i{display:inline;margin-top:0;margin-left:6px}
-body.chart.compact .row .no::after{top:-7px;bottom:-7px}
-
-/* 主窗口滚动条跟纸本色（theme.css 的 token 版是蓝灰系，本页覆盖；.legend 自有更细规则不动） */
-html{scrollbar-color:var(--ch-rule-2) transparent}
-::-webkit-scrollbar-thumb{background:var(--ch-rule-2)}
-::-webkit-scrollbar-thumb:hover{background:var(--ch-brass)}
-
-/* 活动回忆下拉选项可读性（用户 2026-11-13 实机报「字看不清」）：原生弹窗底色不一定跟
-   color-scheme 走，选项文字继承 --ch-ink-2（中间调）落在浅底上对比不足。显式给 option
-   纸面底 + 墨色字（昼=墨字米底、夜=米字墨底，两套各自成立），并让 select 的 color-scheme
-   跟主题，弹窗框色一致。全部走 token，不写字面色。 */
-body.chart #fEvent{color-scheme:light}
-html[data-theme=dark] body.chart #fEvent{color-scheme:dark}
-body.chart #fEvent option{color:var(--ch-ink);background:var(--ch-paper)}
-body.chart #fEvent option:checked{color:var(--ch-red);background:var(--ch-paper-2)}
-
-/* ══════════════════════════════════════════════════════════════════════
-   2026-12-20 · Gemini 极简视觉层（严守 bgm_page_probe 四条硬不变式）
-     1. 全页零 backdrop-filter（含 header / 搜索 / 播放器 / .row / 队列）；
-     2. .row 保持实色底，昼/夜选中 chip 对比度 ≥ 4.5:1（昼 16.5:1 / 夜 12.8:1）；
-     3. .chartlayer 背景必须保留 gradient；
-     4. .chartbg 保持加载 bgm_chart_bg.webp。
-   ══════════════════════════════════════════════════════════════════════ */
-html[data-theme=light] body.chart{
-  --ch-deep:#FFFFFF;
-  --ch-paper:#FFFFFF; --ch-paper-2:#F0F4F9; --ch-paper-3:#E9EEF6;
-  --ch-ink:#1F1F1F; --ch-ink-2:#444746; --ch-ink-3:#747775;
-  --ch-rule:#E1E3E1; --ch-rule-2:#C4C7C5;
-  --ch-sea:#0B57D0; --ch-sea-l:#D3E3FD;
-  --ch-brass:#B06000; --ch-brass-2:#C27803;
-  --ch-red:#C5221F; --ch-red-l:#FCE8E6;
-  --ch-wash:rgba(255,255,255,.94);
-  --ch-bar:rgb(255,255,255);
-  --ch-shadow:0 4px 20px rgba(0,0,0,.06);
-  --ch-hi:rgba(255,255,255,.6);
-  --w-foam:#8AB4F8; --w-glint:#E8F0FE; --w-deep:#4285F4;
-  --w-alpha:1; --w-gain:11; --w-foamth:.006;
-}
-html[data-theme=dark] body.chart{
-  --ch-deep:#131314;
-  --ch-paper:#1E1F20; --ch-paper-2:#282A2C; --ch-paper-3:#333537;
-  --ch-ink:#E3E3E3; --ch-ink-2:#C4C7C5; --ch-ink-3:#8E918F;
-  --ch-rule:#333537; --ch-rule-2:#444746;
-  --ch-sea:#A8C7FA; --ch-sea-l:#004A77;
-  --ch-brass:#FDD663; --ch-brass-2:#E0B94A;
-  --ch-red:#F28B82; --ch-red-l:#3C1F1E;
-  --ch-wash:rgba(19,19,20,.90);
-  --ch-bar:rgb(30,31,32);
-  --ch-shadow:0 8px 28px rgba(0,0,0,.45);
-  --ch-hi:rgba(255,255,255,.06);
-  --w-foam:#8AB4F8; --w-glint:#C2E7FF; --w-deep:#1A73E8;
-  --w-alpha:1; --w-gain:11; --w-foamth:.006;
-}
-body.chart{background:var(--ch-deep)}
-html[data-theme=light] .chartbg{opacity:.04;filter:grayscale(1) brightness(1.3)}
-html[data-theme=dark] .chartbg{opacity:.05;filter:grayscale(1) brightness(.5)}
-html[data-theme=light] .chartlayer{background:
-  linear-gradient(180deg,color-mix(in srgb,var(--ch-deep) 96%,transparent),var(--ch-wash))}
-body.chart .chartlayer .grid,body.chart .chartlayer .frame,
-body.chart .chart-rose,body.chart .chart-route,body.chart .chart-coast,
-body.chart .soundings{display:none}
-
-/* 顶栏：纯正 Gemini 干净扁平（严守零 backdrop-filter） */
-body.chart header{padding:12px 28px;gap:14px;border-bottom:1px solid var(--ch-rule);
-  background:var(--ch-bar);box-shadow:none;
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.chart .mast{position:relative;display:flex;align-items:center;gap:8px;flex:none;padding:0;border:0}
 body.chart .mast::before,body.chart .mast::after{display:none}
-body.chart header h1{font-family:var(--font-display);font-size:20px;letter-spacing:.01em;font-weight:500;
-  display:flex;align-items:baseline;gap:8px}
-body.chart header h1::after{content:none}
-body.chart header .sub{font-family:var(--font-ui);font-size:12px;color:var(--ch-ink-3)}
-body.chart a.back{font-size:12.5px;font-weight:500;color:var(--ch-ink-2);
-  border:0;border-radius:999px;padding:6px 14px;background:var(--ch-paper-2)}
-body.chart a.back:hover{color:var(--ch-sea);background:var(--ch-sea-l)}
-body.chart .chartmark{opacity:.25}
-body.chart .opt{border:0;border-radius:999px;padding:3px;gap:2px;background:var(--ch-paper-2)}
-body.chart .opt button{font:500 12px/1.2 var(--font-ui);letter-spacing:0;padding:5px 12px;
-  border-radius:999px;color:var(--ch-ink-2)}
-body.chart .opt button+button{border-left:0}
-body.chart .opt button.on{background:var(--ch-sea-l);color:var(--ch-sea)}
+body.chart header h1{
+  font-family:var(--font-display);font-size:20px;font-weight:600;letter-spacing:-.01em;
+  color:var(--ch-ink);white-space:nowrap}
+body.chart header .sub{
+  font-family:var(--font-ui);font-size:12px;color:var(--ch-ink-2);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body.chart .chartmark{width:26px;height:26px;flex:none;color:var(--ch-sea);opacity:.55}
+body.chart .chartmark circle,body.chart .chartmark path{fill:none;stroke:currentColor;stroke-width:1.4}
 
-/* 版心与侧栏 */
-body.chart .wrap{max-width:1580px;padding:22px 28px 0;grid-template-columns:284px minmax(0,1fr);gap:28px}
-body.chart .legend{top:84px;max-height:calc(100vh - 228px);padding:16px 18px 14px;
-  border:0;border-radius:20px;background:var(--ch-paper-2);box-shadow:none}
-body.chart .legend-head{padding-bottom:10px;margin-bottom:12px;border-bottom-color:var(--ch-rule)}
-body.chart .legend-head b{font-family:var(--font-display);font-size:14.5px;font-weight:500;letter-spacing:.02em}
-body.chart .legend .grp>span:not(.chip){letter-spacing:.02em;color:var(--ch-ink-3)}
-body.chart .chip{border-radius:999px}
-body.chart .chip.on{background:#D3E3FD;color:#041E49;border-color:transparent}
-html[data-theme=dark] body.chart .chip.on{background:#004A77;color:#C2E7FF;border-color:transparent}
+/* 纯净听歌开关 */
+body.chart .zenbtn{
+  flex:none;padding:6px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;
+  font:500 12px/1.2 var(--font-ui);color:var(--ch-ink-2);
+  border:1px solid var(--ch-rule-2);background:var(--ch-paper-2);
+  transition:background .2s var(--ease-ios),color .2s var(--ease-ios),border-color .2s var(--ease-ios)}
+body.chart .zenbtn:hover{color:var(--ch-ink);background:var(--gl-row-hover);border-color:var(--gl-edge-2)}
+body.chart .zenbtn.on{
+  background:var(--gl-chip-on-bg);color:var(--gl-chip-on-fg);border-color:transparent;font-weight:600}
 
-/* 曲目表：.row 保持实色底确保对比度探针精准 */
-body.chart .ledger{background:var(--ch-paper);
-  border:1px solid var(--ch-rule);border-radius:20px;overflow:hidden;box-shadow:none}
-body.chart .ledger-head{padding:11px 18px 9px;border:0;border-bottom:1px solid var(--ch-rule);
-  border-radius:0;background:var(--ch-paper-2);
-  font-size:11px;letter-spacing:.04em;color:var(--ch-ink-3)}
-body.chart .row{padding:13px 18px;background:rgb(255,255,255);
-  border-bottom:1px solid var(--ch-rule);border-left:3px solid transparent;
-  transition:background .16s ease,border-left-color .18s ease,padding-left .18s cubic-bezier(.2,.8,.2,1)}
-html[data-theme=dark] body.chart .row{background:rgb(30,31,32)}
-body.chart .row:hover{background:var(--ch-paper-2);border-bottom-color:var(--ch-rule);
-  border-left-color:color-mix(in srgb,var(--ch-sea) 55%,transparent);padding-left:21px}
-body.chart .row.playing{background:var(--ch-sea-l);border-left-color:var(--ch-sea);padding-left:15px}
-body.chart .row.playing:hover{padding-left:18px}
-body.chart .row .nm{font-family:var(--font-display);font-size:14.5px;font-weight:500}
-body.chart .row .en{font-family:var(--font-mono);font-size:10px;color:var(--ch-ink-3);letter-spacing:0}
-body.chart .row .tag{color:var(--ch-ink-3)}
+/* 苹果风平滑滑移玻璃胶囊（#gTheme / #gDensity / .modes 共用） */
+body.chart .opt,body.chart .modes{
+  position:relative;display:inline-flex;align-items:center;padding:3px;gap:0;
+  border-radius:999px;border:1px solid var(--ch-rule-2);
+  background:color-mix(in srgb,var(--ch-paper-2) 82%,transparent)!important;
+  box-shadow:inset 0 1px 2px rgba(0,20,40,.08);
+  flex:none}
+body.chart .seg-thumb{
+  position:absolute;left:0;top:3px;bottom:3px;border-radius:999px;
+  background:var(--gl-thumb);
+  border:1px solid var(--gl-edge);
+  box-shadow:0 3px 10px -4px rgba(0,40,80,.28),inset 0 1px 0 rgba(255,255,255,.55);
+  pointer-events:none;opacity:0;z-index:0;
+  transition:transform .28s cubic-bezier(.22,1,.36,1),width .28s cubic-bezier(.22,1,.36,1),opacity .18s ease}
+body.chart .opt button,body.chart .modes button{
+  position:relative;z-index:1;width:auto;height:auto;border:0;border-radius:999px;
+  background:transparent;color:var(--ch-ink-2);cursor:pointer;white-space:nowrap;
+  font:500 12px/1.2 var(--font-ui);padding:5px 12px;
+  transition:color .2s var(--ease-ios)}
+body.chart .opt button+button,body.chart .modes button+button{border-left:0}
+body.chart .opt button:hover,body.chart .modes button:hover{color:var(--ch-ink);background:transparent}
+body.chart .opt button.on,body.chart .modes button.on{
+  background:transparent!important;color:var(--ch-ink)!important;font-weight:600;
+  box-shadow:none!important}
+body.chart .opt button.on::after,body.chart .modes button.on::after{display:none!important}
+
+/* ── 主体布局：左侧玻璃筛选岛 + 右侧玻璃曲目大厅 ───────────────────── */
+body.chart .wrap{
+  position:relative;z-index:5;
+  max-width:1560px;margin:0 auto;padding:22px 28px 0;
+  display:grid;grid-template-columns:288px minmax(0,1fr);gap:24px;align-items:start;
+  transition:opacity .4s cubic-bezier(.22,1,.36,1),transform .4s cubic-bezier(.22,1,.36,1)}
+
+/* 纯净听歌模式 */
+body.chart.zen .wrap{opacity:0;pointer-events:none;transform:translateY(18px) scale(.985)}
+body.chart.zen header{
+  background:transparent!important;border-bottom-color:transparent;box-shadow:none;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.chart.zen header .sub,body.chart.zen header .chartmark{opacity:0}
+
+/* 左侧筛选岛（1 盒玻璃） */
+body.chart .legend{
+  position:sticky;top:76px;max-height:calc(100vh - 216px);overflow-y:auto;
+  padding:18px 18px 16px;border-radius:24px;
+  border:1px solid var(--gl-edge);
+  background:var(--gl-panel);
+  backdrop-filter:blur(22px) saturate(1.65);
+  -webkit-backdrop-filter:blur(22px) saturate(1.65);
+  box-shadow:var(--ch-shadow),inset 0 1px 0 var(--gl-edge),inset 0 -1px 0 var(--gl-edge-2)}
+body.chart .legend::-webkit-scrollbar{width:5px}
+body.chart .legend::-webkit-scrollbar-thumb{background:var(--ch-rule-2);border-radius:999px}
+body.chart .legend-head{
+  padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--ch-rule)}
+body.chart .legend-head b{
+  font-family:var(--font-display);font-size:15px;font-weight:600;color:var(--ch-ink);letter-spacing:.01em}
+body.chart .legend .tools{display:flex;flex-direction:column;gap:9px;margin-bottom:14px}
+body.chart .legend .tools::before{display:none}
+body.chart .legend input.q{
+  width:100%;min-width:0;padding:9px 14px;border-radius:999px;
+  font:400 13px/1.3 var(--font-ui);color:var(--ch-ink);
+  border:1px solid var(--ch-rule-2);
+  background:color-mix(in srgb,var(--ch-paper-2) 68%,transparent)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  box-shadow:inset 0 1px 3px rgba(0,25,50,.08);
+  transition:border-color .2s var(--ease-ios),box-shadow .2s var(--ease-ios),background .2s var(--ease-ios)}
+body.chart .legend input.q::placeholder{color:var(--ch-ink-3)}
+body.chart .legend input.q:focus{
+  outline:none;border-color:var(--ch-sea);
+  background:color-mix(in srgb,var(--ch-paper) 88%,transparent)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--ch-sea) 20%,transparent)}
+body.chart .legend .opt{align-self:flex-start}
+
+body.chart .legend .grp{
+  display:block;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--ch-rule)}
+body.chart .legend .grp:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+body.chart .legend .grp>span:not(.chip){
+  display:block;margin-bottom:7px;padding:0;background:none;border:0;
+  font:600 11.5px/1.2 var(--font-ui);color:var(--ch-ink-3);letter-spacing:.03em}
+body.chart .chip{
+  display:inline-flex;align-items:center;gap:4px;margin:2px 5px 3px 0;
+  padding:4px 10px;border-radius:999px;cursor:pointer;
+  font:500 12px/1.25 var(--font-ui);color:var(--ch-ink-2);
+  border:1px solid var(--ch-rule);
+  background:color-mix(in srgb,var(--ch-paper-2) 48%,transparent)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  transition:color .18s var(--ease-ios),background .18s var(--ease-ios),border-color .18s var(--ease-ios),transform .18s var(--ease-ios)}
+body.chart .chip::before,body.chart .chip::after{display:none!important;content:none!important}
+body.chart .chip:hover{
+  color:var(--ch-ink);background:var(--gl-row-hover)!important;border-color:var(--ch-rule-2);transform:translateY(-1px)}
+body.chart .chip b{font-weight:500;font-size:10.5px;opacity:.72;font-variant-numeric:tabular-nums}
+body.chart .chip.on{
+  background:var(--gl-chip-on-bg)!important;color:var(--gl-chip-on-fg)!important;
+  border-color:transparent!important;font-weight:600;
+  box-shadow:0 4px 12px -4px color-mix(in srgb,var(--ch-sea) 50%,transparent)!important}
+body.chart .chip.on b{opacity:.88;color:inherit}
+
+body.chart #fEvent{
+  width:100%;max-width:none;padding:7px 28px 7px 12px;border-radius:12px;
+  font:400 12.5px/1.3 var(--font-ui);color:var(--ch-ink);
+  border:1px solid var(--ch-rule-2);
+  background:color-mix(in srgb,var(--ch-paper-2) 68%,transparent)!important;
+  color-scheme:light}
+html[data-theme=dark] body.chart #fEvent{color-scheme:dark}
+body.chart #fEvent option{color:var(--ch-ink);background:var(--ch-deep)}
+body.chart #fEvent option:checked{color:var(--ch-sea);background:var(--ch-paper-3)}
+
+/* ── 右侧曲目大厅（单层玻璃容器，内部 591 条 .row 严格零 blur） ──────── */
+body.chart .ledger{
+  border-radius:24px;overflow:hidden;
+  border:1px solid var(--gl-edge);
+  background:var(--gl-panel);
+  backdrop-filter:blur(22px) saturate(1.58);
+  -webkit-backdrop-filter:blur(22px) saturate(1.58);
+  box-shadow:var(--ch-shadow),inset 0 1px 0 var(--gl-edge)}
+
+/* 6 列严格对齐：No. | 曲目/标识 | 时长 | 大小 | 操作 | 播放 */
+body.chart .ledger-head,
+body.chart .row{
+  display:grid;
+  grid-template-columns:46px minmax(0,1fr) 62px 76px 64px 36px;
+  gap:14px;align-items:center}
+
+body.chart .ledger-head{
+  padding:11px 20px;border-bottom:1px solid var(--ch-rule);
+  background:color-mix(in srgb,var(--ch-paper-2) 55%,transparent);
+  font:600 11.5px/1.2 var(--font-ui);color:var(--ch-ink-3);letter-spacing:.02em}
+body.chart .ledger-head span:nth-child(3),
+body.chart .ledger-head span:nth-child(4),
+body.chart .ledger-head span:nth-child(5){text-align:right}
+
+body.chart .row{
+  position:relative;padding:12px 20px;
+  background:transparent!important;
+  border:0;border-bottom:1px solid var(--ch-rule);
+  border-left:3px solid transparent;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  box-shadow:none!important;
+  opacity:0;transform:translateY(5px);
+  transition:opacity .32s var(--ease-ios),transform .32s var(--ease-ios),
+    background .16s ease,border-left-color .18s ease}
+body.chart .row.in{opacity:1;transform:none}
+body.chart .row:last-child{border-bottom:0}
+body.chart .row:hover{
+  background:var(--gl-row-hover)!important;
+  border-left-color:color-mix(in srgb,var(--ch-sea) 52%,transparent)}
+body.chart .row.playing{
+  background:var(--gl-row-play)!important;
+  border-left-color:var(--ch-sea);
+  box-shadow:inset 4px 0 18px -10px color-mix(in srgb,var(--ch-sea) 68%,transparent)!important}
+body.chart .row.nextflash{box-shadow:inset 3px 0 0 var(--ch-sea)!important}
+
+body.chart .row .no{
+  font:500 12px/1.2 var(--font-mono);color:var(--ch-ink-3);text-align:right;
+  font-variant-numeric:tabular-nums}
+body.chart .row .no::after{display:none}
+body.chart .row .track-main{min-width:0}
+body.chart .row .nm{
+  display:inline;font:500 14.5px/1.35 var(--font-display);color:var(--ch-ink)}
+body.chart .row.playing .nm{font-weight:600;color:var(--ch-ink)}
+body.chart .row.playing .nm::before{display:none}
+body.chart .row .en{
+  display:inline-block;margin-left:8px;font:400 11px/1.2 var(--font-mono);
+  color:var(--ch-ink-3);vertical-align:baseline}
+body.chart .row .tags{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:3px}
+body.chart .row .tag{
+  font:400 11px/1.35 var(--font-ui);color:var(--ch-ink-3);
+  background:none!important;border:0!important;padding:0;white-space:nowrap}
+body.chart .row .tag::before,body.chart .row .tag::after{content:none!important}
 body.chart .row .tag.al{color:var(--ch-brass)}
 body.chart .row .tag.sh{color:var(--ch-sea)}
 body.chart .row .tag.ev{color:var(--ch-red)}
-body.chart .play{border:1px solid var(--ch-rule-2);background:var(--ch-paper);border-radius:999px;
-  transition:transform .2s cubic-bezier(.2,.8,.2,1),background .16s ease,color .16s ease,border-color .16s ease}
-body.chart .play:hover{background:var(--ch-sea);color:var(--ch-paper);border-color:var(--ch-sea);transform:scale(1.1)}
-body.chart .play:active{transform:scale(.93)}
-body.chart .row.playing .play{background:var(--ch-sea);border-color:var(--ch-sea);color:var(--ch-paper);
-  box-shadow:0 0 0 0 color-mix(in srgb,var(--ch-sea) 42%,transparent);
-  animation:gPlayPulse 2.2s ease-out infinite}
-@keyframes gPlayPulse{
-  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ch-sea) 36%,transparent)}
-  70%{box-shadow:0 0 0 9px transparent}
-  100%{box-shadow:0 0 0 0 transparent}
-}
-@media (prefers-reduced-motion:reduce){body.chart .row.playing .play{animation:none}}
-body.chart .row .no{color:var(--ch-ink-3);font-size:12px}
-body.chart .favc .favbtn{border:1px solid var(--ch-rule-2);border-radius:999px;background:transparent}
-body.chart .favc .favbtn.on{background:var(--ch-sea);border-color:var(--ch-sea);color:var(--ch-paper)}
-body.chart .empty{color:var(--ch-ink-3)}
 
-/* 播放器：现代极简悬浮音频坞（Studio Audio Dock，严守零 backdrop-filter） */
-body.chart{padding-bottom:136px}
+body.chart .row .mt,
+body.chart .row .msz{
+  text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;
+  font:500 12.5px/1.2 var(--font-ui);color:var(--ch-ink-2)}
+body.chart .row .msz{font-size:11.5px;font-weight:400;color:var(--ch-ink-3)}
+
+body.chart .row .favc{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+body.chart .rownext{
+  width:24px;height:24px;border-radius:999px;border:1px solid transparent;
+  background:transparent;color:var(--ch-ink-3);cursor:pointer;font-size:13px;
+  display:grid;place-items:center;opacity:.62;
+  transition:opacity .16s ease,color .16s ease,background .16s ease,border-color .16s ease}
+body.chart .row:hover .rownext,body.chart .row:focus-within .rownext{
+  opacity:1;color:var(--ch-sea);background:var(--ch-paper-2);border-color:var(--ch-rule-2)}
+body.chart .favc .favbtn{
+  width:24px;height:24px;border-radius:999px;border:1px solid var(--ch-rule-2);
+  background:transparent;color:var(--ch-ink-3);box-shadow:none}
+body.chart .favc .favbtn:hover{color:var(--ch-sea);border-color:var(--ch-sea);transform:scale(1.08)}
+body.chart .favc .favbtn.on{background:var(--gl-chip-on-bg);border-color:transparent;color:var(--gl-chip-on-fg)}
+body.chart .favc .favbtn svg{width:12px;height:12px}
+
+body.chart .play{
+  width:32px;height:32px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--ch-rule-2);background:var(--ch-paper-2);color:var(--ch-ink);
+  display:grid;place-items:center;position:relative;overflow:hidden;
+  transition:transform .2s cubic-bezier(.22,1,.36,1),background .18s ease,color .18s ease,border-color .18s ease}
+body.chart .play:hover{
+  background:var(--gl-chip-on-bg);color:var(--gl-chip-on-fg);border-color:transparent;transform:scale(1.09)}
+body.chart .play:active{transform:scale(.93)}
+body.chart .play svg{width:13px;height:13px;fill:currentColor}
+body.chart .row.playing .play{
+  background:var(--gl-chip-on-bg);color:var(--gl-chip-on-fg);border-color:transparent;
+  box-shadow:0 0 0 0 color-mix(in srgb,var(--ch-sea) 45%,transparent);
+  animation:icePulse 2.2s ease-out infinite}
+body.chart .row.playing .play svg{display:none}
+body.chart .row.playing .eq{display:flex;align-items:flex-end;gap:2px;height:12px;color:inherit}
+body.chart .eq{display:none}
+body.chart .eq u{width:2px;height:100%;border-radius:2px;background:currentColor;animation:bob .72s ease-in-out infinite alternate}
+body.chart .eq u:nth-child(2){animation-delay:-.24s}
+body.chart .eq u:nth-child(3){animation-delay:-.48s}
+@keyframes icePulse{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ch-sea) 42%,transparent)}
+  70%{box-shadow:0 0 0 9px transparent}
+  100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){
+  body.chart .row.playing .play,body.chart .eq u{animation:none}}
+
+/* 紧凑模式 */
+body.chart.compact .row{padding:7px 20px}
+body.chart.compact .row .nm{font-size:13.5px}
+body.chart.compact .row .en{font-size:10px}
+body.chart.compact .row .tags{margin-top:2px}
+body.chart.compact .row .tag{font-size:10px}
+body.chart .empty{padding:56px 16px;text-align:center;color:var(--ch-ink-3);font-size:14px}
+
+/* ── 主视觉：苹果 Liquid Glass × 荣耀 MagicOS 水珠液态玻璃播放器 ─────── */
 body.chart .bar{
-  left:50%;bottom:16px;width:min(980px,calc(100vw - 32px));
-  padding:11px 20px 13px;border:1px solid var(--ch-rule);border-top:1px solid var(--ch-rule);
-  border-radius:22px;background:var(--ch-bar);overflow:visible;
-  box-shadow:0 14px 36px -12px rgba(15,27,51,.14),0 2px 8px rgba(15,27,51,.05);
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-html[data-theme=dark] body.chart .bar{
-  border-color:var(--ch-rule-2);
-  box-shadow:0 18px 42px -12px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.06)}
+  position:fixed;left:50%;bottom:18px;z-index:40;
+  width:min(1000px,calc(100vw - 36px));
+  padding:14px 22px 15px;border-radius:28px;overflow:visible;
+  transform:translate(-50%,135%);opacity:0;pointer-events:none;
+  border:1px solid var(--gl-edge);
+  background:
+    radial-gradient(280px 140px at var(--mx,24%) var(--my,0%),
+      color-mix(in srgb,var(--ch-hi) 42%,transparent),transparent 70%),
+    linear-gradient(180deg,color-mix(in srgb,var(--gl-edge) 24%,transparent),transparent 42%),
+    var(--gl-bar);
+  box-shadow:
+    0 24px 60px -18px rgba(0,22,48,.52),
+    0 4px 16px -4px rgba(0,22,48,.22),
+    inset 0 1.5px 0 var(--gl-edge),
+    inset 0 -1px 0 var(--gl-edge-2),
+    inset 0 0 24px -8px color-mix(in srgb,var(--ch-sea-2) 26%,transparent);
+  backdrop-filter:blur(26px) saturate(1.78);
+  -webkit-backdrop-filter:blur(26px) saturate(1.78);
+  transition:transform .44s cubic-bezier(.22,1,.36,1),opacity .32s ease}
+/* 挂上 LiquidGlass 后叠加真边缘 SVG 位移折射 */
+html.lg body.chart .bar.bglg{
+  backdrop-filter:var(--lgf) blur(26px) saturate(1.78);
+  -webkit-backdrop-filter:var(--lgf) blur(26px) saturate(1.78)}
+body.chart .bar.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 body.chart .bar::before,body.chart .bar::after,
-body.chart .bar .barcompass,body.chart .bar .barwater,
-body.chart .bar .barwave,body.chart .bar .bc,
-body.chart .bar .hint,body.chart #pp::before,
-body.chart .tide::after,body.chart .tide .rail b::after{display:none!important;content:none!important}
-body.chart .bar .seekrow{display:flex;align-items:center;gap:12px;margin:0 0 9px;padding:0}
-body.chart .bar .seekrow .tm{flex:none;min-width:38px;font-family:var(--font-mono);font-size:11.5px;
-  font-weight:500;letter-spacing:0;color:var(--ch-ink-3);font-variant-numeric:tabular-nums}
+body.chart .bar .hint{display:none!important;content:none!important}
+
+/* 边框光学水珠叠加层：向外延展 14px，让顶边与侧边水珠自然跨骑玻璃边框 */
+body.chart .bar .bar-drops{
+  position:absolute;inset:-14px;width:calc(100% + 28px);height:calc(100% + 28px);
+  pointer-events:none;z-index:6}
+
+/* 拟真液态水玻璃细管进度条 */
+body.chart .bar .seekrow{
+  position:relative;z-index:2;
+  display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:0}
+body.chart .bar .seekrow .tm{
+  flex:none;min-width:40px;font:500 12px/1 var(--font-ui);
+  font-variant-numeric:tabular-nums;color:var(--ch-ink-2)}
 body.chart .bar .seekrow #t0{text-align:right}
 body.chart .bar .seekrow #t1{text-align:left}
+
 body.chart .bar .tide{
-  position:relative;flex:1;height:16px;margin:0;border:0;border-radius:999px;
-  background:var(--ch-paper-2);box-shadow:none;overflow:visible}
-body.chart .bar .tide svg{border-radius:999px;clip-path:inset(0 round 999px);overflow:hidden}
-body.chart .bar .tide .trough{fill:transparent}
-body.chart .bar .tide .w1{fill:color-mix(in srgb,var(--ch-sea) 36%,transparent);opacity:.9}
-body.chart .bar .tide .w2{fill:color-mix(in srgb,var(--ch-sea) 20%,transparent);opacity:.8}
-body.chart .bar .tide .crest{stroke:color-mix(in srgb,var(--ch-sea) 78%,transparent);stroke-width:1.4}
-body.chart .bar .tide .spec{display:none}
-body.chart .bar .tide .rail{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
-  height:3px;border-radius:999px;background:color-mix(in srgb,var(--ch-ink) 10%,transparent);
-  pointer-events:none;z-index:2}
-body.chart .bar .tide .rail em{border-radius:999px;background:color-mix(in srgb,var(--ch-sea) 28%,transparent)}
-body.chart .bar .tide .rail i{border-radius:999px;background:var(--ch-sea);box-shadow:none}
-body.chart .bar .tide .rail b{
-  position:absolute;top:50%;width:12px;height:12px;border-radius:50%;
-  background:var(--ch-sea);border:2px solid var(--ch-bar);
-  box-shadow:0 1px 4px rgba(0,0,0,.22);transform:translate(-50%,-50%);
-  transition:transform .16s ease}
-body.chart .bar .tide:hover .rail b,body.chart .bar .tide.drag .rail b{
-  width:12px;height:12px;transform:translate(-50%,-50%) scale(1.22)}
+  position:relative;flex:1;height:18px;margin:0;border:0;border-radius:999px;
+  background:transparent;box-shadow:none;overflow:visible;cursor:pointer;touch-action:none}
+body.chart .bar .tide-cv{
+  position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2}
+/* SVG 与旧 rail 保留给无障碍与回归探针读取真实状态，视觉由 Canvas 接管 */
+body.chart .bar .tide svg{
+  position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;z-index:1}
+body.chart .bar .tide .rail{opacity:0;pointer-events:none}
 body.chart .bar .tide .bub{
-  font-family:var(--font-mono);font-style:normal;font-size:11px;font-weight:500;
-  color:var(--ch-ink);background:var(--ch-bar);border:1px solid var(--ch-rule-2);
-  border-radius:999px;padding:3px 9px;top:-6px!important;box-shadow:var(--ch-shadow)}
+  position:absolute;z-index:8;pointer-events:none;opacity:0;
+  transform:translate(-50%,-150%);
+  padding:4px 10px;border-radius:999px;
+  font:600 11.5px/1.1 var(--font-ui);font-variant-numeric:tabular-nums;
+  color:var(--ch-ink);border:1px solid var(--gl-edge);
+  background:var(--gl-panel-strong);
+  box-shadow:0 8px 20px -8px rgba(0,22,48,.42);
+  transition:opacity .16s ease}
+body.chart .bar .tide.drag .bub{opacity:1}
+
+/* 下半控台三栏网格 */
 body.chart .bar .top{
+  position:relative;z-index:2;
   display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
-  align-items:center;gap:14px;padding:0}
-body.chart .bar .bar-meta{display:flex;align-items:center;gap:11px;min-width:0}
+  align-items:center;gap:16px;padding:0}
+body.chart .bar .bar-meta{display:flex;align-items:center;gap:12px;min-width:0}
+
+/* 琉璃唱片核心：旋转折光纹 + 音频低频微脉动 */
 body.chart .bar .disc{
-  width:36px;height:36px;border-radius:50%;flex:none;
-  border:1px solid var(--ch-rule-2);
+  position:relative;width:44px;height:44px;border-radius:50%;flex:none;
+  border:1px solid var(--gl-edge);
   background:
-    radial-gradient(circle at 50% 50%,var(--ch-bar) 0 4px,var(--ch-sea) 4.5px 6px,transparent 6.5px),
-    repeating-radial-gradient(circle at 50% 50%,var(--ch-paper-2) 0 3px,var(--ch-paper-3) 3px 5px)}
+    conic-gradient(from 40deg,
+      rgba(120,230,255,.32),rgba(255,255,255,.10) 18%,
+      rgba(22,135,198,.26) 36%,rgba(255,255,255,.42) 52%,
+      rgba(68,200,242,.22) 70%,rgba(255,255,255,.08) 88%,
+      rgba(120,230,255,.32)),
+    radial-gradient(circle at 34% 28%,rgba(255,255,255,.72),transparent 42%),
+    var(--ch-paper-3);
+  box-shadow:
+    0 6px 18px -6px rgba(0,30,60,.45),
+    0 0 calc(8px + var(--beat,0) * 18px) -4px color-mix(in srgb,var(--ch-sea) 72%,transparent),
+    inset 0 1px 0 rgba(255,255,255,.72);
+  transform:scale(calc(1 + var(--beat,0) * .045));
+  transition:box-shadow .18s ease}
+body.chart .bar .disc i{
+  position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 35% 35%,#fff,var(--ch-sea) 58%,var(--ch-deep));
+  border:1.5px solid var(--gl-edge)}
+body.chart .bar .disc.on{animation:discspin 14s linear infinite}
+@keyframes discspin{from{rotate:0deg}to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){body.chart .bar .disc.on{animation:none}}
+
 body.chart .bar .curwrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-body.chart .bar .cur{font-family:var(--font-display);font-size:14px;font-weight:600;
-  letter-spacing:0;color:var(--ch-ink);line-height:1.25}
-body.chart .bar .cur i{font-family:var(--font-ui);font-size:11.5px;font-style:normal;
-  font-weight:400;color:var(--ch-ink-3);margin-left:7px}
-body.chart .bar .cmeta{font-family:var(--font-ui);font-size:11px;letter-spacing:0;
-  color:var(--ch-ink-3);line-height:1.25}
-body.chart .bar .buf{font-family:var(--font-ui);font-size:10.5px;font-weight:500;
-  color:var(--ch-sea);background:var(--ch-sea-l);border:0;border-radius:999px;padding:2px 8px}
-body.chart .bar .bar-transport{display:flex;align-items:center;justify-content:center;gap:8px}
-body.chart .bar button{
-  width:34px;height:34px;border:0;border-radius:50%;background:transparent;
-  color:var(--ch-ink-2);box-shadow:none!important;display:grid;place-items:center;cursor:pointer;
-  transition:background .16s ease,color .16s ease,transform .14s ease}
-body.chart .bar button:hover{background:var(--ch-paper-2);color:var(--ch-ink);transform:none}
-body.chart .bar button:focus-visible{outline:2px solid var(--ch-sea);outline-offset:2px}
-body.chart .bar button:active{transform:scale(.94)}
-body.chart .bar button.on{background:var(--ch-sea-l);color:var(--ch-sea)}
+body.chart .bar .cur{
+  font:600 14.5px/1.25 var(--font-display);color:var(--ch-ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.chart .bar .cur i{
+  font:400 12px/1 var(--font-ui);font-style:normal;color:var(--ch-ink-3);margin-left:7px}
+body.chart .bar .cmeta{
+  font:400 11.5px/1.25 var(--font-ui);color:var(--ch-ink-3);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.chart .bar .buf{
+  flex:none;font:500 11px/1.2 var(--font-ui);color:var(--ch-sea);
+  background:var(--ch-sea-l);border-radius:999px;padding:3px 8px}
+
+/* 中央玻璃控制键 */
+body.chart .bar .bar-transport{display:flex;align-items:center;justify-content:center;gap:10px}
+body.chart .bar button:not(.modes button){
+  width:36px;height:36px;border-radius:50%;cursor:pointer;display:grid;place-items:center;
+  border:1px solid transparent;background:transparent;color:var(--ch-ink-2);
+  transition:background .18s var(--ease-ios),color .18s var(--ease-ios),transform .16s ease,border-color .18s ease}
+body.chart .bar button:not(.modes button):hover{
+  background:var(--gl-row-hover);color:var(--ch-ink);border-color:var(--ch-rule-2);transform:scale(1.06)}
+body.chart .bar button:not(.modes button):active{transform:scale(.93)}
+body.chart .bar button svg{width:17px;height:17px;fill:currentColor}
+body.chart .bar button.on{background:var(--ch-sea-l);color:var(--ch-sea);border-color:var(--gl-edge-2)}
+
 body.chart .bar #pp{
-  width:42px;height:42px;border:0;border-radius:50%;
-  background:var(--ch-sea);color:#FFFFFF;box-shadow:0 4px 12px -4px color-mix(in srgb,var(--ch-sea) 55%,transparent)!important}
-html[data-theme=dark] body.chart .bar #pp{color:#062E6F}
-body.chart .bar #pp:hover{background:color-mix(in srgb,var(--ch-sea) 88%,var(--ch-ink));color:#FFFFFF}
-html[data-theme=dark] body.chart .bar #pp:hover{color:#062E6F}
-body.chart .bar #pp svg{width:19px;height:19px}
+  width:46px;height:46px;border-radius:50%;
+  border:1px solid var(--gl-edge);
+  background:linear-gradient(155deg,
+    color-mix(in srgb,var(--ch-sea-2) 92%,#fff),
+    var(--ch-sea));
+  color:#ffffff;
+  box-shadow:
+    0 8px 22px -6px color-mix(in srgb,var(--ch-sea) 72%,transparent),
+    inset 0 1.5px 0 rgba(255,255,255,.72)!important}
+html[data-theme=dark] body.chart .bar #pp{color:#042033}
+body.chart .bar #pp:hover{transform:scale(1.08);filter:brightness(1.06)}
+body.chart .bar #pp svg{width:20px;height:20px}
+
+/* 右侧：滑移模式胶囊 + 微型玻璃水管音量条 + 队列键 */
 body.chart .bar .bar-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
-body.chart .bar .modes{
-  display:inline-flex;align-items:center;gap:2px;padding:3px;
-  border:0;border-radius:999px;background:var(--ch-paper-2)}
-body.chart .bar .modes button{
-  width:auto;height:auto;padding:5px 10px;border:0;border-radius:999px;
-  background:transparent;color:var(--ch-ink-2);font:500 11px/1.1 var(--font-ui);
-  letter-spacing:0;white-space:nowrap}
-body.chart .bar .modes button:hover{color:var(--ch-ink);background:color-mix(in srgb,var(--ch-ink) 6%,transparent)}
-body.chart .bar .modes button.on{background:var(--ch-bar);color:var(--ch-sea);font-weight:600;
-  box-shadow:0 1px 3px rgba(0,0,0,.08)!important}
-html[data-theme=dark] body.chart .bar .modes button.on{background:var(--ch-sea-l);color:#C2E7FF;box-shadow:none!important}
-body.chart .bar .modes button.on::after{display:none!important}
-body.chart .bar .vol-box{display:inline-flex;align-items:center;gap:6px;flex:none}
-body.chart .bar .vol-ic{width:16px;height:16px;color:var(--ch-ink-3);flex:none}
-body.chart .bar .vol{width:70px;height:4px;border-radius:999px;background:var(--ch-paper-3);border:0}
+body.chart .bar .modes button{font-size:11.5px;padding:5px 10px}
+
+body.chart .bar .vol-box{
+  --vol-pct:80%;
+  display:inline-flex;align-items:center;gap:7px;flex:none}
+body.chart .bar .vol-ic{width:16px;height:16px;color:var(--ch-ink-2);flex:none}
+body.chart .bar .vol{
+  -webkit-appearance:none;appearance:none;width:74px;height:7px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--lq-tube-edge);
+  background:
+    linear-gradient(90deg,var(--lq-water-1) 0%,var(--lq-water-2) var(--vol-pct),transparent var(--vol-pct)),
+    var(--lq-tube-bg);
+  box-shadow:inset 0 1px 2px rgba(0,25,50,.22)}
 body.chart .bar .vol::-webkit-slider-thumb{
-  -webkit-appearance:none;width:12px;height:12px;border-radius:50%;
-  background:var(--ch-sea);border:2px solid var(--ch-bar);box-shadow:0 1px 3px rgba(0,0,0,.22)}
+  -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  border:1.5px solid var(--lq-spec);
+  background:radial-gradient(circle at 32% 30%,#fff,var(--lq-water-1) 58%,var(--lq-water-2));
+  box-shadow:0 2px 6px rgba(0,25,50,.32)}
 body.chart .bar .vol::-moz-range-thumb{
-  width:12px;height:12px;border-radius:50%;
-  background:var(--ch-sea);border:2px solid var(--ch-bar)}
+  width:14px;height:14px;border-radius:50%;
+  border:1.5px solid var(--lq-spec);
+  background:radial-gradient(circle at 32% 30%,#fff,var(--lq-water-1) 58%,var(--lq-water-2));
+  box-shadow:0 2px 6px rgba(0,25,50,.32)}
+
+/* ── 播放列表抽屉：同源冰海琉璃 ────────────────────────────────────── */
 body.chart .queue{
-  bottom:112px;border-radius:20px;border:1px solid var(--ch-rule);border-top:1px solid var(--ch-rule);
-  box-shadow:0 18px 44px -14px rgba(15,27,51,.22)}
-html[data-theme=dark] body.chart .queue{box-shadow:0 18px 44px -14px rgba(0,0,0,.68)}
+  position:fixed;right:max(18px,calc(50vw - 500px));bottom:134px;z-index:38;
+  width:min(410px,calc(100vw - 24px));max-height:54vh;
+  display:flex;flex-direction:column;border-radius:24px;overflow:hidden;
+  border:1px solid var(--gl-edge);
+  background:var(--gl-panel-strong);
+  backdrop-filter:blur(24px) saturate(1.7);
+  -webkit-backdrop-filter:blur(24px) saturate(1.7);
+  box-shadow:var(--ch-shadow),inset 0 1px 0 var(--gl-edge);
+  transform:translateY(14px) scale(.97);opacity:0;pointer-events:none;
+  transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .22s ease}
+body.chart .queue.on{transform:none;opacity:1;pointer-events:auto}
+body.chart .qhead{
+  display:flex;align-items:center;gap:8px;padding:12px 16px;
+  border-bottom:1px solid var(--ch-rule);background:color-mix(in srgb,var(--ch-paper-2) 52%,transparent)}
+body.chart .qseal{
+  width:22px;height:22px;border-radius:7px;display:grid;place-items:center;
+  font:600 11px/1 var(--font-display);background:var(--gl-chip-on-bg);color:var(--gl-chip-on-fg)}
+body.chart .qhead b{font:600 13.5px/1 var(--font-display);color:var(--ch-ink)}
+body.chart .qcount,body.chart .qmode,body.chart .qhint{font-size:11.5px;color:var(--ch-ink-3)}
+body.chart .qhint{margin-left:auto;display:none}
+body.chart .qhead button{
+  width:26px;height:26px;border-radius:999px;border:1px solid var(--ch-rule);
+  background:transparent;color:var(--ch-ink-2);cursor:pointer;display:grid;place-items:center}
+body.chart .qhead button:hover{background:var(--gl-row-hover);color:var(--ch-ink)}
+body.chart #qorder{margin-left:auto}
+body.chart #qorder[hidden]+#qreset{margin-left:auto}
+body.chart .qlist{overflow-y:auto;padding:6px 8px 10px}
+body.chart .qrow{
+  display:grid;grid-template-columns:16px 26px minmax(0,1fr) auto auto;gap:8px;align-items:center;
+  padding:8px 10px;border-radius:12px;cursor:pointer;font-size:12.5px;color:var(--ch-ink-2);
+  transition:background .15s ease}
+body.chart .qrow:hover{background:var(--gl-row-hover);color:var(--ch-ink)}
+body.chart .qrow.on{background:var(--gl-row-play);color:var(--ch-ink);font-weight:600}
+body.chart .qrow .qhandle{opacity:.42;font-size:11px;cursor:grab;user-select:none}
+body.chart .qrow .qn{text-align:right;font-variant-numeric:tabular-nums;font-size:11px;color:var(--ch-ink-3)}
+body.chart .qrow .qt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.chart .qrow .qt i{margin-left:6px;font:400 10.5px/1 var(--font-mono);color:var(--ch-ink-3);font-style:normal}
+body.chart .qrow .qm{font-variant-numeric:tabular-nums;font-size:11.5px;color:var(--ch-ink-3)}
+body.chart .qrow .qacts{display:flex;gap:3px;opacity:0;transition:opacity .15s ease}
+body.chart .qrow:hover .qacts,body.chart .qrow:focus-within .qacts{opacity:1}
+body.chart .qact{
+  width:22px;height:22px;border-radius:999px;border:1px solid var(--ch-rule);
+  background:var(--ch-paper-2);color:var(--ch-ink-2);cursor:pointer;display:grid;place-items:center}
+body.chart .qact:hover{background:var(--gl-chip-on-bg);color:var(--gl-chip-on-fg);border-color:transparent}
+body.chart .qrow.dropbefore{box-shadow:inset 0 2px 0 var(--ch-sea)}
+body.chart .qrow.dropafter{box-shadow:inset 0 -2px 0 var(--ch-sea)}
+
+/* 桌宠海伦娜避让播放器：站在玻璃播放器上沿上方轻盈散步，不挡液态水进度条 */
+body.chart:has(.bar.on) #helenaPet{bottom:128px!important}
+@media (max-width:860px){
+  body.chart:has(.bar.on) #helenaPet{bottom:172px!important}
+}
+
+/* ── 压制 favorites.js 在 has-sitebg 下对本页的旧规则冲突 ───────────── */
+html.has-sitebg body.chart header{background:var(--gl-head)!important}
+html.has-sitebg body.chart .row{background:transparent!important}
+html.has-sitebg body.chart .row:hover{background:var(--gl-row-hover)!important}
+html.has-sitebg body.chart .row.playing{background:var(--gl-row-play)!important}
+html.has-sitebg body.chart .grp .chip:not(.on){
+  background:color-mix(in srgb,var(--ch-paper-2) 52%,transparent)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.has-sitebg body.chart .grp .chip.on{
+  background:var(--gl-chip-on-bg)!important;color:var(--gl-chip-on-fg)!important;border-color:transparent!important}
+html.has-sitebg body.chart .legend input.q{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.has-sitebg body.chart .chartlayer{
+  background:
+    radial-gradient(95% 70% at 15% 0%,color-mix(in srgb,var(--ch-sea-2) 14%,transparent),transparent 62%),
+    linear-gradient(180deg,color-mix(in srgb,var(--ch-wash) 70%,transparent),transparent 45%,
+      color-mix(in srgb,var(--ch-wash) 70%,transparent))}
+html.has-sitebg body.chart :is(.sub,.en,.mt,.dim){color:var(--ch-ink-2)!important;opacity:1!important}
+
+/* ── 响应式（含 390×844 窄屏零横向溢出） ───────────────────────────── */
+@media (max-width:1080px){
+  body.chart .wrap{grid-template-columns:252px minmax(0,1fr);gap:18px;padding:18px 18px 0}
+  body.chart header .sub{display:none}
+}
 @media (max-width:960px){
   body.chart .bar .vol-box{display:none}
+  body.chart .ledger-head,body.chart .row{grid-template-columns:38px minmax(0,1fr) 54px 58px 34px;gap:10px}
+  body.chart .ledger-head span:nth-child(4),body.chart .row .msz{display:none}
 }
 @media (max-width:860px){
-  body.chart{padding-bottom:164px}
-  body.chart .bar{left:10px;right:10px;width:auto;bottom:10px;padding:10px 12px 10px;border-radius:18px;
-    transform:translateY(105%)}
+  body.chart{padding-bottom:176px}
+  body.chart header{padding:10px 14px;gap:8px;flex-wrap:wrap}
+  body.chart header h1{font-size:17px}
+  body.chart .chartmark{display:none}
+  body.chart .wrap{grid-template-columns:1fr;padding:14px 12px 0;gap:14px}
+  body.chart .legend{position:static;max-height:none;padding:14px}
+  body.chart .ledger-head{padding:10px 12px}
+  body.chart .row{padding:10px 12px}
+  body.chart .row .en{display:block;margin-left:0;margin-top:2px;font-size:10px}
+  body.chart .bar{
+    left:10px;right:10px;bottom:10px;width:auto;padding:11px 14px 12px;border-radius:22px;
+    transform:translateY(125%)}
   body.chart .bar.on{transform:translateY(0)}
-  body.chart .bar .seekrow{gap:8px;margin-bottom:8px;padding:0}
-  body.chart .bar .seekrow .tm{min-width:34px;font-size:10.5px}
-  body.chart .bar .top{display:flex;flex-wrap:wrap;gap:8px 10px;padding:0}
-  body.chart .bar .bar-meta{flex:1 1 120px;gap:8px}
-  body.chart .bar .disc{width:28px;height:28px}
-  body.chart .bar .bar-transport{gap:4px;margin-left:auto}
-  body.chart .bar button{width:31px;height:31px}
-  body.chart .bar #pp{width:38px;height:38px}
+  body.chart .bar .seekrow{gap:8px;margin-bottom:9px}
+  body.chart .bar .top{display:flex;flex-wrap:wrap;gap:8px 10px}
+  body.chart .bar .bar-meta{flex:1 1 130px;gap:9px}
+  body.chart .bar .disc{width:34px;height:34px}
+  body.chart .bar .bar-transport{gap:5px;margin-left:auto}
+  body.chart .bar button:not(.modes button){width:32px;height:32px}
+  body.chart .bar #pp{width:40px;height:40px}
   body.chart .bar .bar-right{flex:0 0 100%;justify-content:space-between;gap:8px}
-  body.chart .bar .modes{flex:1;justify-content:space-between;overflow-x:auto}
-  body.chart .bar .modes button{flex:1;text-align:center;font-size:10.5px;padding:5px 6px}
-  body.chart .queue{bottom:152px;max-height:46vh}
+  body.chart .bar .modes{flex:1;justify-content:space-between}
+  body.chart .bar .modes button{flex:1;text-align:center;font-size:11px;padding:5px 4px}
+  body.chart .queue{right:10px;left:10px;width:auto;bottom:164px;max-height:46vh}
 }

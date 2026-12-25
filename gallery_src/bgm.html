@@ -654,7 +654,9 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
     <circle cx="32" cy="32" r="25"/><circle cx="32" cy="32" r="15"/>
     <path d="M32 7 L35 29 L57 32 L35 35 L32 57 L29 35 L7 32 L29 29 Z"/>
   </svg>
+  <button type="button" class="zenbtn" id="zenBtn" aria-pressed="false" title="纯净听歌模式（Z）：淡隐列表，纯享壁纸与水波">纯净</button>
   <div class="opt" id="gTheme" title="昼 / 夜配色（状态会记住）">
+    <span class="seg-thumb" aria-hidden="true"></span>
     <button data-t="light">昼</button><button data-t="dark">夜</button>
   </div>
 </header>
@@ -662,9 +664,9 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
 <div class="wrap">
   <aside class="legend">
     <div class="legend-head">
-      <b>航海图例</b>
+      <b>曲目筛选</b>
     </div>
-    <div class="tools"><input class="q" id="q" placeholder="搜曲名 / 中文 / 标识符 / 舰名   （/ 聚焦）" autocomplete="off"><div class="opt" id="gDensity" title="曲目行密度（状态会记住）：舒适=全信息，紧凑=单行标识、一屏更多首"><button data-d="cozy" class="on">舒适</button><button data-d="compact">紧凑</button></div></div>
+    <div class="tools"><input class="q" id="q" placeholder="搜曲名 / 标识符 / 舰名（/）" autocomplete="off"><div class="opt" id="gDensity" title="曲目行密度（状态会记住）：舒适=全信息，紧凑=单行标识、一屏更多首"><span class="seg-thumb" aria-hidden="true"></span><button data-d="cozy" class="on">舒适</button><button data-d="compact">紧凑</button></div></div>
     <div class="grp" id="gUsage"><span>用途</span></div>
     <div class="grp" id="gScene"><span>出处</span></div>
     <div class="grp" id="gEvent"><span>活动回忆</span>
@@ -676,15 +678,17 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
     <div class="grp"><span>收藏</span><span class="chip" id="cFav" title="只看已收藏的曲子">★ 只看收藏<b id="favN">0</b></span></div>
   </aside>
   <section class="ledger">
-    <div class="ledger-head" aria-hidden="true"><span>No.</span><span>曲目 / 标识</span><span>时长</span><span>大小</span><span></span></div>
+    <div class="ledger-head" aria-hidden="true"><span>No.</span><span>曲目 / 标识</span><span>时长</span><span>大小</span><span>操作</span><span></span></div>
     <div id="list"></div>
   </section>
 </div>
 
 <div class="bar" id="bar">
+  <canvas class="bar-drops" id="barDrops" aria-hidden="true"></canvas>
   <div class="seekrow">
     <span class="tm" id="t0">0:00</span>
     <div class="tide" id="tide" aria-label="播放进度">
+      <canvas class="tide-cv" id="tideCv" aria-hidden="true"></canvas>
       <svg viewBox="0 0 1000 46" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
@@ -738,6 +742,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
     </div>
     <div class="bar-right">
       <div class="modes" role="group" aria-label="播放模式">
+        <span class="seg-thumb" aria-hidden="true"></span>
         <button type="button" data-mode="seq" aria-pressed="false">顺序</button>
         <button type="button" data-mode="loop" aria-pressed="false">列表循环</button>
         <button type="button" data-mode="one" aria-pressed="false">单曲循环</button>
@@ -766,6 +771,8 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
 <script src="gemini_fx.js"></script>
 <script src="helena_pet.js" defer></script>
 <script src="water_bg.js"></script>
+<script src="liquid_glass.js"></script>
+<script src="bgm_liquid.js"></script>
 <script>
 const P='';
 let T=[],view=[],queue=[],idx=-1,fU='',fS='',fA='',fE='',knownDur=0,fFav=false;
@@ -783,7 +790,8 @@ try{ const m=localStorage.getItem('gallery.bgmMode'); if(MODES.includes(m)) MODE
   const KEY='gallery.bgmDensity'; let d='cozy';
   try{ if(localStorage.getItem(KEY)==='compact') d='compact'; }catch(e){}
   const paint=()=>{ document.body.classList.toggle('compact',d==='compact');
-    document.querySelectorAll('#gDensity button').forEach(b=>b.classList.toggle('on',b.dataset.d===d)); };
+    document.querySelectorAll('#gDensity button').forEach(b=>b.classList.toggle('on',b.dataset.d===d));
+    if(window.syncSegThumb) window.syncSegThumb(document.getElementById('gDensity')); };
   document.getElementById('gDensity').addEventListener('click',e=>{
     const b=e.target.closest('button'); if(!b||b.dataset.d===d) return;
     d=b.dataset.d; try{localStorage.setItem(KEY,d)}catch(e){} paint(); });
@@ -907,8 +915,19 @@ async function boot(){
   render();
   const th=$('gTheme');th.querySelector('[data-t="'+(document.documentElement.dataset.theme||'light')+'"]')
     .classList.add('on');
+  syncAllThumbs();
   th.onclick=e=>{const b=e.target.closest('button');if(!b)return;
-    [...th.querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b))};
+    [...th.querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));
+    syncSegThumb(th);};
+  /* 播放器冰海琉璃：挂载单盒真实边缘折射 + 液态水物理条 + 边框光学水珠 */
+  if(window.BgmLiquid){
+    BgmLiquid.init({bar:$('bar'), dropsCanvas:$('barDrops'), tide:$('tide'), tideCanvas:$('tideCv'), audio:A});
+    BgmLiquid.setKnownDuration(knownDur);
+  }
+  if(window.LiquidGlass&&LiquidGlass.on){
+    LiquidGlass.auto($('bar'), {cls:'bglg', kind:'bar', radius:28, ring:16});
+  }
+  syncVolCSS();
   if(!REDUCE) raf=requestAnimationFrame(t=>{last=t;tick(t)}); else draw();
   if(window.InkLoad) InkLoad.bootDone();
   /* 收藏：委托点击要在第一次 render() 之后挂（星标是拼进 innerHTML 的，没有委托就没人接点击，
@@ -957,8 +976,9 @@ function render(){
   $('list').innerHTML=view.length?view.map((t,i)=>`
     <div class="row${t.slug===curSlug?' playing':''}" data-i="${i}">
       <span class="no">${String(i+1).padStart(3,'0')}</span>
-      <span><span class="nm">${esc(name(t))}</span><span class="en">${esc(t.slug)}</span>${tags(t)}</span>
-      <span class="mt">${mmss(t.dur)}<i>${mb(t.size)}</i></span>
+      <span class="track-main"><span class="nm">${esc(name(t))}</span><span class="en">${esc(t.slug)}</span>${tags(t)}</span>
+      <span class="mt">${mmss(t.dur)}</span>
+      <span class="msz">${mb(t.size)}</span>
       <span class="favc"><button class="rownext" data-i="${i}" type="button" title="下一首播放" aria-label="下一首播放">↳</button>${window.Fav?Fav.btn('bgm',t.slug,name(t)):''}</span>
       <button class="play" data-i="${i}" title="播放"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
         <span class="eq"><u></u><u></u><u></u></span></button>
@@ -1001,12 +1021,29 @@ function playView(i){
   markQueueOrigin();
   playQueue(i);
 }
+let _barMountedOnce=false;
 function playQueue(i){
   if(i<0||i>=queue.length)return;
   idx=i; const t=queue[i];
   knownDur=t.dur||0;                        /* 服务器无 Range 时 A.duration 是 Infinity，先用手上的真值 */
+  if(window.BgmLiquid){
+    BgmLiquid.setKnownDuration(knownDur);
+    BgmLiquid.wakeAudio();
+    BgmLiquid.pulseDrops(0.95);
+    BgmLiquid.splash(0.18, 0.72);
+  }
   A.src=t.url;A.play().catch(()=>{});
-  $('bar').classList.add('on');$('cur').innerHTML=esc(name(t))+(t.title_cn&&t.title!==t.title_cn?`<i>${esc(t.title)}</i>`:'');
+  const barEl=$('bar');
+  barEl.classList.add('on');
+  if(!_barMountedOnce){
+    _barMountedOnce=true;
+    requestAnimationFrame(()=>{
+      syncAllThumbs();
+      if(window.BgmLiquid) BgmLiquid.resize();
+      if(window.LiquidGlass&&LiquidGlass.on) LiquidGlass.refresh();
+    });
+  }
+  $('cur').innerHTML=esc(name(t))+(t.title_cn&&t.title!==t.title_cn?`<i>${esc(t.title)}</i>`:'');
   $('cmeta').textContent=[t.album,t.usage,(t.events||[])[0]].filter(Boolean).join(' · ');
   $('t1').textContent=mmss(knownDur);document.title=name(t)+' · 音乐库';
   [...document.querySelectorAll('#list .row')].forEach(r=>{
@@ -1046,6 +1083,7 @@ function setMode(m,silent){
     b.title=MODE_NAMES[b.dataset.mode]+'（M 切换）';
   });
   const qm=$('qmode'); if(qm) qm.textContent=MODE_NAMES[m];
+  syncSegThumb(document.querySelector('.modes'));
   if(!silent){ /* 只改状态，不弹 toast 打断看列表 */ }
 }
 function markQueueOrigin(){
@@ -1210,14 +1248,17 @@ function bubble(e){const r=tide.getBoundingClientRect();const f=at(e);
 tide.onpointerenter=e=>{tide.classList.add('drag');bubble(e)};
 tide.onpointerleave=()=>{if(!tide.dataset.hold)tide.classList.remove('drag')}
 tide.onpointermove=bubble;
-tide.onpointerdown=e=>{tide.dataset.hold=1;tide.classList.add('drag');tide.setPointerCapture(e.pointerId);bubble(e)};
+tide.onpointerdown=e=>{tide.dataset.hold=1;tide.classList.add('drag');tide.setPointerCapture(e.pointerId);bubble(e);
+  if(window.BgmLiquid){const f=at(e);BgmLiquid.setHoldProgress(f);BgmLiquid.splash(f,1.05);}};
 tide.addEventListener('pointermove',e=>{if(tide.dataset.hold){bubble(e);const f=at(e);
+  if(window.BgmLiquid) BgmLiquid.setHoldProgress(f);
   $('w1').setAttribute('d',wavePath(f,phase,2.2+amp*4.6,17,1));
   const rf=$('tidefill'),rb=$('tidebead');
   if(rf)rf.style.transform='scaleX('+f.toFixed(4)+')';
   if(rb)rb.style.left=(f*100).toFixed(3)+'%';}});
 tide.onpointerup=e=>{const f=at(e),d=total();
   if(d)A.currentTime=f*d;
+  if(window.BgmLiquid){BgmLiquid.setHoldProgress(null);BgmLiquid.splash(f,0.92);BgmLiquid.pulseDrops(0.45);}
   delete tide.dataset.hold;tide.classList.remove('drag');
   const rip=$('rip');rip.setAttribute('cx',(f*W).toFixed(1));
   rip.classList.remove('go');void rip.offsetWidth;rip.classList.add('go')};
@@ -1229,6 +1270,7 @@ $('list').onclick=e=>{
 };
 $('q').oninput=()=>{render()};
 $('pp').onclick=()=>{
+  if(window.BgmLiquid){ BgmLiquid.wakeAudio(); BgmLiquid.pulseDrops(0.6); }
   if(!A.paused){ A.pause(); return; }
   if(A.src){ A.play(); return; }
   if(!ensureQueue()) return;
@@ -1291,8 +1333,39 @@ $('qlist').addEventListener('dragend',()=>{
   document.querySelectorAll('.qrow.dragging,.qrow.dropbefore,.qrow.dropafter')
     .forEach(x=>x.classList.remove('dragging','dropbefore','dropafter'));
 });
+function syncSegThumb(box){
+  if(!box) return;
+  const thumb=box.querySelector('.seg-thumb');
+  const active=box.querySelector('button.on');
+  if(!thumb||!active) return;
+  const w=active.offsetWidth;
+  if(w<2) return;
+  thumb.style.width=w+'px';
+  thumb.style.transform='translateX('+active.offsetLeft+'px)';
+  thumb.style.opacity='1';
+}
+window.syncSegThumb=syncSegThumb;
+function syncAllThumbs(){
+  syncSegThumb($('gTheme'));
+  syncSegThumb($('gDensity'));
+  syncSegThumb(document.querySelector('.modes'));
+}
+window.addEventListener('resize',syncAllThumbs,{passive:true});
+function syncVolCSS(){
+  const vb=document.querySelector('.vol-box');
+  if(vb) vb.style.setProperty('--vol-pct',(Math.max(0,Math.min(1,+$('vol').value||0))*100).toFixed(1)+'%');
+}
 $('vol').value=A.volume;
-$('vol').oninput=e=>{A.volume=+e.target.value;localStorage.setItem('gallery.vol',e.target.value)};
+syncVolCSS();
+$('vol').oninput=e=>{A.volume=+e.target.value;localStorage.setItem('gallery.vol',e.target.value);syncVolCSS();};
+function toggleZen(force){
+  const next=force===undefined?!document.body.classList.contains('zen'):!!force;
+  document.body.classList.toggle('zen',next);
+  const zb=$('zenBtn');
+  if(zb){ zb.classList.toggle('on',next); zb.setAttribute('aria-pressed',next?'true':'false'); zb.textContent=next?'还原':'纯净'; }
+  if(next && QOPEN) toggleQueue(false);
+}
+if($('zenBtn')) $('zenBtn').onclick=()=>toggleZen();
 $('fEvent').onchange=e=>{ fE=e.target.value; render(); };
 document.querySelectorAll('.grp').forEach(g=>g.onclick=e=>{
   const b=e.target.closest('.chip');if(!b)return;
@@ -1311,7 +1384,8 @@ document.onkeydown=e=>{
   if(e.target.tagName==='INPUT'&&e.target.id!=='vol')return;
   if(e.code==='Space'){e.preventDefault();$('pp').click()}
   else if(e.key==='/'){e.preventDefault();$('q').focus()}
-  else if(e.key==='Escape'){$('q').value='';render()}
+  else if(e.key==='Escape'){if(document.body.classList.contains('zen'))toggleZen(false);else{$('q').value='';render()}}
+  else if(e.key==='z'||e.key==='Z'){e.preventDefault();toggleZen()}
   else if(e.key==='l'||e.key==='L'){e.preventDefault();toggleQueue()}
   else if(e.key==='m'||e.key==='M'){e.preventDefault();setMode(nextMode(MODE))}
   else if(e.key==='ArrowUp'){e.preventDefault();$('vol').value=A.volume=Math.min(1,A.volume+.05);
@@ -1324,8 +1398,8 @@ document.onkeydown=e=>{
 setMode(MODE,true);
 boot();
 
-/* 本页已改为纸本海图皮肤：不再挂 LiquidGlass。
-   动态站用背景仍由 site_bg_live.js 提供；海图层只压纸色与经纬网，不做模糊。 */
+/* 音乐库 · 澄澈冰海琉璃：仅播放器 #bar 1 盒挂载 LiquidGlass 真实边缘折射，
+   591 条普通曲目行保持 zero backdrop-filter 保证 60fps 滚动。 */
 </script>
 </body>
 </html>

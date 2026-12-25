@@ -264,10 +264,12 @@ window.addEventListener('pointermove',e=>{
 },{passive:true});
 window.addEventListener('pointerdown',e=>{ bgWake(e.clientX,e.clientY,true); },{passive:true});
 window.addEventListener('blur',()=>{ BG.last=null; });
-/* 音乐库页有自己的海图背景，要在这层上面保留水波；给它一个显式开关，
-   其它页仍然遵守「设了站用背景就让位」的既有规则。 */
+/* 全站统一（2026-12-25）：静态壁纸/立绘背景（bg/skin）上保留透明 WebGL 水波叠加；
+   只有 Spine / Live2D 动态背景才让位停循环（避免双 WebGL 叠加耗帧与干扰角色）。
+   音乐库 force-water 仍然覆盖一切情况。 */
 const forceWater=()=>document.body.classList.contains('force-water');
-const siteBgOn=()=>!forceWater()&&!!(window.SiteBg&&SiteBg.get());
+const isLiveBg=()=>{ const v=window.SiteBg&&SiteBg.get(); return !!(v&&(v.kind==='spine'||v.kind==='live2d')); };
+const siteBgOn=()=>!forceWater()&&isLiveBg();
 function bgSync(){
   const h=document.getElementById('bgfx'); if(!h) return;
   /* 「减少动效」与「设了站用背景」是同一种状态：水面不是当前的背景 ⇒ 停循环 + 清屏。

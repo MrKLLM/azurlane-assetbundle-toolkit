@@ -461,6 +461,8 @@ async function sync(){
   /* 站用背景是 id 唯一标识：kind+key 相同就不重建（避免 renderActs 反复触发时闪一下） */
   var myseq=++seq;
   ensureHost();
+  /* 立刻挂上 has-livebg 让水波层同步退场；若下面加载失败 catch 里会摘掉退回静态/水面 */
+  document.documentElement.classList.add('has-livebg');
   lastErr=null;
   var my={ cancelled:false, stop:function(){} };
   cur=my;                                  // 先占位，避免加载期间又一次 sync 起两份

@@ -207,11 +207,10 @@ function css(){
    /* ⚠️ 上面这一串**必须以 '+ 结尾**：这里曾经写成 ';'，于是 textContent 就地结束，
       后面四条（压光晕、藏首页水面 canvas、星标 .corner/.tr 定位）全被静默丢掉 ——
       JS 不报错、CSS 不生效，是那种"功能看着在、屏幕上没有"的失效。 */
+   /* 透明 WebGL 水波（alpha:true）默认叠加在静态壁纸/立绘上（2026-12-25 全站统一）；
+      只有动态背景（Spine/Live2D）才由 site_bg_live.js 的 html.has-livebg #bgfx canvas{display:none} 让位。
+      光晕保留一点当氛围，压在图上不抢戏。 */
    'html.has-sitebg #bgfx .glow,html.has-sitebg .amb i{opacity:.2}'+
-   /* ⚠️ 首页那层水面 canvas 是**不透明**的（WebGL 默认 alpha:false），整层铺满视口 ⇒
-      设了站用背景必须把它藏掉，否则背景图 100% 被盖住（实测两张截图一模一样）。
-      光晕反而要留一点：它是"海边的感觉"，压在图上当氛围。 */
-   'html.has-sitebg #bgfx canvas{display:none}'+
    /* 卡片上的星标位置：各页容器不同，这里只给"右上角浮标"这一种通用摆法 */
    '.favbtn.corner{position:absolute;top:7px;z-index:6;left:7px}'+
    /* 首页徽章在右上、背景库徽章在左上 ⇒ 同一个角标要能翻边 */

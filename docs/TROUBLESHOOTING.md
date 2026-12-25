@@ -13929,3 +13929,23 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **验证**：`panel_live_probe.py`、`check_paths.py --strict`、`check_diag_hygiene.py` 全绿；`#bggalmodal` 三类目默认无和谐版、筛选联动、竖屏立绘 `contain` 及 `←/→` 预览全部通过并截图目视核验；4+1 隔离试导 `EXPORT_RC 0`、`LEFTOVER 0`。
 **全量换入收官（2026-12-25）**：备份 `Output/_OLD_bak/cg_v2_pre_spine43_inkfix_20261225/`（257 PNG），全库重导 `完成 255 / 跳过 0 / 失败 0`（耗时 294s）；逐张比对 `SAME=176 / CHANGED=81`，极小 `<15%` CG 从 **7 → 0**（`antu_3` +74.6%、`haichou_2`/`_asmr` +54.9%、`yunlong_3` +53.8%、`aluomangshi_2` +53.0%、`beikaluolaina_3` +51.9%、`maoxianhao_2` +51.3%、`siwangzhuzai_2` +38.3%、`zhaohe_4`/`_hx` +34.1%、`suweiaitongmeng_4` +27.8%）；零回退审计检出 7 张 `DROPS > 5%`（`keliaopeitela_3`、`mojiaduoer_5`、`bojiateli_2` 等，目视确认旧版更满幅），已从备份原样回滚并重建对应 `_cg.webp`（净保留 74 张改善 / 0 回退，`make_thumbs.py` 重建 `81+7` 张全绿 `err=0`）。
 **涉及文件**：`gallery_src/cg_export.html`、`gallery_src/index.html`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`。
+
+---
+
+## §276 全站静态背景统一叠加水波 & 音乐库「澄澈冰海琉璃」液态水珠播放器重构（2026-12-25）
+
+**改动与契约**：
+1. **静态背景叠加水波（画廊 / 背景库 / 音乐库统一）**：
+   - `gallery_src/favorites.js` 移除 `html.has-sitebg #bgfx canvas{display:none}`，保留透明 WebGL 水波叠加在静态壁纸/立绘上；
+   - `gallery_src/water_bg.js` 的 `siteBgOn()` 改为仅当 `SiteBg.get().kind` 为 `spine`/`live2d` 且非 `force-water` 时返回 `true`（停循环让位）；
+   - `gallery_src/site_bg_live.js` 在确认 `isLive(v)` 后立即挂 `html.has-livebg`（加载失败时 catch 仍自动摘除退回静态底）。
+2. **音乐库冰海琉璃 & 液态水珠播放器**：
+   - 新增 `gallery_src/bgm_liquid.js`（零依赖 Canvas 2D），提供：① `LiquidTide`（#tideCv）：96 列 1D 弹簧高度场活水、曲面弯月面、有机双层弧光焦散、上浮微气泡、拖动飞沫、光学露珠滑块与管壁反光；② `FrameDroplets`（#barDrops，`inset:-14px` 包裹播放器边框）：11 颗贴边光学水珠（柔投影+焦散亮斑+菲涅尔暗边+双高光），支持指针掠过微颤、切歌轻颤与偶发侧边滑落留痕重凝；③ 安全 `AudioMeter`（懒创建、严格 `connect(destination)`、全 `try/catch` 兜底）；已纳入 `scripts/deploy_gallery.py` `FILES`。
+   - `gallery_src/bgm.html` & `gallery_src/bgm_chart.css`：掀开旧 90% 灰幕，双主题「澄澈冰海琉璃」分层玻璃；修复表头 6 列严格对齐（`No. | 曲目/标识 | 时长 | 大小 | 操作 | 播放`）；新增滑移胶囊、琉璃唱片、微型玻璃水管音量条、一键「纯净听歌」模式（`#zenBtn` / `Z`）；仅 `#bar` 1 盒挂载 `LiquidGlass` 真边缘折射（`buckets=1`），591 条普通 `.row` 严格零 `backdrop-filter`；桌宠 `#helenaPet` 在 `#bar.on` 时自动抬至播放器上方避免遮挡进度条。
+
+**踩坑与修复**：
+- `water_bg_check.py` 复用同一 Chrome profile 时，上一页写入的 `localStorage['gallery.sitebg']` 会污染下一页初始态；且 CDP `Page.addScriptToEvaluateOnNewDocument` 必须先 `cmd('Page.enable')` 才会生效。另：`probe_spine` 是假 key，`site_bg_live.js` 真实加载失败会主动摘除 `has-livebg` 退回静态底，因此探针改为同时验 `siteBg=true/raf=false` 与 `has-livebg` CSS 规则。
+- 桌宠 `#helenaPet` 原先在 `bottom:4px`，在音乐库正好遮住液态水管右侧 80%~90% 区域；改 `body.chart:has(.bar.on) #helenaPet{bottom:128px!important}` 后站到播放器上方。
+- 焦散首版用平行斜纹过于规整，改为双层错相正弦贝塞尔光带 + `lighter` 混合后水光更自然。
+
+**涉及文件**：`gallery_src/favorites.js`、`gallery_src/water_bg.js`、`gallery_src/site_bg_live.js`、`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`scripts/deploy_gallery.py`、`scripts/diag/water_bg_check.py`、`scripts/diag/bgm_page_probe.py`。

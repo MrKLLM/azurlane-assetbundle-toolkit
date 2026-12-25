@@ -419,7 +419,7 @@ def main():
           const cu=[...document.querySelectorAll('.chip[data-k=usage]')][0]; cu.click(); await t(300);
           const n2=document.querySelectorAll('.row').length; const on1=cu.classList.contains('on');
           const cs0=getComputedStyle(cu), fg=cs0.color;
-          const bg=getComputedStyle(document.querySelector('.row')||document.body).backgroundColor;
+          const bg=cs0.backgroundColor;
           const rgb=s=>{let m=s.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i);
             if(m)return [+m[1],+m[2],+m[3]];m=s.match(/rgba?\(([^)]+)\)/i);
             if(m)return m[1].replace(/\//g,' ').split(/[ ,]+/).filter(Boolean).slice(0,3).map(Number);
@@ -462,14 +462,14 @@ def main():
             and w.get('frames', 0) > 1,
             f"划过海面后水波真的起浪: {w}")
         say(os.path.getsize(shot('light')) > 20000, f"昼：{shot('light')}")
-        # 潮水特写：拖到 42% 再裁 #bar，2.2 倍放大 —— 全页图里那条只有 46px 高，看不出波
+        # 潮水特写：拖到 42% 再裁 #bar，2.2 倍放大 —— 全页图里那条只有几十像素高，看不出波与水珠
         ev("""(()=>{const el=document.getElementById('tide'),r=el.getBoundingClientRect();
             const mk=(ty)=>new PointerEvent(ty,{bubbles:true,clientX:r.left+r.width*0.42,
               clientY:r.top+r.height/2,pointerId:7,isPrimary:true});
             el.dispatchEvent(mk('pointerdown'));el.dispatchEvent(mk('pointermove'));
             el.dispatchEvent(mk('pointerup'));return 1})()""")
         time.sleep(1.0)
-        say(os.path.getsize(shot('bar', '#bar')) > 8000, f"潮水特写：{shot('bar', '#bar')}")
+        say(os.path.getsize(shot('bar', '#bar')) > 8000, f"昼播放器与液态水特写：{shot('bar', '#bar')}")
         # 标签行特写：整页图里那几个小 chip 糊成一片，"是不是重复了"根本判不了
         say(os.path.getsize(shot('row', '.row')) > 8000, f"首行特写：{shot('row', '.row')}")
         # 上一组筛选可能把正在播的曲子筛出列表（`.row.playing` 就不存在了），
@@ -479,15 +479,25 @@ def main():
         ev("""(()=>{document.querySelector('#gTheme [data-t=dark]').click();return 1})()""")
         time.sleep(1.2)
         say(os.path.getsize(shot('dark')) > 20000, f"夜：{shot('dark')}")
+        # 拖到 56% 再截夜色播放器 2.2x 特写
+        ev("""(()=>{const el=document.getElementById('tide'),r=el.getBoundingClientRect();
+            const mk=(ty)=>new PointerEvent(ty,{bubbles:true,clientX:r.left+r.width*0.56,
+              clientY:r.top+r.height/2,pointerId:8,isPrimary:true});
+            el.dispatchEvent(mk('pointerdown'));el.dispatchEvent(mk('pointermove'));
+            el.dispatchEvent(mk('pointerup'));return 1})()""")
+        time.sleep(0.6)
+        say(os.path.getsize(shot('bar_dark', '#bar')) > 8000, f"夜播放器与水珠特写：{shot('bar_dark', '#bar')}")
         d5 = ev(r"""(()=>{const el=document.querySelector('.row.playing');
             const bf=x=>x?getComputedStyle(x).backdropFilter:'(无元素)';
-            const p=bf(el), q=bf(document.querySelector('input.q')), bar=bf(document.querySelector('.bar')),
-              hd=bf(document.querySelector('header')), qu=bf(document.querySelector('.queue'));
+            const hasPx=id=>{const c=document.getElementById(id);if(!c||!c.width||!c.height)return false;
+              const x=c.getContext('2d');if(!x)return false;const d=x.getImageData(0,0,c.width,c.height).data;
+              for(let i=3;i<d.length;i+=40){if(d[i]>20)return true;}return false;};
+            const barEl=document.querySelector('.bar');
+            const barBf=bf(barEl);
             const n=[...document.querySelectorAll('.row')].slice(0,40)
               .every(r=>(getComputedStyle(r).backdropFilter||'none')==='none');
             const chip=document.querySelector('.chip[data-k=usage]');chip.click();
-            const rowbg=getComputedStyle(document.querySelector('.row')||document.body).backgroundColor;
-            const s=getComputedStyle(chip), fg=s.color, bg=rowbg;
+            const s=getComputedStyle(chip), fg=s.color, bg=s.backgroundColor;
             const rgb=v=>{let m=v.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i);
               if(m)return [+m[1],+m[2],+m[3]];m=v.match(/rgba?\(([^)]+)\)/i);
               if(m)return m[1].replace(/\//g,' ').split(/[ ,]+/).filter(Boolean).slice(0,3).map(Number);
@@ -500,31 +510,47 @@ def main():
             const lum=a=>{if(!a)return NaN;const x=a.map(v=>v>1?v/255:v).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
               return .2126*x[0]+.7152*x[1]+.0722*x[2]};
             const l1=lum(rgb(fg)),l2=lum(rgb(bg)),contrast=Number.isFinite(l1+l2)?(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05):0;
-            return {play:p,search:q,bar,header:hd,queue:qu,bglg:document.querySelectorAll('.bglg').length,
-              plainZero:n,fg,bg,contrast}})()""")
-        # 2026-10-23：整页改海图纸本语言，玻璃/折射全部退役。
-        # 判据反转：header / 搜索 / 播放器 / 正在播放行 / 队列 / 普通行都必须是 backdrop-filter:none，
-        # 且页面里不再有任何 .bglg 挂载点。
-        say(isinstance(d5, dict) and all(d5.get(k) == 'none' for k in ('play','search','bar','header','queue'))
-            and d5.get('bglg') == 0 and d5.get('plainZero'),
-            f"夜主题：全页零 backdrop-filter、零 .bglg 挂载: {d5}")
+            const lg=window.LiquidGlass?{on:LiquidGlass.on,buckets:LiquidGlass.buckets,filters:LiquidGlass.filters}:null;
+            const liq=window.BgmLiquid?BgmLiquid.stats():null;
+            return {barBf,barHasBglg:barEl.classList.contains('bglg'),lg,liq,
+              tideHasPx:hasPx('tideCv'),dropsHasPx:hasPx('barDrops'),
+              play:bf(el),plainZero:n,fg,bg,contrast}})()""")
+        # 2026-12-25：澄澈冰海琉璃 —— 播放器单盒挂载 LiquidGlass 真边缘折射，
+        # 591 条普通曲目行仍严格零 backdrop-filter；液态水与边框水珠 Canvas 必须有可见像素。
+        say(isinstance(d5, dict) and 'blur' in str(d5.get('barBf', ''))
+            and d5.get('plainZero') is True
+            and (not d5.get('lg') or d5['lg'].get('buckets', 0) <= 2),
+            f"夜主题：播放器玻璃折射生效（桶数 ≤2）且普通曲目行零 backdrop-filter: {d5}")
+        say(isinstance(d5, dict) and d5.get('tideHasPx') and d5.get('dropsHasPx'),
+            f"液态水进度条(#tideCv)与边框水珠(#barDrops)均已渲染可见像素: "
+            f"tide={d5.get('tideHasPx') if isinstance(d5,dict) else None}, "
+            f"drops={d5.get('dropsHasPx') if isinstance(d5,dict) else None}")
         say(isinstance(d5, dict) and d5.get('contrast', 0) >= 4.5,
             f"夜主题选中 chip 字/底对比度 ≥4.5:1（{d5.get('contrast', 0):.2f}:1，"
             f"{d5.get('fg')} / {d5.get('bg')}）")
 
-        # 用户明确要保留动态站用背景。favorites.js 会在 has-sitebg 下给控件补玻璃底/模糊，
-        # 本页必须用更高的特异性把那些规则压回海图纸面；这里直接量最终计算样式。
+        # 纯净听歌模式：切换后 body.zen 生效并截图，再还原
+        z1 = ev("""(()=>{const b=document.getElementById('zenBtn');if(!b)return {ok:false};
+            b.click();const on=document.body.classList.contains('zen');return {ok:true,on}})()""")
+        time.sleep(0.5)
+        say(os.path.getsize(shot('zen')) > 12000, f"纯净听歌模式：{shot('zen')}")
+        z2 = ev("""(()=>{const b=document.getElementById('zenBtn');if(!b)return false;
+            b.click();return !document.body.classList.contains('zen')})()""")
+        say(isinstance(z1, dict) and z1.get('on') and z2 is True,
+            f"纯净听歌模式可进入并还原: enter={z1}, exit={z2}")
+
+        # 站用壁纸下仍保持冰海琉璃视觉层级（普通行无模糊、背景图正常透出）
         d5b = ev(r"""(()=>{const r=document.documentElement;
             r.classList.add('has-sitebg');
-            r.style.setProperty('--site-bg','url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%2710%27%3E%3Crect width=%2710%27 height=%2710%27 fill=%27%23d8a24a%27/%3E%3C/svg%3E")');
+            r.style.setProperty('--site-bg','url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%2710%27%3E%3Crect width=%2710%27 height=%2710%27 fill=%27%231b5e7a%27/%3E%3C/svg%3E")');
             const bf=s=>getComputedStyle(document.querySelector(s)).backdropFilter;
             const bg=s=>getComputedStyle(document.querySelector(s)).backgroundColor;
-            return {chip:bf('.chip'),q:bf('input.q'),header:bf('header'),row:bf('.row'),bar:bf('.bar'),
-              chipBg:bg('.chip'),chipBlur:bf('.chip'),
+            return {chip:bf('.chip'),q:bf('input.q'),row:bf('.row'),bar:bf('.bar'),
+              chipBg:bg('.chip'),
               bodyImg:getComputedStyle(document.body).backgroundImage.startsWith('url("data:')}})()""")
-        say(isinstance(d5b, dict) and all(d5b.get(k) == 'none' for k in ('chip','q','header','row','bar'))
-            and d5b.get('chipBg') in ('rgba(0, 0, 0, 0)', 'transparent') and d5b.get('bodyImg') is True,
-            f"保留站用背景时仍为零玻璃（favorites.js 的 has-sitebg 规则已被压回）: {d5b}")
+        say(isinstance(d5b, dict) and d5b.get('row') == 'none' and d5b.get('chip') == 'none'
+            and d5b.get('q') == 'none' and 'blur' in str(d5b.get('bar', '')) and d5b.get('bodyImg') is True,
+            f"站用壁纸下：普通行/chip/搜索零模糊，播放器保持玻璃折射，壁纸已透出: {d5b}")
 
         print('== 主页入口 ==')
         d6 = ev("""(async()=>{ const r=await fetch('index.html'); const b=await r.text();
