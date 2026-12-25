@@ -118,7 +118,16 @@ def _gallery_bg_catalog():
                     meta_sub = ' · '.join(x for x in (faction, stype, rarity) if x)
                     for sk in s.get('skins') or []:
                         sk_lbl = str(sk.get('label') or sk.get('skin_name') or sk.get('key') or '').strip()
-                        title = f'{ship_cn} · {sk_lbl}' if ship_cn and sk_lbl and sk_lbl != ship_cn else (ship_cn or sk_lbl)
+                        if ship_cn and sk_lbl:
+                            if (sk_lbl == ship_cn
+                                    or sk_lbl.startswith(ship_cn + '·')
+                                    or sk_lbl.startswith(ship_cn + ' ·')
+                                    or sk_lbl.startswith(ship_cn + '.')):
+                                title = sk_lbl
+                            else:
+                                title = f'{ship_cn} · {sk_lbl}'
+                        else:
+                            title = ship_cn or sk_lbl
                         cg_ref = sk.get('cg')
                         if cg_ref:
                             stem = os.path.splitext(os.path.basename(str(cg_ref)))[0]

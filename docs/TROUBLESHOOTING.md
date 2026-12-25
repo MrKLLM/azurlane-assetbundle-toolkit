@@ -13949,3 +13949,31 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - 焦散首版用平行斜纹过于规整，改为双层错相正弦贝塞尔光带 + `lighter` 混合后水光更自然。
 
 **涉及文件**：`gallery_src/favorites.js`、`gallery_src/water_bg.js`、`gallery_src/site_bg_live.js`、`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`scripts/deploy_gallery.py`、`scripts/diag/water_bg_check.py`、`scripts/diag/bgm_page_probe.py`。
+
+---
+
+## §277 无背景版立绘缺少独立 `paintingface` 导致透明脸洞（14 张）+ 画廊皮肤排序打散与选图器船名重复（2026-12-25）
+
+**症状**：
+1. 摩尔曼斯克「纯白雪景·无背景版」（`moermansike_2_n`）头部出现黑块/缺脸（实为 `alpha=0` 透明洞，占比 86.5%，在暗色画廊查看器里叠斜纹底看着像黑块）。
+2. 画廊与更新台「从资产画廊选择背景」里，同一套皮肤的原版与无背景版/和谐版被隔开（如 `moermansike` 被 `_2/_3` 隔开甩到最后、`fuerjia_hx/_n/_n_hx` 甩到末尾、`qiye_10` 排在 `qiye_2` 前面）。
+3. 更新台选图器出现 `伏尔加 · 伏尔加·无背景版` 等重复船名标题（384 条）。
+
+**根因**：
+1. `compose_paintings_v2.py` 的 `paintingface_face()` 只查同名 `paintingface/<bundle_name>`；而 `_n` / `_hx` 变体通常不单独复制表情包，而是共用本体 `paintingface/<base>`，导致 `moermansike_2_n` 等变体直接返回 `None` 跳过叠脸门控。
+2. `build_gallery_index.py` 的 `skin_sort()` 直接按纯字符串 `s['key']` 排序（ASCII 里 `'2' < 'h' < 'n'`），打散了 291 组 `_n`、63 组 `_hx` 与 8 艘船的数字皮肤号。
+3. `pipeline_panel.py` 的 `_gallery_bg_catalog()` 拼接 `ship_cn · sk_lbl` 时未判断 `sk_lbl` 是否已带 `船名·` 前缀。
+
+**修法与全库排查**：
+1. `scripts/compose_paintings_v2.py`：新增 `_paintingface_candidates()`（原名优先，依次剥 `_n` / `_n(_hx)` / `_hx` / `(_n|_hx)+` 回落本体）与 `paintingface_face_info()`；兼容保留 `paintingface_face()`。
+2. `scripts/diag/scan_faces.py`：新增 `--variants-only` 与 `--workers N` 并发模式。8 进程扫完全部 **1,756** 张缺少独立 `paintingface` 的变体（`ok 1740 / hole 16 / nogate 0 / err 0`，437s）。
+3. **目视复核拦下 2 张误叠**：生成 16 张改前/改后拼图逐张目视确认：14 张为真透明脸洞（`op ≤ 0.11`，含新抓出的 `tashigan_2_n`）；另外 2 张高不透明高 MAD 命中属于误叠——`bisimaiz_n`（`op=0.989, mad=72.3`）把脸谱贴到了舰装龙上、`lingyangzhe3_2_n`（`op=1.000, mad=53.7`）预制体 `face` 节点是未摆放的 Unity 默认 `100×100` 居中占位框，把脸贴到了浴缸水面上。**机制收紧（不写手工黑名单）**：当命中为剥 `_n` 回落的无背景版（`fallback_no_bg=True`）时，背后本无背景层、真缺脸必为透明洞，故仅走 `frac_opaque < FACE_OPAQUE_MIN` 门控、不走高 MAD 分支。
+4. `scripts/build_gallery_index.py`：重构 `skin_sort_key(ship_id, s)`，默认在前、数字皮肤号按整数升序、改造 `_g`、誓约 `_h`、其余自然序；同皮肤紧挨 `原版 → _n → _hx → _n_hx → 其他变体`。
+5. `scripts/pipeline_panel.py`：`_gallery_bg_catalog()` 标题去重（`sk_lbl` 等于 `ship_cn` 或以 `ship_cn·` / `ship_cn ·` / `ship_cn.` 开头时不再重复拼接）。
+
+**验证与受控换入**：
+- 零回退：`moermansike_2` / `gezi_2_n` / `i168` / `i168_2` 全部 `maxdiff=0`；收紧后 `bisimaiz_n` 与 `lingyangzhe3_2_n` 均判 `hole=False`、`maxdiff=0`。
+- 备份并换入 14 张真缺脸 `_n` 立绘（备份目录 `Output/_OLD_bak/paintings_v2_pre_n_face_fallback_20261225/`，逐文件验证 `st_nlink==1` 与 MD5），增量重建 14 张缩略图（`make_thumbs.py ok=14 err=0`）。
+- 重建 `Output/gallery_v2/index.json`：`sep_n=0`、`num_disorder=0`、选图器标题 `dup_cnt=0`；`panel_live_probe.py`、`check_paths.py --strict`、`check_diag_hygiene.py` 全绿。
+
+**涉及文件**：`scripts/compose_paintings_v2.py`、`scripts/diag/scan_faces.py`、`scripts/build_gallery_index.py`、`scripts/pipeline_panel.py`。

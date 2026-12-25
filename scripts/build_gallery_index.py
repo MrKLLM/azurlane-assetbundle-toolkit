@@ -559,11 +559,48 @@ def reclassify():
             s['category'] = 'story'
 reclassify()
 
-# 每船 skins 排序（默认在前，皮肤号升序）
-def skin_sort(s):
-    return (s['label'] != '默认立绘', s['key'])
+# 每船 skins 排序（默认在前 → 数字皮肤号按整数升序 → 改造 → 誓约 → 其余；同款皮肤紧挨 原版 → _n → _hx → _n_hx → 其他变体）
+def _skin_nat(txt):
+    return tuple((0, int(p)) if p.isdigit() else (1, p) for p in re.split(r'(\d+)', txt))
+
+
+def skin_sort_key(ship_id, s):
+    key = s['key'].lower()
+    sid = ship_id.lower()
+    toks = key.split('_')
+    peeled = []
+    while len(toks) > 1 and toks[-1] in ('n', 'hx', 'asmr', 'ex', 'wjz'):
+        if '_'.join(toks) == sid:
+            break
+        peeled.append(toks.pop())
+    peeled_set = set(peeled)
+    has_hx = 'hx' in peeled_set
+    has_n = 'n' in peeled_set
+    extras = [t for t in peeled if t not in ('n', 'hx')]
+    var_rank = (1 if extras else 0, 1 if has_hx else 0, 1 if has_n else 0, '_'.join(extras))
+    core = '_'.join(toks)
+    if core == sid:
+        core_rank = (0, 0, ())
+    elif core.startswith(sid + '_'):
+        tail = core[len(sid) + 1:]
+        m = re.fullmatch(r'(\d+)(?:_(.*))?', tail)
+        if tail in ('doa', 'tolove', 'ger'):
+            core_rank = (0, 1, _skin_nat(tail))
+        elif m:
+            core_rank = (1, int(m.group(1)), _skin_nat(m.group(2) or ''))
+        elif tail == 'g':
+            core_rank = (2, 0, ())
+        elif tail == 'h':
+            core_rank = (3, 0, ())
+        else:
+            core_rank = (4, 0, _skin_nat(tail))
+    else:
+        core_rank = (4, 0, _skin_nat(core))
+    return (core_rank, var_rank, key)
+
+
 for sh in ships.values():
-    sh['skins'].sort(key=skin_sort)
+    sh['skins'].sort(key=lambda sk, sid=sh['id']: skin_sort_key(sid, sk))
     sh['voiceCount'] = ship_voice_count(sh)
     vt = ship_voice_text(sh)
     if vt:
@@ -692,7 +729,7 @@ for sh in ship_list:
     sh['skins'] = keep
 ship_list = [sh for sh in ship_list if sh['skins']]
 for card in sec_cards.values():
-    card['skins'].sort(key=lambda s: (NPC_TAB.get(s['key'], {}).get('group', 0), s['key']))
+    card['skins'].sort(key=lambda s, sid=card['id']: (NPC_TAB.get(s['key'], {}).get('group', 0), skin_sort_key(sid, s)))
     # 船级语音数必须在**并完皮肤之后**重算：建卡那一刻 skins 还是空的，
     # 沿用创建时的 0 会让这三张卡在页面上继续显示"无语音"（实测 with_voice 一次都没动）。
     card['voiceCount'] = ship_voice_count(card)

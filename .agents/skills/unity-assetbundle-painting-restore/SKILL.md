@@ -1,7 +1,7 @@
 ---
 name: unity-assetbundle-painting-restore
 description: Unity AssetBundle 立绘数据驱动还原流程（以碧蓝航线项目为蓝本）。当需要从 Unity 游戏的 AssetBundle 中还原静态立绘（多层 UI 合成）、提取 Spine 动态立绘、解析 PPtr 依赖关系定位 Mesh/Sprite，或排查还原结果"颠倒/比例错/层错位/黑洞/脸部白块/头部发黑/贴遮挡条"类系统性坐标、画框与图层问题时使用。触发词：立绘还原、立绘合成、AssetBundle 立绘、Spine 提取、PPtr、externals、CAB、跨包解析、SerializedFile 多个、图层错位、比例不对、颠倒、黑洞、画框、脸部白块、白脸洞、face 槽、paintingface、mRawSpriteSize、m_IsActive、关闭图层、激活位、头部发黑、遮挡条、NOT ABLE TO DISPLAY、覆盖率扫描、重跑、影响面扫描。触发词（3D 侧）：跨包 PPtr、assets_file 带下划线、ObjectReader.assetsfile 为 None、.sharedAssets、resS 不是 SerializedFile、externals 下标 ±1、pptr.deref、CAB 索引现扫、unity default resources 内置外链、激活态过滤、m_TexEnvs、材质外链 PPtr、externals 内层 CAB、submesh、glTF 装配、GLB 回读断言、变异红路径、恒 0 假读数、蒙皮权重、BlendWeight、BlendIndices、m_VertexData、m_DataSize 是 bytes、m_Streams 恒空、m_Skin 字段不存在、compressedMesh 假信号、m_BindPose、反解顶点布局、三重自证、权重和等于1、每顶点骨数、glTF 装配前置。
-version: 1.13.18
+version: 1.13.19
 ---
 
 # Unity AssetBundle 立绘数据驱动还原
@@ -192,6 +192,7 @@ prefab 中 `m_Sprite = (FileID, PathID)`：
   2026-09-20 那轮只重渲了旧清单 35 张就宣布"只有 leiniya_wjz 行为改变"，于是同一版判据一边漏掉
   `moermansike_2`（灰块脸，用户 6 天后才报出来）、一边把 49% 的已烤脸皮肤判成洞，两边都没被发现。
 - **排除误判样本用收紧判据，不写手工例外名单**。若某样本目视确认是回退（改前已是完整另一表情），应回到判据层面找可观测差异把它自动筛掉，而不是在代码里列白名单。
+- **`_n` / `_hx` 变体 `paintingface` 本体回落与无背景版仅透明洞门控（2026-12-25，§277）**：游戏里 `_n`（无背景版）和 `_hx`（和谐版）通常不单独复制 `paintingface/<带后缀名>`，而是共用本体包。查表须原名优先，缺失时依次剥掉 `_n` / `_hx` 回落到本体（`_paintingface_candidates`）。**关键护栏**：当命中为剥 `_n` 回落的无背景版（`fallback_no_bg=True`）时，背后本来没有背景层、真缺脸必是透明洞，故门控仅走 `frac_opaque < FACE_OPAQUE_MIN`、**不走高 MAD 分支**——否则会误叠进未摆放的 Unity 默认 `100×100` 占位框（如 `lingyangzhe3_2_n` 浴缸水面）或与底图不透明区域冲突的槽位（如 `bisimaiz_n` 舰装巨龙）。全库 1,756 变体实测精准捞出 14 张真透明洞（`op ≤ 0.11`）并机制性排除 2 张误叠。
 
 **定位脸洞子集（走 4.6 步前的只读扫描）**：给 `compose()` 加 `save=True` 参数（末尾 `if save: base.save(out)`），并加模块级 `FACE_APPLIED = {}` 与 `FACE_GATE = {}`（后者记门控**实际读到的数**：`frac_opaque` / `mad` / 脸槽像素框 / 成品裁切偏移——复核在盘产物时要靠它对齐），渲染后记 `FACE_APPLIED[bundle_name] = any("face-overlay" in str(x) for x in cinfo)`。扫描脚本 `scripts/diag/scan_faces.py` 用 **`save=False` 扫描模式**遍历「有同名 paintingface 包」的候选皮肤（`Paintings_v2 stems ∩ paintingface 包名`，~2221 个，渲染不落盘），输出洞清单 + 门控读数 TSV——真实命中远小于候选数（多数皮肤已烤脸）。再对这批洞皮肤走第 4.6 步定向重渲。
 配套工具：`scripts/diag/painting_staleness_scan.py`（全库「产物 vs 当前管线」逐字节普查，只读出清单）、

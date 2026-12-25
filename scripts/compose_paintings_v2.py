@@ -21,6 +21,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -579,12 +580,35 @@ def decoded_texture(bundle_name, path_id):
     return img
 
 
-def paintingface_face(bundle_name, want="1"):
-    """从 paintingface/<name> 取指定表情名(默认 '1')的 Sprite 纹理 -> (PIL RGBA Y-up, (w,h))。
-    找不到该表情名则退回数字名最小的一张；无包返回 None。"""
-    face_ref = _dep_ref("paintingface/" + bundle_name,
-                        ("painting/" + bundle_name) in device_current())
-    env = load_bundle(face_ref)
+def _paintingface_candidates(bundle_name):
+    """表情包查表候选：原名优先，缺失时依次剥掉 _n / _hx 回落到本体表情包。
+    游戏里 _n（无背景版）和 _hx（和谐版）通常不单独复制 paintingface 包，而是共用本体。"""
+    import re
+    cands = [bundle_name]
+    for cand in (
+        re.sub(r'_n$', '', bundle_name),
+        re.sub(r'_n(_hx)$', r'\1', bundle_name),
+        re.sub(r'_hx$', '', bundle_name),
+        re.sub(r'(_n|_hx)+$', '', bundle_name),
+    ):
+        if cand and cand not in cands:
+            cands.append(cand)
+    return cands
+
+
+def paintingface_face_info(bundle_name, want="1"):
+    """从 paintingface/<name>（缺失时回落剥掉 _n/_hx 的本体包）取指定表情名(默认 '1')的
+    Sprite 纹理 -> (PIL RGBA Y-up, (w,h), matched_cand)。找不到该表情名则退回数字名最小的一张；无包返回 None。"""
+    is_cur = ("painting/" + bundle_name) in device_current()
+    face_ref = None
+    matched_cand = None
+    env = None
+    for cand in _paintingface_candidates(bundle_name):
+        ref = _dep_ref("paintingface/" + cand, is_cur)
+        e = load_bundle(ref)
+        if e:
+            face_ref, matched_cand, env = ref, cand, e
+            break
     if not env:
         return None
     spr = {}
@@ -605,7 +629,15 @@ def paintingface_face(bundle_name, want="1"):
     img = decoded_texture(face_ref, tex_pid)
     if img is None:
         return None
-    return img.convert("RGBA"), (img.width, img.height)
+    return img.convert("RGBA"), (img.width, img.height), matched_cand
+
+
+def paintingface_face(bundle_name, want="1"):
+    """兼容旧签名：返回 (PIL RGBA Y-up, (w,h)) 或 None。"""
+    info = paintingface_face_info(bundle_name, want)
+    if info is None:
+        return None
+    return info[0], info[1]
 
 
 # ---------------------------------------------------------------- 渲染
@@ -1184,9 +1216,14 @@ def compose(bundle_name, out_dir, faces=None, save=True):
                 }
                 cinfo.append("face-skip(prefab_active_sprite)")
                 return
-            fx = paintingface_face(bundle_name, FACE_DEFAULT if face_override is None else face_override)
-            if fx is not None and fww > 8 and fwh > 8:
-                fimg, (fw, fh) = fx
+            fx_info = paintingface_face_info(bundle_name, FACE_DEFAULT if face_override is None else face_override)
+            if fx_info is not None and fww > 8 and fwh > 8:
+                fimg, (fw, fh), pf_cand = fx_info
+                fallback_no_bg = (
+                    (pf_cand != bundle_name)
+                    and bool(re.search(r'_n(_hx)?$', bundle_name))
+                    and not bool(re.search(r'_n(_hx)?$', pf_cand))
+                )
                 mx, my = mirrors.get(face_pid, (False, False))
                 fimg = fimg.transpose(Image.FLIP_TOP_BOTTOM)   # Y-up -> PIL Y-down
                 if mx:
@@ -1209,7 +1246,12 @@ def compose(bundle_name, out_dir, faces=None, save=True):
                     # 底图在脸槽处画的是不是这张脸：直接和脸谱逐像素比色差。
                     # 可比像素 <64 说明底图这里几乎没落笔 -> 属透明洞，交给 frac_opaque 分支。
                     mad = float(np.abs(sp[..., :3] - rgb)[opq].mean()) if int(opq.sum()) >= 64 else None
-                    hole = frac_opaque < FACE_OPAQUE_MIN or mad is None or mad > FACE_MAD_MAX
+                    if fallback_no_bg:
+                        # 无背景版(_n)背后没有背景层，真缺脸必为透明洞；不走高 MAD 分支，
+                        # 防止 bisimaiz_n(舰装) / lingyangzhe3_2_n(默认100x100未摆放占位框) 类不透明区域误叠脸。
+                        hole = frac_opaque < FACE_OPAQUE_MIN
+                    else:
+                        hole = frac_opaque < FACE_OPAQUE_MIN or mad is None or mad > FACE_MAD_MAX
                     if face_override is None:
                         FACE_GATE[bundle_name] = {
                             "n_foot": n_foot,
@@ -1217,6 +1259,8 @@ def compose(bundle_name, out_dir, faces=None, save=True):
                             "frac_realart": frac_realart,   # 已退役的 sat 判据，仅留作与 §14 对照
                             "mad": mad,
                             "hole": hole,
+                            "pf_src": pf_cand,
+                            "fallback_no_bg": fallback_no_bg,
                             # 脸槽在画布上的像素框，供「量在盘产物」的复核工具对齐用
                             "face_px": (fpx, fpy, fww, fwh),
                         }
