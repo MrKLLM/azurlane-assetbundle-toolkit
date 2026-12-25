@@ -481,23 +481,51 @@ def main():
         ev("""(()=>{document.querySelector('#gTheme [data-t=dark]').click();return 1})()""")
         time.sleep(1.2)
         say(os.path.getsize(shot('dark')) > 20000, f"夜：{shot('dark')}")
-        # 拖到 56% 再截夜色播放器 2.2x 特写
+        # 拖到 56% 再截夜色播放器 2.2x 特写（先收拢回 11.5px 平时态）
         ev("""(()=>{const el=document.getElementById('tide'),r=el.getBoundingClientRect();
             const mk=(ty)=>new PointerEvent(ty,{bubbles:true,clientX:r.left+r.width*0.56,
               clientY:r.top+r.height/2,pointerId:8,isPrimary:true});
             el.dispatchEvent(mk('pointerdown'));el.dispatchEvent(mk('pointermove'));
-            el.dispatchEvent(mk('pointerup'));return 1})()""")
-        time.sleep(0.6)
-        say(os.path.getsize(shot('bar_dark', '#bar')) > 8000, f"夜播放器与水珠特写：{shot('bar_dark', '#bar')}")
+            el.dispatchEvent(mk('pointerup'));
+            el.dispatchEvent(new PointerEvent('pointerleave',{bubbles:true,pointerId:8,isPrimary:true}));
+            return 1})()""")
+        time.sleep(0.95)
+        say(os.path.getsize(shot('bar_dark', '#bar')) > 8000, f"夜播放器与光液槽特写：{shot('bar_dark', '#bar')}")
+        # 悬停 + 按住拖拽态：验证光液槽展开至 ~20px、液态透镜拉伸变形且时间气泡浮出
+        d_drag = ev(r"""(async()=>{
+          const t=ms=>new Promise(r=>setTimeout(r,ms));
+          const el=document.getElementById('tide'),r=el.getBoundingClientRect();
+          const mk=(ty,f)=>new PointerEvent(ty,{bubbles:true,clientX:r.left+r.width*f,
+            clientY:r.top+r.height/2,pointerId:11,isPrimary:true});
+          el.dispatchEvent(mk('pointerenter',0.58));
+          el.dispatchEvent(mk('pointerdown',0.58));
+          el.dispatchEvent(mk('pointermove',0.64));
+          await t(260);
+          el.dispatchEvent(mk('pointermove',0.66));
+          await t(180);
+          const bub=document.getElementById('bub');
+          const bubOp=bub?parseFloat(getComputedStyle(bub).opacity||'0'):0;
+          const liq=window.BgmLiquid?BgmLiquid.stats():null;
+          return {bubOp,bubTxt:bub?bub.textContent:'',liq};
+        })()""")
+        say(os.path.getsize(shot('bar_drag', '#bar')) > 8000, f"夜播放器拖拽态特写：{shot('bar_drag', '#bar')}")
+        ev("""(()=>{const el=document.getElementById('tide'),r=el.getBoundingClientRect();
+            el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,clientX:r.left+r.width*0.66,
+              clientY:r.top+r.height/2,pointerId:11,isPrimary:true}));
+            el.dispatchEvent(new PointerEvent('pointerleave',{bubbles:true,pointerId:11,isPrimary:true}));
+            return 1})()""")
+        time.sleep(0.35)
         d5 = ev(r"""(()=>{const el=document.querySelector('.row.playing');
             const bf=x=>x?getComputedStyle(x).backdropFilter:'(无元素)';
             const hasPx=id=>{const c=document.getElementById(id);if(!c||!c.width||!c.height)return false;
-              const x=c.getContext('2d');if(!x)return false;const d=x.getImageData(0,0,c.width,c.height).data;
+              let x=c.getContext('2d');
+              if(!x){const tmp=document.createElement('canvas');tmp.width=c.width;tmp.height=c.height;
+                x=tmp.getContext('2d');if(!x)return false;try{x.drawImage(c,0,0);}catch(e){return false;}}
+              const d=x.getImageData(0,0,c.width,c.height).data;
               for(let i=3;i<d.length;i+=40){if(d[i]>20)return true;}return false;};
             const barEl=document.querySelector('.bar');
             const barBf=bf(barEl);
-            const dropNodes=[...document.querySelectorAll('#barDrops .drop')];
-            const dropBf=dropNodes.length?bf(dropNodes[0]):'';
+            const dropNodes=[...document.querySelectorAll('#barDrops .drop, .bar-drops .drop')];
             const hasDropFilter=!!document.getElementById('dropLens');
             const n=[...document.querySelectorAll('.row')].slice(0,40)
               .every(r=>(getComputedStyle(r).backdropFilter||'none')==='none');
@@ -518,21 +546,30 @@ def main():
             const lg=window.LiquidGlass?{on:LiquidGlass.on,buckets:LiquidGlass.buckets,filters:LiquidGlass.filters}:null;
             const liq=window.BgmLiquid?BgmLiquid.stats():null;
             return {barBf,barHasBglg:barEl.classList.contains('bglg'),lg,liq,
-              tideHasPx:hasPx('tideCv'),dropCount:dropNodes.length,hasDropFilter,dropBf,
+              tideHasPx:hasPx('tideCv'),dropCount:dropNodes.length,hasDropFilter,
               play:bf(el),plainZero:n,fg,bg,contrast}})()""")
-        # 2026-12-25：澄澈冰海琉璃 —— 播放器单盒挂载 LiquidGlass 真边缘折射，
-        # 591 条普通曲目行仍严格零 backdrop-filter；液态水 Canvas 与真球面折射贴面微珠必须就绪。
+        # 2026-12-25：纯粹冰海琉璃 —— 移除外壳假水滴(#dropLens / .drop)；
+        # 播放器单盒挂载 LiquidGlass 真边缘折射，591 条普通曲目行严格零 backdrop-filter；
+        # WebGL2 光学棱镜光液槽(#tideCv)与悬停/拖拽透镜变形就绪。
         say(isinstance(d5, dict) and 'blur' in str(d5.get('barBf', ''))
             and d5.get('plainZero') is True
             and (not d5.get('lg') or d5['lg'].get('buckets', 0) <= 2),
             f"夜主题：播放器玻璃折射生效（桶数 ≤2）且普通曲目行零 backdrop-filter: {d5}")
-        say(isinstance(d5, dict) and d5.get('tideHasPx') and d5.get('hasDropFilter')
-            and d5.get('dropCount', 0) >= 6 and 'dropLens' in str(d5.get('dropBf', '')),
-            f"液态水进度条(#tideCv)与真球面折射微珠(#dropLens / .drop)已就绪: "
+        liq = d5.get('liq') if isinstance(d5, dict) else None
+        say(isinstance(d5, dict) and d5.get('tideHasPx')
+            and d5.get('dropCount', -1) == 0 and d5.get('hasDropFilter') is False
+            and isinstance(liq, dict) and liq.get('inited') is True
+            and liq.get('renderer') in ('webgl2', 'webgl', '2d') and liq.get('frames', 0) >= 1,
+            f"假水滴已移除且 WebGL2 光液槽(#tideCv)渲染正常: "
             f"tide={d5.get('tideHasPx') if isinstance(d5,dict) else None}, "
-            f"dropFilter={d5.get('hasDropFilter') if isinstance(d5,dict) else None}, "
             f"drops={d5.get('dropCount') if isinstance(d5,dict) else None}, "
-            f"dropBf={d5.get('dropBf') if isinstance(d5,dict) else None}")
+            f"dropFilter={d5.get('hasDropFilter') if isinstance(d5,dict) else None}, "
+            f"liq={liq}")
+        d_liq = d_drag.get('liq') if isinstance(d_drag, dict) else None
+        say(isinstance(d_drag, dict) and isinstance(d_liq, dict)
+            and d_liq.get('expand', 0) > 0.5 and d_liq.get('drag', 0) > 0.5
+            and d_drag.get('bubOp', 0) > 0.5,
+            f"悬停/拖拽展开态生效（expand>0.5, drag>0.5, 气泡可见）: {d_drag}")
         say(isinstance(d5, dict) and d5.get('contrast', 0) >= 4.5,
             f"夜主题选中 chip 字/底对比度 ≥4.5:1（{d5.get('contrast', 0):.2f}:1，"
             f"{d5.get('fg')} / {d5.get('bg')}）")

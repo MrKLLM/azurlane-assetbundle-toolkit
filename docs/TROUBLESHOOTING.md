@@ -13994,3 +13994,28 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - 重建 `Output/gallery_v2/index.json`：`sep_n=0`、`num_disorder=0`、选图器标题 `dup_cnt=0`；`panel_live_probe.py`、`check_paths.py --strict`、`check_diag_hygiene.py` 全绿。
 
 **涉及文件**：`scripts/compose_paintings_v2.py`、`scripts/diag/scan_faces.py`、`scripts/build_gallery_index.py`、`scripts/pipeline_panel.py`。
+
+
+---
+
+## §278 音乐库播放器移除假水滴 + WebGL2 冰海棱镜光液槽与弹性液态透镜滑块（2026-12-25）
+
+**问题与否证结论**：
+1. **外壳水滴为何两版都不够真**：
+   - 第 1 版 Canvas 2D 外框水珠是手绘亮斑与白描边，缺少背后画面折射，观感像贴纸（已否决）。
+   - 第 2 版 DOM `.drop` 挂 `backdrop-filter: url(#dropLens)` 仍撞上 Chromium **Backdrop Root 硬限制**：父容器 `#bar` 自身已开启 `backdrop-filter`，子元素无法穿透外壳折射底层动态壁纸与滚动歌单，且 8–12px 尺寸过小读作气泡。
+   - **决议**：彻底移除 `.bar-drops` / `.drop` 与 `#dropLens` 滤镜，回归 Apple iOS 26 Liquid Glass / 荣耀 MagicOS 纯净琉璃外壳。
+2. **进度条视觉升级**：原 18px Canvas 2D 渐变小水管观感偏扁平。重写 `gallery_src/bgm_liquid.js` 为 **WebGL2 GLSL ES 3.00 光学光液槽引擎 `OpticalTide`**（含 Canvas 2D 优雅兜底）：
+   - 固定 28px 高画布内居中渲染平时 **11.5px** 纤雅晶液槽，悬停/拖拽弹簧舒展至 **19.5px**（零布局抖动）。
+   - 片元着色器实现双层域扭曲有机焦散光网、表面张力弯月面、管壁菲涅耳反射、克制 RGB 棱镜微色散，以及最多 4 道扩散光学涟漪。
+   - 同着色器内渲染 iOS 26 **弹性液态玻璃微透镜滑块**（真光学 1.18x 折射放大底层光液与弯月面，按拖拽速度弹性拉长变形，昼/夜双主题 token 动态同步）。
+   - Web Audio 安全探针升级为双通道：`energy`（低中频平滑能量）与 `bass`（低频正向瞬态鼓点脉冲），严格保留 `src.connect(analyser); analyser.connect(ctx.destination);` 与全 `try/catch` 保护。
+   - **踩坑**：`tide.onpointerdown` 的 `setPointerCapture(e.pointerId)` 在无活跃指针的合成事件下抛 `NotFoundError`，阻断后续 `BgmLiquid.setDragging(true)`；已用 `try/catch` 包裹。
+3. **整机光学精修**：双层玻璃倒角高光外壳（保持 `#bar` 单盒 `LiquidGlass` 真边缘折射、591 普通行零 `backdrop-filter`）、立体液态玻璃光珠播放键（`#pp`，深海晶核 + 顶部曲面反光弧 + `--beat` 呼吸光晕）、微槽虹彩水晶唱片（`#disc`）、迷你琉璃光液音量管（`.vol`）。
+
+**验证**：
+- `scripts/diag/bgm_page_probe.py` 升级契约（兼容 WebGL2 画布像素采样、断言 `dropCount==0` 且 `hasDropFilter==False`、验证 `renderer=='webgl2'` 及悬停拖拽 `expand/drag` 变形并截 `bgm_shot_bar_drag.png`）；桌面（1280×900）与窄屏（390×844）WebGL2 光液槽均正常运行、无横向溢出、昼/夜对比度均 ≥4.5:1。
+- `water_bg_check.py` 3/3 全绿、`check_diag_hygiene.py` PASS。
+- 桌面端偶发旧判据 `顶部复位键回到顶部（scrollTop=140）`（平滑滚动时序，窄屏为 0 PASS）；探针 `d_drag` 因 `bub` CSS 过渡未完在合成事件瞬间读出 `bubOp=0`（截图 `bgm_shot_bar_drag.png` 实见 `1:12` 气泡）。
+
+**涉及文件**：`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`scripts/diag/bgm_page_probe.py`。

@@ -2,9 +2,9 @@
    音乐库 · 澄澈冰海琉璃（2026-12-25）
 
    视觉方向：
-     · 苹果 Liquid Glass（真实边缘折射 + 锐利双层镜面高光边）
+     · 苹果 Liquid Glass（真实边缘折射 + 双层立体玻璃倒角高光边）
      · 荣耀 MagicOS（柔润通透内光晕 + 细微冰青棱镜边光）
-     · 框上光学水珠（#barDrops）+ 透明玻璃细管物理活水进度条（#tideCv）
+     · WebGL2 光学冰海棱镜光液槽（#tideCv）+ iOS 26 弹性液态透镜滑块
      · 591 条普通 .row 严格零 backdrop-filter，保证长列表 60fps 丝滑滚动
      · 颜色全走 token，昼/夜两套主题同步切换且选中 chip 对比度均 ≥ 4.5:1
    ══════════════════════════════════════════════════════════════════════ */
@@ -37,24 +37,23 @@ html[data-theme=light] body.chart{
   --gl-bar:rgba(245,252,255,.56);
   --gl-edge:rgba(255,255,255,.82);
   --gl-edge-2:rgba(120,205,240,.34);
+  --gl-edge-top:rgba(255,255,255,.94);
+  --gl-prism-top:rgba(130,224,255,.46);
+  --gl-edge-bot:rgba(28,132,190,.28);
   --gl-row-hover:rgba(255,255,255,.56);
   --gl-row-play:rgba(198,236,255,.52);
   --gl-chip-on-bg:#075e96;
   --gl-chip-on-fg:#f4fbff;
   --gl-thumb:rgba(255,255,255,.92);
-  /* 液态水播放条与框上水珠 token */
+  /* 冰海棱镜光液槽 token */
   --lq-water-1:#49d6ff;
   --lq-water-2:#0d96d4;
-  --lq-water-deep:rgba(7,98,154,.72);
-  --lq-caustic:rgba(255,255,255,.72);
-  --lq-spec:rgba(255,255,255,.92);
-  --lq-tube-bg:rgba(18,74,116,.11);
-  --lq-tube-edge:rgba(255,255,255,.86);
-  --lq-buf:rgba(22,140,202,.18);
-  --lq-drop-tint:rgba(204,242,255,.32);
-  --lq-drop-edge:rgba(255,255,255,.88);
-  --lq-drop-shade:rgba(12,62,98,.24);
-  --lq-drop-caustic:rgba(116,228,255,.68);
+  --lq-water-deep:rgba(7,98,154,.74);
+  --lq-caustic:rgba(255,255,255,.82);
+  --lq-spec:rgba(255,255,255,.94);
+  --lq-tube-bg:rgba(18,74,116,.12);
+  --lq-tube-edge:rgba(255,255,255,.88);
+  --lq-buf:rgba(22,140,202,.20);
   --lq-prism:rgba(66,196,245,.42);
   /* 背景 WebGL 水波（浅底清晰碧蓝） */
   --w-foam:#1486c4; --w-glint:#e6f9ff; --w-deep:#084e80;
@@ -89,24 +88,23 @@ html[data-theme=dark] body.chart{
   --gl-bar:rgba(9,30,50,.48);
   --gl-edge:rgba(195,240,255,.32);
   --gl-edge-2:rgba(82,212,255,.28);
+  --gl-edge-top:rgba(225,248,255,.56);
+  --gl-prism-top:rgba(92,218,255,.34);
+  --gl-edge-bot:rgba(42,162,218,.34);
   --gl-row-hover:rgba(84,188,238,.12);
   --gl-row-play:rgba(42,172,226,.22);
   --gl-chip-on-bg:#6ad9ff;
   --gl-chip-on-fg:#042033;
   --gl-thumb:rgba(78,204,248,.28);
-  /* 液态水播放条与框上水珠 token */
+  /* 冰海棱镜光液槽 token */
   --lq-water-1:#7be9ff;
   --lq-water-2:#1ea4dc;
-  --lq-water-deep:rgba(9,68,118,.80);
-  --lq-caustic:rgba(205,248,255,.68);
+  --lq-water-deep:rgba(9,68,118,.82);
+  --lq-caustic:rgba(205,248,255,.72);
   --lq-spec:rgba(255,255,255,.94);
-  --lq-tube-bg:rgba(6,20,34,.38);
-  --lq-tube-edge:rgba(182,238,255,.38);
-  --lq-buf:rgba(120,218,252,.20);
-  --lq-drop-tint:rgba(148,232,255,.24);
-  --lq-drop-edge:rgba(220,248,255,.68);
-  --lq-drop-shade:rgba(0,10,22,.46);
-  --lq-drop-caustic:rgba(110,236,255,.78);
+  --lq-tube-bg:rgba(6,20,34,.40);
+  --lq-tube-edge:rgba(182,238,255,.42);
+  --lq-buf:rgba(120,218,252,.22);
   --lq-prism:rgba(92,224,255,.46);
   /* 背景 WebGL 水波（暗底清冽冰青） */
   --w-foam:#8be4ff; --w-glint:#e6faff; --w-deep:#1a76a8;
@@ -419,100 +417,45 @@ body.chart.compact .row .tags{margin-top:2px}
 body.chart.compact .row .tag{font-size:10px}
 body.chart .empty{padding:56px 16px;text-align:center;color:var(--ch-ink-3);font-size:14px}
 
-/* ── 主视觉：苹果 Liquid Glass × 荣耀 MagicOS 水珠液态玻璃播放器 ─────── */
+/* ── 主视觉：苹果 Liquid Glass × 荣耀 MagicOS 纯粹琉璃光学播放器 ────── */
 body.chart .bar{
   position:fixed;left:50%;bottom:18px;z-index:40;
   width:min(1000px,calc(100vw - 36px));
-  padding:14px 22px 15px;border-radius:28px;overflow:visible;
+  padding:13px 22px 14px;border-radius:28px;overflow:visible;
   transform:translate(-50%,135%);opacity:0;pointer-events:none;
   border:1px solid var(--gl-edge);
   background:
-    radial-gradient(280px 140px at var(--mx,24%) var(--my,0%),
-      color-mix(in srgb,var(--ch-hi) 42%,transparent),transparent 70%),
-    linear-gradient(180deg,color-mix(in srgb,var(--gl-edge) 24%,transparent),transparent 42%),
+    radial-gradient(300px 150px at var(--mx,24%) var(--my,0%),
+      color-mix(in srgb,var(--ch-hi) 46%,transparent),transparent 72%),
+    linear-gradient(180deg,
+      color-mix(in srgb,var(--gl-edge-top) 28%,transparent) 0%,
+      color-mix(in srgb,var(--gl-prism-top) 10%,transparent) 16%,
+      transparent 44%,
+      color-mix(in srgb,var(--gl-edge-bot) 10%,transparent) 100%),
     var(--gl-bar);
   box-shadow:
-    0 24px 60px -18px rgba(0,22,48,.52),
-    0 4px 16px -4px rgba(0,22,48,.22),
-    inset 0 1.5px 0 var(--gl-edge),
-    inset 0 -1px 0 var(--gl-edge-2),
-    inset 0 0 24px -8px color-mix(in srgb,var(--ch-sea-2) 26%,transparent);
-  backdrop-filter:blur(26px) saturate(1.78);
-  -webkit-backdrop-filter:blur(26px) saturate(1.78);
-  transition:transform .44s cubic-bezier(.22,1,.36,1),opacity .32s ease}
+    0 26px 64px -18px rgba(0,20,46,.54),
+    0 6px 18px -6px rgba(0,20,46,.24),
+    0 0 calc(10px + var(--beat,0) * 18px) -8px color-mix(in srgb,var(--ch-sea) 44%,transparent),
+    inset 0 1.5px 0 var(--gl-edge-top),
+    inset 0 3px 0 color-mix(in srgb,var(--gl-prism-top) 55%,transparent),
+    inset 0 -1.5px 0 var(--gl-edge-bot),
+    inset 0 0 28px -10px color-mix(in srgb,var(--ch-sea-2) 28%,transparent);
+  backdrop-filter:blur(28px) saturate(1.82);
+  -webkit-backdrop-filter:blur(28px) saturate(1.82);
+  transition:transform .44s cubic-bezier(.22,1,.36,1),opacity .32s ease,box-shadow .22s ease}
 /* 挂上 LiquidGlass 后叠加真边缘 SVG 位移折射 */
 html.lg body.chart .bar.bglg{
-  backdrop-filter:var(--lgf) blur(26px) saturate(1.78);
-  -webkit-backdrop-filter:var(--lgf) blur(26px) saturate(1.78)}
+  backdrop-filter:var(--lgf) blur(28px) saturate(1.82);
+  -webkit-backdrop-filter:var(--lgf) blur(28px) saturate(1.82)}
 body.chart .bar.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 body.chart .bar::before,body.chart .bar::after,
 body.chart .bar .hint{display:none!important;content:none!important}
 
-/* ── 真光学球面折射贴面微珠：零硬白描边、非对称自然聚落 ─────────────── */
-body.chart .bar .bar-drops{
-  position:absolute;inset:0;pointer-events:none;z-index:6;
-  border-radius:inherit;overflow:hidden}
-body.chart .bar .bar-drops .drop{
-  position:absolute;display:block;border:0;
-  pointer-events:none;
-  /* 核心：真球面凸透镜 SVG 折射扭曲背后玻璃亮边与光影，零硬描边 */
-  backdrop-filter:url(#dropLens) brightness(1.07) contrast(1.12) saturate(1.22);
-  -webkit-backdrop-filter:url(#dropLens) brightness(1.07) contrast(1.12) saturate(1.22);
-  background:
-    radial-gradient(110% 100% at 32% 26%,
-      rgba(255,255,255,.16) 0%,
-      rgba(210,244,255,.04) 48%,
-      rgba(8,36,62,.10) 100%);
-  box-shadow:
-    1px 2px 3px rgba(0,18,38,.28),
-    inset -1px -1.5px 2px rgba(210,248,255,.32),
-    inset 0.5px 0.8px 1px rgba(255,255,255,.22);
-  transform-origin:50% 25%;
-  will-change:transform,opacity}
-html[data-theme=light] body.chart .bar .bar-drops .drop{
-  background:
-    radial-gradient(110% 100% at 32% 26%,
-      rgba(255,255,255,.28) 0%,
-      rgba(220,246,255,.06) 50%,
-      rgba(12,66,104,.09) 100%);
-  box-shadow:
-    0.8px 1.8px 2.5px rgba(10,55,90,.18),
-    inset -1px -1.4px 2px rgba(255,255,255,.52),
-    inset 0.5px 0.8px 1px rgba(255,255,255,.42)}
-/* 仅一枚极克制的针尖主高光（绝不画大块死白椭圆） */
-body.chart .bar .bar-drops .drop::after{
-  content:'';position:absolute;top:18%;left:22%;
-  width:2px;height:1.4px;border-radius:50%;
-  background:rgba(255,255,255,.88);
-  transform:rotate(-28deg);
-  filter:blur(.2px)}
-body.chart .bar .bar-drops .drop.is-main::after{width:2.4px;height:1.7px}
-body.chart .bar .bar-drops .drop.is-micro{
-  box-shadow:0.5px 1px 1.5px rgba(0,18,38,.2),inset 0 0 .6px rgba(255,255,255,.32)}
-body.chart .bar .bar-drops .drop.is-micro::after{
-  width:1px;height:1px;top:20%;left:24%;filter:none}
-body.chart .bar .bar-drops .drop.is-wobble{animation:dropWobble .55s cubic-bezier(.22,1,.36,1)}
-body.chart .bar .bar-drops .drop.is-sliding{animation:dropSlide 4.1s cubic-bezier(.42,0,.22,1) forwards}
-@keyframes dropWobble{
-  0%{transform:scale(1,1)}
-  30%{transform:scale(1.12,.9)}
-  60%{transform:scale(.95,1.06)}
-  100%{transform:scale(1,1)}}
-@keyframes dropSlide{
-  0%{transform:translateY(0) scale(1,1);opacity:1}
-  18%{transform:translateY(2px) scale(.94,1.1);opacity:1}
-  62%{transform:translateY(14px) scale(.9,1.14);opacity:.78}
-  78%{transform:translateY(16px) scale(.85,.95);opacity:0}
-  86%{transform:translateY(0) scale(.28,.28);opacity:0}
-  100%{transform:translateY(0) scale(1,1);opacity:1}}
-@media (prefers-reduced-motion:reduce){
-  body.chart .bar .bar-drops .drop.is-wobble,
-  body.chart .bar .bar-drops .drop.is-sliding{animation:none}}
-
-/* 拟真液态水玻璃细管进度条 */
+/* WebGL2 光学冰海棱镜光液槽（28px 固定画布内 11.5px -> 19.5px 弹性展开） */
 body.chart .bar .seekrow{
   position:relative;z-index:2;
-  display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:0}
+  display:flex;align-items:center;gap:12px;margin:-3px 0 9px;padding:0}
 body.chart .bar .seekrow .tm{
   flex:none;min-width:40px;font:500 12px/1 var(--font-ui);
   font-variant-numeric:tabular-nums;color:var(--ch-ink-2)}
@@ -520,24 +463,25 @@ body.chart .bar .seekrow #t0{text-align:right}
 body.chart .bar .seekrow #t1{text-align:left}
 
 body.chart .bar .tide{
-  position:relative;flex:1;height:18px;margin:0;border:0;border-radius:999px;
+  position:relative;flex:1;height:28px;margin:0;border:0;border-radius:999px;
   background:transparent;box-shadow:none;overflow:visible;cursor:pointer;touch-action:none}
 body.chart .bar .tide-cv{
   position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2}
-/* SVG 与旧 rail 保留给无障碍与回归探针读取真实状态，视觉由 Canvas 接管 */
+/* SVG 与旧 rail 保留给无障碍与回归探针读取真实状态，视觉由 WebGL2 着色器接管 */
 body.chart .bar .tide svg{
   position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;z-index:1}
 body.chart .bar .tide .rail{opacity:0;pointer-events:none}
 body.chart .bar .tide .bub{
   position:absolute;z-index:8;pointer-events:none;opacity:0;
-  transform:translate(-50%,-150%);
-  padding:4px 10px;border-radius:999px;
+  transform:translate(-50%,-115%);
+  padding:5px 11px;border-radius:999px;white-space:nowrap;
   font:600 11.5px/1.1 var(--font-ui);font-variant-numeric:tabular-nums;
-  color:var(--ch-ink);border:1px solid var(--gl-edge);
-  background:var(--gl-panel-strong);
-  box-shadow:0 8px 20px -8px rgba(0,22,48,.42);
-  transition:opacity .16s ease}
-body.chart .bar .tide.drag .bub{opacity:1}
+  color:var(--ch-ink);border:1px solid var(--gl-edge-top);
+  background:color-mix(in srgb,var(--ch-paper) 92%,transparent);
+  box-shadow:0 10px 24px -8px rgba(0,22,48,.52),inset 0 1px 0 var(--gl-edge-top);
+  transition:opacity .16s ease,transform .2s cubic-bezier(.22,1,.36,1)}
+body.chart .bar .tide:hover .bub,
+body.chart .bar .tide.drag .bub{opacity:1;transform:translate(-50%,-160%)}
 
 /* 下半控台三栏网格 */
 body.chart .bar .top{
@@ -546,29 +490,34 @@ body.chart .bar .top{
   align-items:center;gap:16px;padding:0}
 body.chart .bar .bar-meta{display:flex;align-items:center;gap:12px;min-width:0}
 
-/* 琉璃唱片核心：旋转折光纹 + 音频低频微脉动 */
+/* 透明水晶唱片核心：同心微槽 + 光盘虹彩折光纹 + 音频低频微脉动 */
 body.chart .bar .disc{
   position:relative;width:44px;height:44px;border-radius:50%;flex:none;
-  border:1px solid var(--gl-edge);
+  border:1px solid var(--gl-edge-top);
   background:
-    conic-gradient(from 40deg,
-      rgba(120,230,255,.32),rgba(255,255,255,.10) 18%,
-      rgba(22,135,198,.26) 36%,rgba(255,255,255,.42) 52%,
-      rgba(68,200,242,.22) 70%,rgba(255,255,255,.08) 88%,
-      rgba(120,230,255,.32)),
-    radial-gradient(circle at 34% 28%,rgba(255,255,255,.72),transparent 42%),
+    repeating-radial-gradient(circle at 50% 50%,
+      rgba(255,255,255,.16) 0 1px,transparent 1px 3.5px),
+    conic-gradient(from 32deg,
+      rgba(128,236,255,.42),rgba(255,255,255,.10) 14%,
+      rgba(182,216,255,.32) 28%,rgba(22,135,198,.28) 42%,
+      rgba(255,255,255,.52) 54%,rgba(148,238,255,.30) 68%,
+      rgba(196,214,255,.26) 80%,rgba(255,255,255,.08) 92%,
+      rgba(128,236,255,.42)),
+    radial-gradient(circle at 32% 26%,rgba(255,255,255,.82),transparent 44%),
     var(--ch-paper-3);
   box-shadow:
-    0 6px 18px -6px rgba(0,30,60,.45),
-    0 0 calc(8px + var(--beat,0) * 18px) -4px color-mix(in srgb,var(--ch-sea) 72%,transparent),
-    inset 0 1px 0 rgba(255,255,255,.72);
+    0 7px 18px -6px rgba(0,28,58,.48),
+    0 0 calc(8px + var(--beat,0) * 18px) -4px color-mix(in srgb,var(--ch-sea) 76%,transparent),
+    inset 0 1.5px 0 rgba(255,255,255,.82),
+    inset 0 -1px 2px rgba(8,52,88,.28);
   transform:scale(calc(1 + var(--beat,0) * .045));
   transition:box-shadow .18s ease}
 body.chart .bar .disc i{
-  position:absolute;left:50%;top:50%;width:12px;height:12px;border-radius:50%;
+  position:absolute;left:50%;top:50%;width:13px;height:13px;border-radius:50%;
   transform:translate(-50%,-50%);
-  background:radial-gradient(circle at 35% 35%,#fff,var(--ch-sea) 58%,var(--ch-deep));
-  border:1.5px solid var(--gl-edge)}
+  background:radial-gradient(circle at 34% 32%,#ffffff,var(--ch-sea-2) 52%,var(--ch-sea) 86%);
+  border:1.5px solid var(--gl-edge-top);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.72),0 2px 5px rgba(0,24,48,.32)}
 body.chart .bar .disc.on{animation:discspin 14s linear infinite}
 @keyframes discspin{from{rotate:0deg}to{rotate:360deg}}
 @media (prefers-reduced-motion:reduce){body.chart .bar .disc.on{animation:none}}
@@ -598,21 +547,38 @@ body.chart .bar button:not(.modes button):active{transform:scale(.93)}
 body.chart .bar button svg{width:17px;height:17px;fill:currentColor}
 body.chart .bar button.on{background:var(--ch-sea-l);color:var(--ch-sea);border-color:var(--gl-edge-2)}
 
+/* 立体液态玻璃光珠播放键：深邃冰海晶核 + 顶部曲面反光弧 + 随 --beat 呼吸光晕 */
 body.chart .bar #pp{
-  width:46px;height:46px;border-radius:50%;
-  border:1px solid var(--gl-edge);
-  background:linear-gradient(155deg,
-    color-mix(in srgb,var(--ch-sea-2) 92%,#fff),
-    var(--ch-sea));
+  position:relative;overflow:hidden;
+  width:48px;height:48px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.72);
+  background:
+    radial-gradient(circle at 32% 24%,rgba(195,248,255,.88) 0%,rgba(66,204,248,.62) 28%,transparent 58%),
+    radial-gradient(circle at 70% 82%,rgba(128,236,255,.48) 0%,transparent 52%),
+    linear-gradient(155deg,#19b6e6 0%,#066da8 62%,#044b7c 100%);
   color:#ffffff;
   box-shadow:
-    0 8px 22px -6px color-mix(in srgb,var(--ch-sea) 72%,transparent),
-    inset 0 1.5px 0 rgba(255,255,255,.72)!important}
-html[data-theme=dark] body.chart .bar #pp{color:#042033}
-body.chart .bar #pp:hover{transform:scale(1.08);filter:brightness(1.06)}
-body.chart .bar #pp svg{width:20px;height:20px}
+    0 10px 24px -6px rgba(6,112,168,.62),
+    0 0 calc(10px + var(--beat,0) * 20px) -4px rgba(56,208,255,.68),
+    inset 0 2px 3px rgba(255,255,255,.68),
+    inset 0 -3px 6px rgba(2,42,74,.48)!important;
+  transition:transform .18s cubic-bezier(.22,1,.36,1),filter .18s ease,box-shadow .2s ease}
+body.chart .bar #pp::before{
+  content:'';position:absolute;top:4px;left:18%;right:18%;height:34%;
+  border-radius:50%;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,0))}
+html[data-theme=dark] body.chart .bar #pp{
+  border-color:rgba(210,248,255,.68);
+  background:
+    radial-gradient(circle at 32% 24%,rgba(220,252,255,.92) 0%,rgba(84,218,255,.66) 28%,transparent 58%),
+    radial-gradient(circle at 70% 82%,rgba(120,238,255,.52) 0%,transparent 52%),
+    linear-gradient(155deg,#24beee 0%,#0a7ab8 62%,#055084 100%);
+  color:#ffffff}
+body.chart .bar #pp:hover{transform:scale(1.08);filter:brightness(1.07)}
+body.chart .bar #pp:active{transform:scale(.94)}
+body.chart .bar #pp svg{position:relative;z-index:1;width:20px;height:20px;filter:drop-shadow(0 1px 2px rgba(2,36,64,.42))}
 
-/* 右侧：滑移模式胶囊 + 微型玻璃水管音量条 + 队列键 */
+/* 右侧：滑移模式胶囊 + 迷你琉璃光液音量管 + 队列键 */
 body.chart .bar .bar-right{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 body.chart .bar .modes button{font-size:11.5px;padding:5px 10px}
 
@@ -621,22 +587,26 @@ body.chart .bar .vol-box{
   display:inline-flex;align-items:center;gap:7px;flex:none}
 body.chart .bar .vol-ic{width:16px;height:16px;color:var(--ch-ink-2);flex:none}
 body.chart .bar .vol{
-  -webkit-appearance:none;appearance:none;width:74px;height:7px;border-radius:999px;cursor:pointer;
+  -webkit-appearance:none;appearance:none;width:76px;height:6px;border-radius:999px;cursor:pointer;
   border:1px solid var(--lq-tube-edge);
   background:
     linear-gradient(90deg,var(--lq-water-1) 0%,var(--lq-water-2) var(--vol-pct),transparent var(--vol-pct)),
     var(--lq-tube-bg);
-  box-shadow:inset 0 1px 2px rgba(0,25,50,.22)}
+  box-shadow:inset 0 1px 2px rgba(0,25,50,.22),inset 0 -0.5px 0 rgba(255,255,255,.28)}
 body.chart .bar .vol::-webkit-slider-thumb{
-  -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  -webkit-appearance:none;width:13px;height:13px;border-radius:50%;
   border:1.5px solid var(--lq-spec);
-  background:radial-gradient(circle at 32% 30%,#fff,var(--lq-water-1) 58%,var(--lq-water-2));
-  box-shadow:0 2px 6px rgba(0,25,50,.32)}
+  background:radial-gradient(circle at 32% 28%,#ffffff,var(--lq-water-1) 52%,var(--lq-water-2));
+  box-shadow:0 2px 7px rgba(0,25,50,.36),0 0 0 0 rgba(90,220,255,.45);
+  transition:transform .16s ease,box-shadow .18s ease}
+body.chart .bar .vol:hover::-webkit-slider-thumb{
+  transform:scale(1.16);box-shadow:0 2px 8px rgba(0,25,50,.42),0 0 10px rgba(90,220,255,.55)}
 body.chart .bar .vol::-moz-range-thumb{
-  width:14px;height:14px;border-radius:50%;
+  width:13px;height:13px;border-radius:50%;
   border:1.5px solid var(--lq-spec);
-  background:radial-gradient(circle at 32% 30%,#fff,var(--lq-water-1) 58%,var(--lq-water-2));
-  box-shadow:0 2px 6px rgba(0,25,50,.32)}
+  background:radial-gradient(circle at 32% 28%,#ffffff,var(--lq-water-1) 52%,var(--lq-water-2));
+  box-shadow:0 2px 7px rgba(0,25,50,.36);
+  transition:transform .16s ease,box-shadow .18s ease}
 
 /* ── 播放列表抽屉：同源冰海琉璃 ────────────────────────────────────── */
 body.chart .queue{

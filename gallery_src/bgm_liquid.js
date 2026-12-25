@@ -1,15 +1,15 @@
-/* 音乐库 · 拟真液态水播放条 & 播放器框上光学水珠引擎（window.BgmLiquid）
-   三件事都在这一份零依赖模块里完成：
-     ① LiquidTide（#tideCv）：透明玻璃细管内的 1D 弹簧高度场活水
-        - 96 列耦合弹簧柱 + 弯月面（meniscus）+ 流动焦散丝带 + 上浮微气泡
-        - 点击 / 拖动在落点注入物理冲量并激起飞沫粒子
-        - 前沿自带晶莹光学露珠滑块与管壁双层镜面反射
-     ② FrameDroplets（#barDrops）：包裹播放器边框的 10~12 颗高拟真光学水珠
-        - 表面张力贴边微扁/梨形轮廓 + 偏右下柔投影 + 底部焦散亮斑 + 双高光点 + 极淡棱镜边
-        - 指针掠过或切歌时弹性微颤；每隔 10~18 秒随机 1 颗侧边饱满水珠缓滑并留淡出水痕后重新凝结
-     ③ AudioMeter（安全 Web Audio 低频能量探针）：
+/* 音乐库 · WebGL2 光学冰海棱镜光液槽 & 弹性液态透镜滑块引擎（window.BgmLiquid）
+   设计要点（2026-12-25）：
+     ① OpticalTide（#tideCv）：
+        - WebGL2 GLSL ES 3.00 实时片元着色器渲染居中圆角琉璃槽（固定 28px 画布内
+          平时 11.5px 纤雅晶液槽，悬停/拖拽弹簧舒展至 19.5px，零布局抖动）。
+        - 双层域扭曲有机焦散光网 + 表面张力弯月面 + 管壁菲涅耳反射 + 克制 RGB 棱镜微色散。
+        - 同着色器内渲染 iOS 26 弹性液态玻璃微透镜滑块：真光学 1.18x 折射放大底层光液
+          与弯月面，拖拽时按速度弹性拉长变形，点击/松手向两侧扩散最多 4 道光学涟漪。
+        - 无 WebGL2 时自动回退到高完成度 Canvas 2D 渲染。
+     ② AudioMeter（安全 Web Audio 双通道探针）：
         - 懒创建，严格 src.connect(analyser) && analyser.connect(ctx.destination)
-        - 全 try/catch 包裹，任何异常立即返回 0，绝不影响原生 <audio> 播放
+        - 输出 energy（低中频平滑能量）与 bass（低频正向瞬态鼓点脉冲），全 try/catch 保护。
    颜色全部从 CSS token 动态读取，监听 data-theme 切换即时刷新。 */
 (function () {
   'use strict';
@@ -19,29 +19,77 @@
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
 
-  /* ── 主题色板读取 ─────────────────────────────────────────────────── */
+  /* ── 主题色解析（支持 #rgb / #rrggbb / rgb / rgba） ───────────────── */
+  const _colorCache = new Map();
+  function parseColor(str, fb) {
+    const key = (str || '').trim();
+    if (_colorCache.has(key)) return _colorCache.get(key);
+    let out = fb;
+    if (key.startsWith('#')) {
+      const h = key.slice(1);
+      if (h.length === 3) {
+        out = [
+          parseInt(h[0] + h[0], 16) / 255,
+          parseInt(h[1] + h[1], 16) / 255,
+          parseInt(h[2] + h[2], 16) / 255,
+          1,
+        ];
+      } else if (h.length === 6 || h.length === 8) {
+        out = [
+          parseInt(h.slice(0, 2), 16) / 255,
+          parseInt(h.slice(2, 4), 16) / 255,
+          parseInt(h.slice(4, 6), 16) / 255,
+          h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1,
+        ];
+      }
+    } else {
+      const m = key.match(/rgba?\(([^)]+)\)/i);
+      if (m) {
+        const parts = m[1].replace(/\//g, ' ').split(/[ ,]+/).filter(Boolean).map(Number);
+        if (parts.length >= 3 && parts.every(Number.isFinite)) {
+          out = [parts[0] / 255, parts[1] / 255, parts[2] / 255, parts.length > 3 ? parts[3] : 1];
+        }
+      }
+    }
+    _colorCache.set(key, out);
+    return out;
+  }
+
   function readPalette() {
     const cs = getComputedStyle(document.body);
     const v = (k, fb) => (cs.getPropertyValue(k) || '').trim() || fb;
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const w1 = v('--lq-water-1', isDark ? '#7be9ff' : '#49d6ff');
+    const w2 = v('--lq-water-2', isDark ? '#1ea4dc' : '#0d96d4');
+    const wd = v('--lq-water-deep', isDark ? 'rgba(9,68,118,0.82)' : 'rgba(7,98,154,0.74)');
+    const ca = v('--lq-caustic', isDark ? 'rgba(205,248,255,0.72)' : 'rgba(255,255,255,0.82)');
+    const tb = v('--lq-tube-bg', isDark ? 'rgba(6,20,34,0.40)' : 'rgba(18,74,116,0.12)');
+    const te = v('--lq-tube-edge', isDark ? 'rgba(182,238,255,0.42)' : 'rgba(255,255,255,0.88)');
+    const bf = v('--lq-buf', isDark ? 'rgba(120,218,252,0.22)' : 'rgba(22,140,202,0.20)');
     return {
-      water1: v('--lq-water-1', '#5ce1ff'),
-      water2: v('--lq-water-2', '#1ea3d8'),
-      waterDeep: v('--lq-water-deep', 'rgba(14, 78, 130, 0.72)'),
-      caustic: v('--lq-caustic', 'rgba(210, 250, 255, 0.55)'),
-      spec: v('--lq-spec', 'rgba(255, 255, 255, 0.88)'),
-      tubeBg: v('--lq-tube-bg', 'rgba(180, 225, 245, 0.14)'),
-      tubeEdge: v('--lq-tube-edge', 'rgba(220, 248, 255, 0.42)'),
-      bufFill: v('--lq-buf', 'rgba(145, 220, 248, 0.24)'),
-      dropTint: v('--lq-drop-tint', 'rgba(186, 238, 255, 0.26)'),
-      dropEdge: v('--lq-drop-edge', 'rgba(255, 255, 255, 0.68)'),
-      dropShade: v('--lq-drop-shade', 'rgba(8, 28, 52, 0.34)'),
-      dropCaustic: v('--lq-drop-caustic', 'rgba(142, 234, 255, 0.72)'),
-      prism: v('--lq-prism', 'rgba(120, 225, 255, 0.48)'),
-      isDark: document.documentElement.dataset.theme === 'dark',
+      isDark,
+      water1: w1,
+      water2: w2,
+      waterDeep: wd,
+      caustic: ca,
+      spec: v('--lq-spec', 'rgba(255,255,255,0.94)'),
+      tubeBg: tb,
+      tubeEdge: te,
+      bufFill: bf,
+      prism: v('--lq-prism', isDark ? 'rgba(92,224,255,0.46)' : 'rgba(66,196,245,0.42)'),
+      rgba: {
+        w1: parseColor(w1, [0.48, 0.91, 1.0, 1.0]),
+        w2: parseColor(w2, [0.12, 0.64, 0.86, 1.0]),
+        wd: parseColor(wd, [0.04, 0.27, 0.46, 0.82]),
+        ca: parseColor(ca, [0.80, 0.97, 1.0, 0.72]),
+        tb: parseColor(tb, [0.02, 0.08, 0.13, 0.40]),
+        te: parseColor(te, [0.71, 0.93, 1.0, 0.42]),
+        bf: parseColor(bf, [0.47, 0.85, 0.99, 0.22]),
+      },
     };
   }
 
-  /* ── ③ 安全 Web Audio 能量探针 ────────────────────────────────────── */
+  /* ── ② 安全 Web Audio 双通道探针（energy + bass 鼓点瞬态） ────────── */
   const meter = {
     audio: null,
     ctx: null,
@@ -49,6 +97,8 @@
     src: null,
     bins: null,
     energy: 0,
+    bass: 0,
+    bassBase: 0,
     failed: false,
   };
 
@@ -65,7 +115,7 @@
         const src = ctx.createMediaElementSource(meter.audio);
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 128;
-        analyser.smoothingTimeConstant = 0.78;
+        analyser.smoothingTimeConstant = 0.72;
         /* 必须接回 destination，否则 <audio> 会被静音 */
         src.connect(analyser);
         analyser.connect(ctx.destination);
@@ -82,78 +132,406 @@
     }
   }
 
-  function sampleEnergy(dt) {
-    let raw = 0;
-    if (meter.analyser && meter.bins && meter.audio && !meter.audio.paused && !meter.failed) {
+  function sampleAudio(dt) {
+    let rawE = 0;
+    let rawB = 0;
+    const playing = !!(meter.audio && !meter.audio.paused && meter.audio.src);
+    if (playing && meter.analyser && meter.bins && !meter.failed) {
       try {
         meter.analyser.getByteFrequencyData(meter.bins);
-        let sum = 0;
-        const n = Math.min(12, meter.bins.length);
-        for (let i = 0; i < n; i++) sum += meter.bins[i];
-        raw = sum / (n * 255);
+        const nE = Math.min(15, meter.bins.length);
+        let sumE = 0;
+        for (let i = 0; i < nE; i++) sumE += meter.bins[i];
+        rawE = nE ? sumE / (nE * 255) : 0;
+
+        const nB = Math.min(5, meter.bins.length);
+        let sumB = 0;
+        for (let i = 0; i < nB; i++) sumB += meter.bins[i];
+        rawB = nB ? sumB / (nB * 255) : 0;
       } catch (_) {
-        raw = 0;
+        rawE = 0;
+        rawB = 0;
       }
     }
-    /* 未激活或纯本地静音时给一个轻微自然呼吸基底，避免完全死水 */
-    if (raw < 0.005 && meter.audio && !meter.audio.paused) {
-      raw = 0.14 + 0.08 * Math.sin(performance.now() * 0.0038);
+    /* 未激活或纯本地静音时给柔和自然呼吸基底，避免完全静止 */
+    if (playing && rawE < 0.006) {
+      const t = performance.now() * 0.0032;
+      rawE = 0.16 + 0.08 * Math.sin(t) + 0.04 * Math.sin(t * 2.1);
+      rawB = 0.18 + 0.12 * Math.max(0, Math.sin(t * 1.45));
     }
-    const k = raw > meter.energy ? 10 : 4.5;
-    meter.energy = lerp(meter.energy, raw, clamp(dt * k, 0, 1));
-    return meter.energy;
+    const kE = rawE > meter.energy ? 11.0 : 4.2;
+    meter.energy = lerp(meter.energy, rawE, clamp(dt * kE, 0, 1));
+
+    meter.bassBase = lerp(meter.bassBase, rawB, clamp(dt * 3.0, 0, 1));
+    const transient = clamp((rawB - meter.bassBase * 0.84) * 2.1 + rawB * 0.42, 0, 1);
+    const kB = transient > meter.bass ? 18.0 : 5.2;
+    meter.bass = lerp(meter.bass, playing ? transient : 0, clamp(dt * kB, 0, 1));
+    return { energy: meter.energy, bass: meter.bass };
   }
 
-  /* ── 圆角胶囊路径 helper ──────────────────────────────────────────── */
-  function roundRectPath(ctx, x, y, w, h, r) {
-    const rr = Math.min(r, w * 0.5, h * 0.5);
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rr);
-    ctx.arcTo(x + w, y + h, x, y + h, rr);
-    ctx.arcTo(x, y + h, x, y, rr);
-    ctx.arcTo(x, y, x + w, y, rr);
-    ctx.closePath();
+  /* ── WebGL2 GLSL ES 3.00 着色器源码 ───────────────────────────────── */
+  const VERT_SRC = `#version 300 es
+  in vec2 a_pos;
+  out vec2 v_uv;
+  void main() {
+    v_uv = a_pos * 0.5 + 0.5;
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+  }`;
+
+  const FRAG_SRC = `#version 300 es
+  precision highp float;
+  in vec2 v_uv;
+  out vec4 fragColor;
+
+  uniform vec2 u_res;
+  uniform float u_time;
+  uniform float u_prog;
+  uniform float u_buf;
+  uniform float u_expand;
+  uniform float u_drag;
+  uniform float u_dragVel;
+  uniform float u_play;
+  uniform float u_energy;
+  uniform float u_bass;
+  uniform float u_dark;
+  uniform vec4 u_ripples[4];
+  uniform vec3 u_w1;
+  uniform vec3 u_w2;
+  uniform vec3 u_wd;
+  uniform vec3 u_caustic;
+  uniform vec4 u_tubeBg;
+  uniform vec4 u_tubeEdge;
+  uniform vec4 u_bufCol;
+
+  float sdCapsuleH(vec2 p, float x0, float x1, float cy, float r) {
+    float cx = clamp(p.x, x0, x1);
+    return length(vec2(p.x - cx, p.y - cy)) - r;
   }
 
-  /* ── ① LiquidTide：透明玻璃细管内的 1D 弹簧高度场活水 ─────────────── */
-  class LiquidTide {
+  float sdEllipse(vec2 p, vec2 r) {
+    vec2 q = p / r;
+    float k0 = length(q);
+    float k1 = length(q / r);
+    return k0 * (k0 - 1.0) / max(k1, 1e-4);
+  }
+
+  /* 双层域扭曲干涉焦散：平滑、有机、无硬网格感 */
+  float causticField(vec2 uv, float t) {
+    vec2 p = uv;
+    float warp1 = sin(p.x * 1.45 - t * 0.92 + sin(p.y * 2.1 + t * 0.55) * 0.65);
+    float warp2 = cos(p.x * 2.15 + t * 0.68 - cos(p.y * 1.8 - t * 0.48) * 0.58);
+    float a = sin((p.x * 2.2 + warp1 * 0.85) + (p.y * 2.6 + warp2 * 0.55) - t * 1.05);
+    float b = sin((p.x * 3.1 - warp2 * 0.72) - (p.y * 2.0 + warp1 * 0.62) + t * 0.82);
+    float ridge = 1.0 - abs(a * b);
+    return pow(clamp(ridge, 0.0, 1.0), 3.6);
+  }
+
+  float rippleSum(float nx) {
+    float s = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec4 rp = u_ripples[i];
+      if (rp.z > 0.002 && rp.y >= 0.0 && rp.y < 1.8) {
+        float dist = abs(nx - rp.x);
+        float front = rp.y * 0.34;
+        float env = exp(-rp.y * 2.35) * exp(-abs(dist - front) * 26.0);
+        s += sin((dist - front) * 85.0) * env * rp.z;
+      }
+    }
+    return s;
+  }
+
+  /* 采样槽内光学像素（用于主槽渲染以及透镜滑块 1.18x 折射放大） */
+  vec4 sampleTide(vec2 p, float x0, float x1, float cy, float gh, float halfH) {
+    float dTube = sdCapsuleH(p, x0, x1, cy, halfH);
+    float tubeMask = 1.0 - smoothstep(-0.75, 0.95, dTube);
+    if (tubeMask <= 0.001) return vec4(0.0);
+
+    float span = max(1.0, x1 - x0);
+    float nx = clamp((p.x - x0) / span, 0.0, 1.0);
+    float ny = clamp((p.y - cy) / max(1.0, halfH), -1.0, 1.0);
+    float nz = sqrt(max(0.06, 1.0 - ny * ny));
+    float fresnel = pow(1.0 - nz, 2.3);
+
+    /* 1. 未播玻璃内腔底 + 顶/底镜面反射 */
+    vec3 col = u_tubeBg.rgb;
+    float alpha = u_tubeBg.a;
+
+    /* 玻璃管内顶部柔光弧与底边回光 */
+    float topRefl = exp(-pow((ny + 0.62) * 3.1, 2.0)) * mix(0.28, 0.16, u_dark);
+    float botRefl = exp(-pow((ny - 0.72) * 3.6, 2.0)) * mix(0.18, 0.10, u_dark);
+    col = mix(col, vec3(1.0), topRefl * 0.85 + botRefl * 0.45);
+    alpha = clamp(alpha + topRefl * 0.35 + botRefl * 0.18, 0.0, 0.98);
+
+    /* 2. 缓冲雾光 */
+    float bufEdge = x0 + u_buf * span;
+    float bufMask = 1.0 - smoothstep(bufEdge - 6.0, bufEdge + 2.0, p.x);
+    if (u_buf > 0.005) {
+      col = mix(col, u_bufCol.rgb, bufMask * u_bufCol.a * 1.15);
+      alpha = max(alpha, bufMask * u_bufCol.a * 1.05);
+    }
+
+    /* 3. 已播冰海棱镜晶液 + 表面张力弯月面 + 扩散波纹 */
+    float rip = rippleSum(nx);
+    float waveAmt = mix(0.18, 1.0, u_play) * (0.65 + u_energy * 0.95 + u_bass * 0.75);
+    float meniscusCurve = (1.0 - ny * ny) * (2.6 + u_expand * 1.4);
+    float dragLean = u_dragVel * ny * 3.6;
+    float frontWave = sin(ny * 3.8 + u_time * 2.1) * (0.45 * waveAmt) + rip * 4.2;
+    float frontX = x0 + u_prog * span + meniscusCurve + dragLean + frontWave;
+    float liqMask = (u_prog > 0.001) ? (1.0 - smoothstep(frontX - 1.3, frontX + 1.3, p.x)) : 0.0;
+
+    if (liqMask > 0.002) {
+      /* 圆柱透镜折射采样坐标 */
+      float refractY = ny * (0.72 + 0.28 * nz);
+      vec2 cuv1 = vec2(p.x * 0.048 - u_time * (0.58 + u_energy * 0.35), refractY * 1.7 + sin(nx * 14.0 + u_time * 0.9) * 0.22);
+      vec2 cuv2 = vec2(p.x * 0.072 + u_time * (0.41 + u_energy * 0.24), refractY * 2.1 - cos(nx * 20.0 - u_time * 0.7) * 0.18);
+
+      float c1 = causticField(cuv1, u_time * 0.85);
+      float c2 = causticField(cuv2, -u_time * 0.62);
+      float cMix = clamp((c1 * 0.68 + c2 * 0.56) * (0.55 + u_play * 0.45 + u_energy * 0.65 + u_bass * 0.60), 0.0, 1.35);
+
+      /* 垂直光液景深渐变：上清透冰青、中湛蓝、下深海折射 */
+      float depthT = smoothstep(-0.92, 0.95, ny + sin(nx * 18.0 - u_time * 1.9) * 0.08 * waveAmt + rip * 0.35);
+      vec3 bodyCol = mix(u_w1, u_w2, clamp(depthT * 0.78, 0.0, 1.0));
+      bodyCol = mix(bodyCol, u_wd, smoothstep(0.32, 1.05, depthT) * mix(0.62, 0.82, u_dark));
+
+      /* 前沿高亮度流动光核（靠近当前进度） */
+      float leadGlow = exp(-pow((frontX - p.x) / (18.0 + u_expand * 12.0), 2.0));
+      bodyCol += mix(vec3(0.08, 0.24, 0.32), vec3(0.18, 0.34, 0.42), u_dark) * leadGlow * (0.55 + u_bass * 0.45);
+
+      /* 焦散光网与脉冲闪烁 */
+      vec3 cTint = mix(vec3(1.0, 1.0, 1.0), u_caustic, mix(0.28, 0.52, u_dark));
+      bodyCol = mix(bodyCol, cTint, clamp(cMix * mix(0.46, 0.62, u_dark), 0.0, 0.78));
+
+      /* 克制 RGB 棱镜色散（集中在弯月面前沿与上下玻璃内壁） */
+      float dispMask = clamp(leadGlow * 0.85 + fresnel * 0.78, 0.0, 1.0);
+      vec2 dispOff = vec2(1.4, -0.5) * (0.45 + u_expand * 0.55);
+      float cR = causticField(cuv1 + dispOff * 0.025, u_time * 0.85);
+      float cB = causticField(cuv1 - dispOff * 0.025, u_time * 0.85);
+      vec3 prism = vec3(cR * 0.95, (cR + cB) * 0.36, cB * 1.15) * dispMask * (0.28 + u_bass * 0.26);
+      bodyCol += prism * mix(0.55, 0.85, u_dark);
+
+      /* 扩散波纹的清透高光峰 */
+      bodyCol += vec3(0.75, 0.95, 1.0) * max(0.0, rip) * 0.58;
+
+      /* 管顶锐利液面镜面反射丝带 + 底沿全反射亮带 */
+      float hiLine = exp(-pow((ny + 0.56 - sin(nx * 26.0 - u_time * 2.4) * 0.04 * waveAmt) * (4.4 + u_expand * 0.8), 2.0));
+      float loLine = exp(-pow((ny - 0.74) * 5.2, 2.0));
+      bodyCol = mix(bodyCol, vec3(1.0), hiLine * mix(0.62, 0.52, u_dark));
+      bodyCol += mix(vec3(0.85, 0.96, 1.0), vec3(0.45, 0.88, 1.0), u_dark) * loLine * 0.38;
+
+      /* 弯月面前沿亮缘 */
+      float rimFront = exp(-pow((p.x - frontX) * 0.85, 2.0)) * (0.72 + u_bass * 0.25);
+      bodyCol = mix(bodyCol, vec3(1.0, 1.0, 1.0), rimFront * 0.78);
+
+      float liqAlpha = mix(0.88, 0.94, u_dark);
+      col = mix(col, bodyCol, liqMask);
+      alpha = mix(alpha, liqAlpha, liqMask);
+    }
+
+    /* 4. 立体玻璃管外沿细锐描边（上沿偏暖白高光、下沿带冰青棱镜回光） */
+    float rim = exp(-pow((dTube + 0.55) / 0.85, 2.0));
+    vec3 rimCol = mix(u_tubeEdge.rgb, vec3(0.56, 0.92, 1.0), smoothstep(-0.3, 0.8, ny) * 0.45);
+    col = mix(col, rimCol, rim * clamp(u_tubeEdge.a * mix(1.0, 1.25, u_expand), 0.0, 0.95));
+    alpha = max(alpha, rim * u_tubeEdge.a * 0.85);
+
+    return vec4(col, alpha) * tubeMask;
+  }
+
+  void main() {
+    vec2 p = vec2(v_uv.x * u_res.x, (1.0 - v_uv.y) * u_res.y);
+    float cy = u_res.y * 0.5;
+    float gh = mix(11.5, 19.5, u_expand);
+    float halfH = gh * 0.5;
+    float x0 = halfH + 2.5;
+    float x1 = max(x0 + 4.0, u_res.x - halfH - 2.5);
+
+    /* 基础琉璃光液槽 */
+    vec4 base = sampleTide(p, x0, x1, cy, gh, halfH);
+
+    /* 5. 同着色器内 iOS 26 弹性液态玻璃微透镜滑块 */
+    float velAbs = clamp(abs(u_dragVel), 0.0, 1.0);
+    float rxBase = mix(6.8, 10.6, u_expand);
+    float ryBase = mix(6.8, 9.0, u_expand);
+    float lensRx = mix(rxBase, 14.5 + velAbs * 4.5, u_drag);
+    float lensRy = mix(ryBase, 10.2 - velAbs * 0.8, u_drag);
+    float span = max(1.0, x1 - x0);
+    float lx = clamp(x0 + u_prog * span, lensRx + 2.0, u_res.x - lensRx - 2.0);
+    vec2 lp = p - vec2(lx, cy);
+    float dLens = sdEllipse(lp, vec2(lensRx, lensRy));
+
+    /* 透镜外柔投影 + 淡冰青辉光 */
+    float shadow = exp(-pow(max(0.0, sdEllipse(lp - vec2(0.0, 1.4), vec2(lensRx, lensRy))) / 3.8, 1.6))
+                   * mix(0.24, 0.42, u_dark) * (1.0 - smoothstep(-1.0, 0.5, dLens));
+    vec3 outCol = mix(vec3(0.02, 0.09, 0.16), base.rgb, base.a);
+    float outA = max(base.a, shadow);
+
+    float lensGlow = exp(-pow(max(0.0, dLens) / 5.5, 1.5)) * (0.20 + u_expand * 0.18 + u_bass * 0.22);
+    outCol = mix(outCol, mix(vec3(0.35, 0.85, 1.0), vec3(0.55, 0.94, 1.0), u_dark), lensGlow * (1.0 - smoothstep(-0.8, 0.2, dLens)));
+    outA = max(outA, lensGlow * 0.65);
+
+    /* 透镜内部：真光学 1.18x 折射放大 + 边缘微色散 + 双高光弧 */
+    float lensMask = 1.0 - smoothstep(-0.7, 0.85, dLens);
+    if (lensMask > 0.002) {
+      vec2 luv = lp / vec2(lensRx, lensRy);
+      float r2 = clamp(dot(luv, luv), 0.0, 1.0);
+      float lnz = sqrt(max(0.0, 1.0 - r2));
+      float lfres = pow(1.0 - lnz, 2.2);
+
+      /* 凸透镜折射偏移：中心放大 1.18x，边缘弯曲加微色散 */
+      vec2 mag = lp / mix(1.16, 1.24, u_drag) - lp * lfres * 0.34;
+      vec2 chroma = normalize(lp + vec2(1e-4)) * lfres * (1.55 + u_drag * 0.85);
+      vec4 sR = sampleTide(vec2(lx, cy) + mag + chroma, x0, x1, cy, gh, halfH);
+      vec4 sG = sampleTide(vec2(lx, cy) + mag, x0, x1, cy, gh, halfH);
+      vec4 sB = sampleTide(vec2(lx, cy) + mag - chroma, x0, x1, cy, gh, halfH);
+      vec3 lensBg = vec3(sR.r, sG.g, sB.b);
+
+      /* 清透水晶基底色（让透镜哪怕在未播透明段也晶莹立体） */
+      vec3 crystalBase = mix(vec3(0.94, 0.985, 1.0), vec3(0.76, 0.94, 1.0), u_dark);
+      vec3 lensCol = mix(crystalBase, lensBg, sG.a * 0.68);
+      lensCol = mix(lensCol, vec3(1.0), mix(0.26, 0.16, u_dark));
+
+      /* 内部底部冰青焦散聚光 */
+      float innerCaustic = exp(-pow(length(luv - vec2(0.08, 0.56)) * 2.1, 2.0)) * (0.48 + u_bass * 0.3);
+      lensCol += mix(vec3(0.24, 0.72, 0.96), vec3(0.42, 0.92, 1.0), u_dark) * innerCaustic * 0.55;
+
+      /* 边缘微色散棱镜环 */
+      vec3 rimPrism = mix(vec3(1.0, 0.86, 0.96), vec3(0.56, 0.96, 1.0), smoothstep(-0.6, 0.6, luv.x));
+      lensCol = mix(lensCol, rimPrism, lfres * 0.55);
+
+      /* 顶部弧形主高光 + 左下反光点 */
+      float specMain = exp(-pow(length((luv - vec2(-0.22, -0.44)) * vec2(1.0, 1.85)) * 2.8, 2.0));
+      float specSub = exp(-pow(length(luv - vec2(0.28, 0.42)) * 4.5, 2.0));
+      lensCol = mix(lensCol, vec3(1.0), clamp(specMain * 0.92 + specSub * 0.42, 0.0, 1.0));
+
+      /* 锐利玻璃外框 */
+      float lensRim = exp(-pow((dLens + 0.55) / 0.8, 2.0));
+      lensCol = mix(lensCol, vec3(1.0), lensRim * mix(0.92, 0.84, u_dark));
+
+      float lensAlpha = mix(0.90, 0.94, u_drag);
+      outCol = mix(outCol, lensCol, lensMask);
+      outA = mix(outA, lensAlpha, lensMask);
+    }
+
+    /* 预乘 alpha 输出 */
+    fragColor = vec4(outCol * outA, outA);
+  }`;
+
+  function compileShader(gl, type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh) || 'unknown';
+      gl.deleteShader(sh);
+      throw new Error(log);
+    }
+    return sh;
+  }
+
+  /* ── ① OpticalTide：WebGL2 主渲染器 + Canvas 2D 优雅兜底 ─────────── */
+  class OpticalTide {
     constructor(host, canvas) {
       this.host = host;
       this.cv = canvas;
-      this.ctx = canvas.getContext('2d');
       this.w = 0;
       this.h = 0;
       this.dpr = 1;
-      this.N = 96;
-      this.y = new Float32Array(this.N);
-      this.v = new Float32Array(this.N);
-      this.lD = new Float32Array(this.N);
-      this.rD = new Float32Array(this.N);
-      this.phase = 0;
-      this.amp = 0;
+      this.time = 0;
       this.prog = 0;
       this.buf = 0;
-      this.hovering = false;
       this.holdProg = null;
-      this.bubbles = [];
-      this.splashes = [];
-      this._initBubbles();
+      this.hovering = false;
+      this.dragging = false;
+      this.expand = 0;
+      this.drag = 0;
+      this.play = 0;
+      this.dragVel = 0;
+      this.lastProg = 0;
+      this.frames = 0;
+      this.ripples = new Float32Array(16); /* 4 x (normX, age, strength, 0) */
+      this.rippleCursor = 0;
+      this.renderer = '2d';
+      this.gl = null;
+      this.ctx2d = null;
+      this.u = null;
+      this.program = null;
+      this.vbo = null;
+      this._initGL();
       this.resize();
     }
 
-    _initBubbles() {
-      this.bubbles = [];
-      for (let i = 0; i < 16; i++) {
-        this.bubbles.push({
-          x: Math.random(),
-          y: Math.random(),
-          r: 0.7 + Math.random() * 1.45,
-          spd: 0.14 + Math.random() * 0.24,
-          sway: Math.random() * Math.PI * 2,
-          swayA: 0.002 + Math.random() * 0.004,
-          alpha: 0.28 + Math.random() * 0.42,
+    _initGL() {
+      let gl = null;
+      try {
+        gl = this.cv.getContext('webgl2', {
+          alpha: true,
+          antialias: false,
+          premultipliedAlpha: true,
+          preserveDrawingBuffer: true,
         });
+      } catch (_) {
+        gl = null;
+      }
+      if (!gl) {
+        this.renderer = '2d';
+        this.ctx2d = this.cv.getContext('2d');
+        return;
+      }
+      try {
+        const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+        const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(prog) || 'link failed');
+        }
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+          gl.STATIC_DRAW
+        );
+        const loc = gl.getAttribLocation(prog, 'a_pos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+        this.gl = gl;
+        this.program = prog;
+        this.vbo = vbo;
+        this.u = {
+          res: gl.getUniformLocation(prog, 'u_res'),
+          time: gl.getUniformLocation(prog, 'u_time'),
+          prog: gl.getUniformLocation(prog, 'u_prog'),
+          buf: gl.getUniformLocation(prog, 'u_buf'),
+          expand: gl.getUniformLocation(prog, 'u_expand'),
+          drag: gl.getUniformLocation(prog, 'u_drag'),
+          dragVel: gl.getUniformLocation(prog, 'u_dragVel'),
+          play: gl.getUniformLocation(prog, 'u_play'),
+          energy: gl.getUniformLocation(prog, 'u_energy'),
+          bass: gl.getUniformLocation(prog, 'u_bass'),
+          dark: gl.getUniformLocation(prog, 'u_dark'),
+          ripples: gl.getUniformLocation(prog, 'u_ripples[0]'),
+          w1: gl.getUniformLocation(prog, 'u_w1'),
+          w2: gl.getUniformLocation(prog, 'u_w2'),
+          wd: gl.getUniformLocation(prog, 'u_wd'),
+          caustic: gl.getUniformLocation(prog, 'u_caustic'),
+          tubeBg: gl.getUniformLocation(prog, 'u_tubeBg'),
+          tubeEdge: gl.getUniformLocation(prog, 'u_tubeEdge'),
+          bufCol: gl.getUniformLocation(prog, 'u_bufCol'),
+        };
+        this.renderer = 'webgl2';
+      } catch (err) {
+        try {
+          console.warn('[BgmLiquid] WebGL2 shader fallback to 2D:', err);
+        } catch (_) {}
+        this.gl = null;
+        this.renderer = '2d';
+        this.ctx2d = this.cv.getContext('2d');
       }
     }
 
@@ -165,466 +543,165 @@
       this.h = rect.height;
       this.cv.width = Math.max(2, Math.round(this.w * this.dpr));
       this.cv.height = Math.max(2, Math.round(this.h * this.dpr));
+      if (this.gl) {
+        this.gl.viewport(0, 0, this.cv.width, this.cv.height);
+      }
     }
 
     splash(normX, impulse = 0.85) {
-      const cx = clamp(normX, 0, 1);
-      const idx = Math.round(cx * (this.N - 1));
-      const str = clamp(impulse, -1.6, 1.6) * 16;
-      for (let k = -4; k <= 4; k++) {
-        const i = idx + k;
-        if (i >= 0 && i < this.N) {
-          this.v[i] += str * Math.cos((k / 5) * Math.PI * 0.5);
-        }
-      }
-      if (RM.matches) return;
-      const count = 6 + Math.floor(Math.random() * 5);
-      const px = cx * this.w;
-      const baseY = this.h * 0.46;
-      for (let i = 0; i < count; i++) {
-        this.splashes.push({
-          x: px + (Math.random() - 0.5) * 10,
-          y: baseY - Math.random() * 2,
-          vx: (Math.random() - 0.5) * 68,
-          vy: -(32 + Math.random() * 56) * Math.min(1.2, Math.abs(impulse)),
-          r: 1.0 + Math.random() * 1.9,
-          life: 0,
-          maxLife: 0.42 + Math.random() * 0.34,
-        });
-      }
+      const slot = (this.rippleCursor % 4) * 4;
+      this.rippleCursor++;
+      this.ripples[slot] = clamp(normX, 0, 1);
+      this.ripples[slot + 1] = 0;
+      this.ripples[slot + 2] = clamp(Math.abs(impulse), 0.1, 1.5);
+      this.ripples[slot + 3] = 0;
     }
 
-    update(dt, prog, buf, playing, energy) {
+    update(dt, prog, buf, playing, energy, bass) {
       const safeDt = Math.min(0.033, Math.max(0.001, dt));
-      this.prog = clamp(this.holdProg != null ? this.holdProg : prog, 0, 1);
+      const targetProg = clamp(this.holdProg != null ? this.holdProg : prog, 0, 1);
+      const rawVel = (targetProg - this.lastProg) / safeDt;
+      this.lastProg = targetProg;
+      this.prog = targetProg;
       this.buf = clamp(buf, 0, 1);
 
-      const targetAmp = playing ? 1 : 0;
-      this.amp = lerp(this.amp, targetAmp, clamp(safeDt * (playing ? 3.2 : 1.4), 0, 1));
-      if (!RM.matches) {
-        this.phase += safeDt * (playing ? 2.4 + energy * 1.6 : 0.65);
-      }
+      const targetExpand = this.hovering || this.dragging ? 1 : 0;
+      const targetDrag = this.dragging ? 1 : 0;
+      const targetPlay = playing ? 1 : 0;
 
-      /* 1D 弹簧柱波动方程（稳定子步） */
-      const tension = 115;
-      const damp = playing ? 2.6 : 3.8;
-      const spread = 0.24;
-      const N = this.N;
-      const y = this.y;
-      const v = this.v;
+      this.expand = lerp(this.expand, targetExpand, clamp(safeDt * (targetExpand ? 13 : 7.5), 0, 1));
+      this.drag = lerp(this.drag, targetDrag, clamp(safeDt * (targetDrag ? 16 : 9), 0, 1));
+      this.play = lerp(this.play, targetPlay, clamp(safeDt * (targetPlay ? 4.5 : 2.0), 0, 1));
+
+      const velClamped = clamp(rawVel * (this.dragging ? 0.24 : 0.08), -1, 1);
+      this.dragVel = lerp(this.dragVel, this.dragging ? velClamped : 0, clamp(safeDt * 12, 0, 1));
 
       if (!RM.matches) {
-        for (let i = 0; i < N; i++) {
-          let drive = 0;
-          if (playing) {
-            const nx = i / (N - 1);
-            drive =
-              Math.sin(nx * 19.5 - this.phase * 1.35) * (1.2 + energy * 5.2) +
-              Math.sin(nx * 37.0 + this.phase * 2.15) * (0.45 + energy * 2.1);
-          }
-          const acc = -tension * y[i] - damp * v[i] + drive * 2.2;
-          v[i] += acc * safeDt;
-          y[i] += v[i] * safeDt;
-        }
-        /* 两遍邻域波耦合传播 */
-        for (let pass = 0; pass < 2; pass++) {
-          for (let i = 0; i < N; i++) {
-            if (i > 0) {
-              this.lD[i] = spread * (y[i] - y[i - 1]);
-              v[i - 1] += this.lD[i] * 8.5 * safeDt;
-            }
-            if (i < N - 1) {
-              this.rD[i] = spread * (y[i] - y[i + 1]);
-              v[i + 1] += this.rD[i] * 8.5 * safeDt;
-            }
-          }
-          for (let i = 0; i < N; i++) {
-            if (i > 0) y[i - 1] += this.lD[i] * 0.12;
-            if (i < N - 1) y[i + 1] += this.rD[i] * 0.12;
-          }
-        }
+        this.time += safeDt * (0.55 + this.play * (0.95 + energy * 0.75 + bass * 0.4));
       }
 
-      /* 气泡上浮（仅在水体里） */
-      const bSpeed = playing ? 1 + energy * 1.3 : 0.3;
-      for (let i = 0; i < this.bubbles.length; i++) {
-        const b = this.bubbles[i];
-        if (!RM.matches) {
-          b.y -= b.spd * bSpeed * safeDt;
-          b.sway += safeDt * 2.2;
-          if (b.y < 0.08) {
-            b.y = 0.96 + Math.random() * 0.06;
-            b.x = Math.random() * Math.max(0.06, this.prog);
+      for (let i = 0; i < 4; i++) {
+        const k = i * 4;
+        if (this.ripples[k + 2] > 0.002) {
+          this.ripples[k + 1] += safeDt;
+          if (this.ripples[k + 1] > 1.8) {
+            this.ripples[k + 2] = 0;
           }
         }
-      }
-
-      /* 管内飞沫抛物线 */
-      for (let i = this.splashes.length - 1; i >= 0; i--) {
-        const p = this.splashes[i];
-        p.life += safeDt;
-        if (p.life >= p.maxLife) {
-          this.splashes.splice(i, 1);
-          continue;
-        }
-        p.vy += 170 * safeDt;
-        p.x += p.vx * safeDt;
-        p.y += p.vy * safeDt;
       }
     }
 
-    _surfaceY(nx, baseOffset) {
-      const i = clamp(nx * (this.N - 1), 0, this.N - 1);
-      const i0 = Math.floor(i);
-      const i1 = Math.min(this.N - 1, i0 + 1);
-      const disp = lerp(this.y[i0], this.y[i1], i - i0);
-      const micro =
-        Math.sin(nx * 24 - this.phase) * (0.45 + this.amp * 1.1) +
-        Math.sin(nx * 51 + this.phase * 1.6) * (0.2 + this.amp * 0.55);
-      const base = this.h * 0.36 + baseOffset;
-      return clamp(base + disp * 0.34 + micro, 1.5, this.h - 2.2);
+    draw(pal, playing, energy, bass) {
+      if (this.w < 4 || this.h < 4) return;
+      if (this.gl && this.renderer === 'webgl2') {
+        const gl = this.gl;
+        const u = this.u;
+        const rc = pal.rgba;
+        gl.useProgram(this.program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform2f(u.res, this.w, this.h);
+        gl.uniform1f(u.time, this.time);
+        gl.uniform1f(u.prog, this.prog);
+        gl.uniform1f(u.buf, this.buf);
+        gl.uniform1f(u.expand, this.expand);
+        gl.uniform1f(u.drag, this.drag);
+        gl.uniform1f(u.dragVel, this.dragVel);
+        gl.uniform1f(u.play, this.play);
+        gl.uniform1f(u.energy, energy);
+        gl.uniform1f(u.bass, bass);
+        gl.uniform1f(u.dark, pal.isDark ? 1.0 : 0.0);
+        gl.uniform4fv(u.ripples, this.ripples);
+        gl.uniform3f(u.w1, rc.w1[0], rc.w1[1], rc.w1[2]);
+        gl.uniform3f(u.w2, rc.w2[0], rc.w2[1], rc.w2[2]);
+        gl.uniform3f(u.wd, rc.wd[0], rc.wd[1], rc.wd[2]);
+        gl.uniform3f(u.caustic, rc.ca[0], rc.ca[1], rc.ca[2]);
+        gl.uniform4f(u.tubeBg, rc.tb[0], rc.tb[1], rc.tb[2], rc.tb[3]);
+        gl.uniform4f(u.tubeEdge, rc.te[0], rc.te[1], rc.te[2], rc.te[3]);
+        gl.uniform4f(u.bufCol, rc.bf[0], rc.bf[1], rc.bf[2], rc.bf[3]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        this.frames++;
+        return;
+      }
+      this._draw2D(pal, playing, energy, bass);
     }
 
-    draw(pal, playing, energy) {
-      const ctx = this.ctx;
+    _draw2D(pal, playing, energy, bass) {
+      const ctx = this.ctx2d;
+      if (!ctx) return;
       const w = this.w;
       const h = this.h;
-      if (!ctx || w < 4 || h < 4) return;
+      const gh = lerp(11.5, 19.5, this.expand);
+      const gy = (h - gh) * 0.5;
+      const rad = gh * 0.5;
+      const x0 = 2.5;
+      const tw = Math.max(4, w - 5);
+      const fillW = tw * this.prog;
+
       ctx.save();
       ctx.scale(this.dpr, this.dpr);
       ctx.clearRect(0, 0, w, h);
 
-      const rad = h * 0.5;
-      const waterX = this.prog * w;
+      const pill = (x, y, rw, rh, rr) => {
+        const r = Math.min(rr, rw * 0.5, rh * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + rw, y, x + rw, y + rh, r);
+        ctx.arcTo(x + rw, y + rh, x, y + rh, r);
+        ctx.arcTo(x, y + rh, x, y, r);
+        ctx.arcTo(x, y, x + rw, y, r);
+        ctx.closePath();
+      };
 
-      /* ① 透明玻璃管内腔底 */
-      roundRectPath(ctx, 0.5, 0.5, w - 1, h - 1, rad);
+      pill(x0, gy, tw, gh, rad);
       ctx.fillStyle = pal.tubeBg;
       ctx.fill();
 
-      /* ② 裁剪进管内画水体、弯月面、焦散与气泡 */
       ctx.save();
-      roundRectPath(ctx, 1, 1, w - 2, h - 2, rad - 0.5);
+      pill(x0 + 0.5, gy + 0.5, tw - 1, gh - 1, rad - 0.5);
       ctx.clip();
-
-      /* 缓冲进度淡雾 */
       if (this.buf > 0.005) {
         ctx.fillStyle = pal.bufFill;
-        ctx.fillRect(0, 0, this.buf * w, h);
+        ctx.fillRect(x0, gy, tw * this.buf, gh);
       }
-
-      if (waterX > 0.5) {
-        const endX = Math.min(w, waterX);
-        const step = Math.max(4, w / 96);
-
-        /* 后层深水波（视差偏移） */
-        ctx.beginPath();
-        ctx.moveTo(0, h + 1);
-        for (let x = 0; x <= endX; x += step) {
-          const nx = x / w;
-          const by = this._surfaceY((nx + 0.04) % 1, 1.7) + Math.sin(nx * 16 + this.phase * 0.8) * (0.6 + this.amp * 0.8);
-          ctx.lineTo(x, by);
-        }
-        const tailBack = this._surfaceY(endX / w, 2.2);
-        ctx.quadraticCurveTo(endX + 4, (tailBack + h) * 0.5, Math.max(0, endX - 2), h + 1);
-        ctx.closePath();
-        ctx.fillStyle = pal.waterDeep;
-        ctx.fill();
-
-        /* 前层澄澈冰青主水体 + 真实弯月面前沿 */
-        const waterGrad = ctx.createLinearGradient(0, 0, 0, h);
-        waterGrad.addColorStop(0, pal.water1);
-        waterGrad.addColorStop(0.55, pal.water2);
-        waterGrad.addColorStop(1, pal.waterDeep);
-
-        ctx.beginPath();
-        ctx.moveTo(0, h + 1);
-        for (let x = 0; x <= endX; x += step) {
-          ctx.lineTo(x, this._surfaceY(x / w, 0));
-        }
-        const frontY = this._surfaceY(endX / w, 0);
-        const meniscusPull = Math.min(11, endX * 0.35);
-        /* 表面张力弯月面：前沿微凸再圆润回扣到管底 */
-        ctx.bezierCurveTo(
-          endX + 3.2, frontY + 1.4,
-          endX + 2.8, h * 0.72,
-          Math.max(0, endX - meniscusPull * 0.16), h + 1
-        );
-        ctx.closePath();
-        ctx.fillStyle = waterGrad;
-        ctx.fill();
-
-        /* 内部有机流动焦散光带（双层错相正弦光带，柔和不生硬） */
-        ctx.save();
-        ctx.clip();
-        ctx.globalCompositeOperation = 'lighter';
-        for (let layer = 0; layer < 2; layer++) {
-          const speed = layer === 0 ? 18 : -11;
-          const period = layer === 0 ? 74 : 58;
-          const shift = ((this.phase * speed) % period + period) % period;
-          const yMid = h * (layer === 0 ? 0.56 : 0.72);
-          ctx.strokeStyle = pal.caustic;
-          ctx.lineWidth = layer === 0 ? 1.5 : 1.1;
-          ctx.globalAlpha = (playing ? 0.22 + energy * 0.18 : 0.12) * (layer === 0 ? 1 : 0.7);
-          for (let cx = -period + shift; cx < endX + period; cx += period) {
-            ctx.beginPath();
-            ctx.moveTo(cx, h - 1);
-            ctx.bezierCurveTo(
-              cx + period * 0.26, yMid - 4,
-              cx + period * 0.56, yMid + 5,
-              cx + period * 0.78, h * 0.34
-            );
-            ctx.stroke();
-          }
-        }
-        ctx.globalCompositeOperation = 'source-over';
-        /* 水体底沿反射亮带（玻璃管底内折射） */
-        const innerBot = ctx.createLinearGradient(0, h - 5, 0, h);
-        innerBot.addColorStop(0, 'rgba(255,255,255,0)');
-        innerBot.addColorStop(1, pal.isDark ? 'rgba(130, 232, 255, 0.38)' : 'rgba(255, 255, 255, 0.56)');
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = innerBot;
-        ctx.fillRect(0, h - 5, endX, 5);
-
-        /* 水下微气泡 */
-        for (let i = 0; i < this.bubbles.length; i++) {
-          const b = this.bubbles[i];
-          const bx = b.x * w + Math.sin(b.sway) * b.swayA * w;
-          if (bx > endX - 3 || bx < 3) continue;
-          const by = lerp(this._surfaceY(bx / w, 1.5), h - 2, b.y);
-          ctx.beginPath();
-          ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-          ctx.fillStyle = pal.spec;
-          ctx.globalAlpha = b.alpha * (playing ? 0.88 : 0.55);
-          ctx.fill();
-        }
-        ctx.restore();
-
-        /* 液面亮高光丝线 */
-        ctx.beginPath();
-        for (let x = 0; x <= endX; x += step) {
-          const sy = this._surfaceY(x / w, 0.25);
-          if (x === 0) ctx.moveTo(x, sy);
-          else ctx.lineTo(x, sy);
-        }
-        ctx.strokeStyle = pal.spec;
-        ctx.globalAlpha = playing ? 0.72 + energy * 0.2 : 0.48;
-        ctx.lineWidth = 1.25;
-        ctx.stroke();
+      if (fillW > 1) {
+        const grad = ctx.createLinearGradient(0, gy, 0, gy + gh);
+        grad.addColorStop(0, pal.water1);
+        grad.addColorStop(0.55, pal.water2);
+        grad.addColorStop(1, pal.waterDeep);
+        ctx.fillStyle = grad;
+        ctx.fillRect(x0, gy, fillW, gh);
+        ctx.fillStyle = pal.caustic;
+        ctx.globalAlpha = playing ? 0.25 + energy * 0.2 + bass * 0.2 : 0.14;
+        ctx.fillRect(x0, gy + gh * 0.2, fillW, gh * 0.22);
         ctx.globalAlpha = 1;
       }
-
-      /* 管内空气腔飞沫 */
-      for (let i = 0; i < this.splashes.length; i++) {
-        const p = this.splashes[i];
-        const a = 1 - p.life / p.maxLife;
-        ctx.beginPath();
-        ctx.arc(p.x, clamp(p.y, 1.5, h - 1.5), p.r * (0.65 + 0.35 * a), 0, Math.PI * 2);
-        ctx.fillStyle = pal.spec;
-        ctx.globalAlpha = a * 0.9;
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      /* ③ 玻璃管顶层镜面高光（上下内壁） */
-      const topSheen = ctx.createLinearGradient(0, 0, 0, h * 0.42);
-      topSheen.addColorStop(0, pal.isDark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.62)');
-      topSheen.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = topSheen;
-      ctx.fillRect(0, 0, w, h * 0.42);
       ctx.restore();
 
-      /* ④ 玻璃管细锐外缘 */
-      roundRectPath(ctx, 0.5, 0.5, w - 1, h - 1, rad);
+      pill(x0 + 0.5, gy + 0.5, tw - 1, gh - 1, rad - 0.5);
       ctx.strokeStyle = pal.tubeEdge;
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      /* ⑤ 前沿晶莹光学露珠滑块 */
-      if (w > 12) {
-        const bx = clamp(waterX, 7, w - 7);
-        const by = h * 0.5;
-        const br = this.hovering || this.holdProg != null ? 8.2 : 6.8;
-
-        /* 露珠柔光投影 */
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(bx, by + 1.2, br + 2.5, 0, Math.PI * 2);
-        const halo = ctx.createRadialGradient(bx, by + 1.2, 1, bx, by + 1.2, br + 2.5);
-        halo.addColorStop(0, pal.prism);
-        halo.addColorStop(1, 'rgba(120,225,255,0)');
-        ctx.fillStyle = halo;
-        ctx.fill();
-
-        /* 珠体 */
-        const bg = ctx.createRadialGradient(bx - br * 0.34, by - br * 0.34, br * 0.1, bx, by, br);
-        bg.addColorStop(0, 'rgba(255,255,255,0.96)');
-        bg.addColorStop(0.55, pal.isDark ? 'rgba(165,235,255,0.72)' : 'rgba(195,240,255,0.78)');
-        bg.addColorStop(1, pal.water2);
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fillStyle = bg;
-        ctx.fill();
-        ctx.lineWidth = 1.1;
-        ctx.strokeStyle = pal.spec;
-        ctx.stroke();
-
-        /* 主高光点 */
-        ctx.beginPath();
-        ctx.ellipse(bx - br * 0.28, by - br * 0.32, br * 0.32, br * 0.19, -0.55, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.95)';
-        ctx.fill();
-        ctx.restore();
-      }
+      const rx = lerp(lerp(6.8, 10.6, this.expand), 14.5 + Math.abs(this.dragVel) * 4, this.drag);
+      const ry = lerp(lerp(6.8, 9.0, this.expand), 10.2, this.drag);
+      const lx = clamp(x0 + fillW, rx + 2, w - rx - 2);
+      const ly = h * 0.5;
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, rx, ry, 0, 0, Math.PI * 2);
+      const lg = ctx.createRadialGradient(lx - rx * 0.3, ly - ry * 0.3, 1, lx, ly, Math.max(rx, ry));
+      lg.addColorStop(0, 'rgba(255,255,255,0.96)');
+      lg.addColorStop(0.65, pal.isDark ? 'rgba(170,238,255,0.72)' : 'rgba(215,244,255,0.86)');
+      lg.addColorStop(1, pal.water2);
+      ctx.fillStyle = lg;
+      ctx.fill();
+      ctx.strokeStyle = pal.spec;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
 
       ctx.restore();
-    }
-  }
-
-  /* ── ② GlassDroplets：真光学球面折射贴面微珠（零描边、非对称聚落） ─── */
-  function ensureDropLensFilter() {
-    if (document.getElementById('dropLens')) return;
-    const NS = 'http://www.w3.org/2000/svg';
-    const XLINK = 'http://www.w3.org/1999/xlink';
-    const size = 64;
-    const cv = document.createElement('canvas');
-    cv.width = size;
-    cv.height = size;
-    const ctx = cv.getContext('2d');
-    const im = ctx.createImageData(size, size);
-    const px = im.data;
-    const half = size * 0.5;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const dx = (x + 0.5 - half) / half;
-        const dy = (y + 0.5 - half) / half;
-        const r2 = dx * dx + dy * dy;
-        const k = (y * size + x) * 4;
-        if (r2 < 1.0) {
-          /* 半球凸透镜法线贴图：边缘斜率大、中心平滑，真折射折弯背后玻璃边线 */
-          const nz = Math.sqrt(Math.max(0.0, 1.0 - r2));
-          const mag = Math.pow(r2, 0.35);
-          const nx = dx * (1.0 - nz * 0.32) * mag;
-          const ny = dy * (1.0 - nz * 0.32) * mag;
-          px[k] = clamp(Math.round(128 - nx * 124), 0, 255);
-          px[k + 1] = clamp(Math.round(128 - ny * 124), 0, 255);
-          px[k + 2] = 128;
-          px[k + 3] = 255;
-        } else {
-          px[k] = 128;
-          px[k + 1] = 128;
-          px[k + 2] = 128;
-          px[k + 3] = 255;
-        }
-      }
-    }
-    ctx.putImageData(im, 0, 0);
-    const uri = cv.toDataURL('image/png');
-
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
-    const filter = document.createElementNS(NS, 'filter');
-    filter.setAttribute('id', 'dropLens');
-    filter.setAttribute('x', '-10%');
-    filter.setAttribute('y', '-10%');
-    filter.setAttribute('width', '120%');
-    filter.setAttribute('height', '120%');
-    filter.setAttribute('color-interpolation-filters', 'sRGB');
-    const feImg = document.createElementNS(NS, 'feImage');
-    feImg.setAttribute('x', '0');
-    feImg.setAttribute('y', '0');
-    feImg.setAttribute('width', '100%');
-    feImg.setAttribute('height', '100%');
-    feImg.setAttribute('preserveAspectRatio', 'none');
-    feImg.setAttribute('result', 'lens');
-    feImg.setAttribute('href', uri);
-    feImg.setAttributeNS(XLINK, 'xlink:href', uri);
-    const feDisp = document.createElementNS(NS, 'feDisplacementMap');
-    feDisp.setAttribute('in', 'SourceGraphic');
-    feDisp.setAttribute('in2', 'lens');
-    feDisp.setAttribute('scale', '16');
-    feDisp.setAttribute('xChannelSelector', 'R');
-    feDisp.setAttribute('yChannelSelector', 'G');
-    filter.appendChild(feImg);
-    filter.appendChild(feDisp);
-    svg.appendChild(filter);
-    document.body.appendChild(svg);
-  }
-
-  /* 3 组非对称自然聚落（共 8 颗）：贴合玻璃高光边与边角内侧，大小悬殊、零硬描边 */
-  const DROP_CLUSTERS = [
-    /* 左上边角聚落：跨顶沿亮边折射折弯 */
-    { top: '0px', left: '44px', w: 11, h: 8.5, rad: '47% 53% 56% 44% / 44% 49% 51% 56%', main: true },
-    { top: '2px', left: '61px', w: 5.2, h: 4.3, rad: '52% 48% 46% 54% / 50% 45% 55% 50%' },
-    { top: '8px', left: '34px', w: 2.8, h: 2.6, rad: '50%', micro: true },
-    /* 右上偏左顶沿聚落：避开右侧时间与按键，含 1 颗偶发缓滑微珠 */
-    { top: '0px', left: '63%', w: 12.5, h: 9.2, rad: '49% 51% 54% 46% / 42% 46% 54% 58%', main: true, slide: true },
-    { top: '3px', left: 'calc(63% + 17px)', w: 5.5, h: 4.6, rad: '46% 54% 52% 48% / 48% 52% 48% 52%' },
-    { top: '9px', left: 'calc(63% - 9px)', w: 3.0, h: 2.6, rad: '50%', micro: true },
-    /* 右下角底边内侧聚落 */
-    { bottom: '2px', right: '42px', w: 8.8, h: 7.0, rad: '51% 49% 46% 54% / 52% 47% 53% 48%', main: true },
-    { bottom: '7px', right: '56px', w: 3.2, h: 2.8, rad: '50%', micro: true },
-  ];
-
-  class GlassDroplets {
-    constructor(bar, host) {
-      this.bar = bar;
-      this.host = host;
-      this.nodes = [];
-      this.slideEl = null;
-      this.slideTimer = 0;
-      ensureDropLensFilter();
-      this._build();
-    }
-
-    _build() {
-      this.host.innerHTML = '';
-      this.nodes = [];
-      for (const spec of DROP_CLUSTERS) {
-        const el = document.createElement('i');
-        el.className = 'drop' + (spec.main ? ' is-main' : '') + (spec.micro ? ' is-micro' : '');
-        el.style.width = spec.w + 'px';
-        el.style.height = spec.h + 'px';
-        el.style.borderRadius = spec.rad;
-        if (spec.top != null) el.style.top = spec.top;
-        if (spec.bottom != null) el.style.bottom = spec.bottom;
-        if (spec.left != null) el.style.left = spec.left;
-        if (spec.right != null) el.style.right = spec.right;
-        this.host.appendChild(el);
-        this.nodes.push(el);
-        if (spec.slide) this.slideEl = el;
-      }
-      if (!RM.matches && this.slideEl) {
-        this._scheduleSlide();
-      }
-    }
-
-    _scheduleSlide() {
-      clearTimeout(this.slideTimer);
-      this.slideTimer = setTimeout(() => {
-        if (!this.slideEl || RM.matches || document.hidden || !this.bar.classList.contains('on')) {
-          this._scheduleSlide();
-          return;
-        }
-        this.slideEl.classList.remove('is-sliding');
-        void this.slideEl.offsetWidth;
-        this.slideEl.classList.add('is-sliding');
-        setTimeout(() => {
-          if (this.slideEl) this.slideEl.classList.remove('is-sliding');
-        }, 4200);
-        this._scheduleSlide();
-      }, 18000 + Math.random() * 8000);
-    }
-
-    pulse() {
-      if (RM.matches) return;
-      for (const el of this.nodes) {
-        if (el.classList.contains('is-sliding')) continue;
-        el.classList.remove('is-wobble');
-        void el.offsetWidth;
-        el.classList.add('is-wobble');
-      }
+      this.frames++;
     }
   }
 
@@ -634,7 +711,6 @@
     bar: null,
     audio: null,
     tide: null,
-    drops: null,
     pal: null,
     raf: 0,
     lastTs: 0,
@@ -660,14 +736,14 @@
     const dt = state.lastTs ? Math.min(0.05, (ts - state.lastTs) / 1000) : 1 / 60;
     state.lastTs = ts;
     const { prog, buf, playing } = getProgress();
-    const energy = sampleEnergy(dt);
+    const { energy, bass } = sampleAudio(dt);
 
     if (state.bar) {
-      state.bar.style.setProperty('--beat', (playing ? energy : 0).toFixed(3));
+      state.bar.style.setProperty('--beat', (playing ? Math.max(energy, bass * 0.9) : 0).toFixed(3));
     }
     if (state.tide) {
-      state.tide.update(dt, prog, buf, playing, energy);
-      state.tide.draw(state.pal, playing, energy);
+      state.tide.update(dt, prog, buf, playing, energy, bass);
+      state.tide.draw(state.pal, playing, energy, bass);
     }
     state.raf = requestAnimationFrame(frame);
   }
@@ -680,10 +756,7 @@
     state.audio = opts.audio || null;
     meter.audio = state.audio;
     state.pal = readPalette();
-    state.tide = new LiquidTide(opts.tide, opts.tideCanvas);
-    if (opts.dropsHost) {
-      state.drops = new GlassDroplets(opts.bar, opts.dropsHost);
-    }
+    state.tide = new OpticalTide(opts.tide, opts.tideCanvas);
 
     if (window.ResizeObserver) {
       state.ro = new ResizeObserver(() => {
@@ -701,21 +774,21 @@
       if (state.tide) state.tide.hovering = true;
     }, { passive: true });
     opts.tide.addEventListener('pointerleave', () => {
-      if (state.tide) {
+      if (state.tide && !state.tide.dragging) {
         state.tide.hovering = false;
         state.tide.holdProg = null;
       }
     }, { passive: true });
 
     new MutationObserver(() => {
+      _colorCache.clear();
       state.pal = readPalette();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     state.lastTs = performance.now();
-    /* 首帧立刻落像素，确保无头截屏或 RM 模式下也有完整光学效果 */
     const { prog, buf, playing } = getProgress();
-    state.tide.update(1 / 60, prog, buf, playing, 0);
-    state.tide.draw(state.pal, playing, 0);
+    state.tide.update(1 / 60, prog, buf, playing, 0, 0);
+    state.tide.draw(state.pal, playing, 0, 0);
     state.raf = requestAnimationFrame(frame);
   }
 
@@ -728,23 +801,29 @@
     setHoldProgress(f) {
       if (state.tide) state.tide.holdProg = f == null ? null : clamp(f, 0, 1);
     },
+    setDragging(flag) {
+      if (!state.tide) return;
+      state.tide.dragging = !!flag;
+      if (flag) state.tide.hovering = true;
+    },
     splash(normX, impulse) {
       if (state.tide) state.tide.splash(normX, impulse);
     },
-    pulseDrops() {
-      if (state.drops) state.drops.pulse();
-    },
+    pulseDrops() {},
     resize() {
       if (state.tide) state.tide.resize();
     },
     stats() {
       return {
         inited: state.inited,
+        renderer: state.tide ? state.tide.renderer : 'none',
+        frames: state.tide ? state.tide.frames : 0,
         tideW: state.tide ? state.tide.cv.width : 0,
         tideH: state.tide ? state.tide.cv.height : 0,
-        dropCount: state.drops ? state.drops.nodes.length : 0,
-        dropFilter: !!document.getElementById('dropLens'),
+        expand: state.tide ? +state.tide.expand.toFixed(3) : 0,
+        drag: state.tide ? +state.tide.drag.toFixed(3) : 0,
         audioEnergy: +meter.energy.toFixed(3),
+        audioBass: +meter.bass.toFixed(3),
         audioFailed: meter.failed,
       };
     },
