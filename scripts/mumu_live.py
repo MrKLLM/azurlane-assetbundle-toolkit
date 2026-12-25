@@ -32,11 +32,17 @@ _VERIFY_BATCH = 24
 CHANGED_SCOPES = ('all', 'different', 'delta64', 'delta1k')
 CONFIG_SOURCE_PREFIXES = ('sharecfgdata/',)
 CONFIG_SOURCE_NAMES = frozenset({'scripts32', 'scripts64', 'dependencies'})
+CORE_UPDATE_NAMES = CONFIG_SOURCE_NAMES | frozenset({'shader', 'spineshader', 'custom_builtin', 'custom_builtin_shader'})
 
 
 def _is_config_source(name):
     """Opaque game config sources that cannot be semantically compared as UnityFS."""
     return name.startswith(CONFIG_SOURCE_PREFIXES) or name in CONFIG_SOURCE_NAMES
+
+
+def _is_core_package(name):
+    """Core config / dependency / shader bundles that may update in place alongside new bundles."""
+    return name.startswith(CONFIG_SOURCE_PREFIXES) or name in CORE_UPDATE_NAMES
 
 
 def _sha(data):
@@ -200,7 +206,8 @@ def _baseline(root):
 
 
 def _select(device, archived, history, local, prefix, changed, installed, progress=None,
-            scope='all', allow_config_baseline=False, include_dorm=False):
+            scope='all', allow_config_baseline=False, include_dorm=False,
+            include_core_updates=False):
     aliases = {}
     for index in (device, archived, history, local, installed):
         for n in index:
@@ -220,6 +227,32 @@ def _select(device, archived, history, local, prefix, changed, installed, progre
             counts['lost'] += 1
         elif name not in local and cat in _MISSING_LOCAL_EXCLUDED_CATEGORIES:
             counts['excluded'] += 1
+        elif (not changed and include_core_updates and name.startswith(prefix)
+              and name in local and _is_core_package(name) and isinstance(local, dict)):
+            local_path, local_size = local[name]
+            size = device[name][0]
+            if local_size == size:
+                known = installed.get(name)
+                if known is not None and isinstance(local_path, Path):
+                    if _sha(local_path.read_bytes()) == known:
+                        continue
+                elif isinstance(local_path, Path):
+                    if hashlib.md5(local_path.read_bytes()).hexdigest() == device[name][1]:
+                        continue
+            validate_path('AssetBundles/' + name)
+            if name not in installed and not (allow_config_baseline and _is_config_source(name)):
+                if name not in history or history[name] == device[name]:
+                    counts['held'] += 1
+                    continue
+                if local_size not in (device[name][0], history[name][0]):
+                    counts['held'] += 1
+                    continue
+            if not 0 < size <= isolated.MAX_BUNDLE:
+                counts['oversize'] += 1
+                continue
+            counts['core_updates'] += 1
+            candidates.append({'path': name, 'size': size, 'local_size': local_size,
+                               'delta': size - local_size, 'replace': True})
         elif not name.startswith(prefix) or (name in local) != changed:
             continue
         else:
@@ -558,14 +591,17 @@ class LiveUpdate:
             self.temp.cleanup()
             self.temp = None
 
-    def check(self, serial='', prefix='', changed=False, scope='all', include_dorm=False):
+    def check(self, serial='', prefix='', changed=False, scope='all', include_dorm=False,
+              include_core_updates=False):
         self.clear()
         if (type(changed) is not bool or type(include_dorm) is not bool
+                or type(include_core_updates) is not bool
                 or not isinstance(prefix, str) or len(prefix) > 256
                 or (changed and not prefix) or not isinstance(serial, str)
                 or scope not in CHANGED_SCOPES):
             raise ValueError('复核已有包时必须指定类别或前缀，例如 paintingface/')
         effective_dorm = include_dorm or (changed and prefix.casefold().startswith('dorm3d'))
+        effective_core = include_core_updates and not changed
         self.progress = '核对 MuMu 设备清单和实际路径…'
         self._measure('扫描设备清单')
         remote = self.device_factory(serial)
@@ -578,18 +614,20 @@ class LiveUpdate:
         rows, counts = _select(device, archived, history, local, prefix, changed, installed,
                                progress=self._measure, scope=scope if changed else 'all',
                                allow_config_baseline=self.allow_config_baseline,
-                               include_dorm=effective_dorm)
+                               include_dorm=effective_dorm,
+                               include_core_updates=effective_core)
         self._measure('复核设备清单')
         remote.check(hashes)
         scan_id = secrets.token_hex(16)
         self.scan = dict(id=scan_id, serial=remote.serial, device=device, hashes=hashes,
                          ledger=ledger_id, history=history_id, rows=rows, changed=changed,
                          scope=scope if changed else 'all', include_dorm=effective_dorm,
+                         include_core_updates=effective_core,
                          expires=time.monotonic() + TTL)
         return dict(scan_id=scan_id, serial=remote.serial, rows=rows, counts=counts,
                     total=len(device), max_files=MAX_FILES, max_bytes=MAX_BYTES,
                     scope=scope if changed else 'all', changed=changed,
-                    include_dorm=effective_dorm)
+                    include_dorm=effective_dorm, include_core_updates=effective_core)
 
     def _context(self, scan):
         remote = self.device_factory(scan['serial'])
@@ -665,11 +703,13 @@ class LiveUpdate:
             self.progress = f'核验并暂存 {i+1}/{len(rows)}：{name}'
             self._measure('下载解包', i, len(rows), name, received=received, planned=planned)
             old = isolated._local(self.root / 'files', name)
-            if (old is not None) != scan['changed']:
+            expect_existing = bool(row.get('replace')) if not scan['changed'] else True
+            if (old is not None) != expect_existing:
                 raise ValueError('本地路径状态已变化：' + name)
             if old is not None:
                 if isolated._matches(old, scan['device'][name]):
-                    note(name, 'content-identical')
+                    if scan['changed'] or expect_existing:
+                        outcomes[name] = 'content-identical'
                     skipped.append([name, '已经一致'])
                     continue
                 baseline_ok = (_sha(old) == installed[name] if name in installed
@@ -687,7 +727,8 @@ class LiveUpdate:
                 # Encrypted/compiled config sources are deliberately not decoded here;
                 # replacement still uses device manifest verification, transaction backup
                 # and rollback, and downstream config scripts own their format gates.
-                note(name, 'raw-content-changed')
+                if scan['changed'] or expect_existing:
+                    outcomes[name] = 'raw-content-changed'
                 put(rel, data, _sha(old) if old is not None else None)
                 row.update(assets=[],
                            status=('替换源包 · 配置源（原样替换）' if old is not None

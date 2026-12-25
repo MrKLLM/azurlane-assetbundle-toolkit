@@ -14043,3 +14043,8 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - `panel_live_probe.py`：PASS 全绿；离线 `verify_picker_ui.py`（1440×850）：`listH=438`、`visItems=11`、`selected=49`（精确命中 5 必拉类）、`dormChecked=False`、`railScroll=railClient=579`。
 
 **涉及文件**：`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`scripts/mumu_live.py`、`scripts/mumu_catalog.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/bgm_page_probe.py`、`scripts/diag/test_mumu_catalog.py`、`scripts/diag/test_mumu_live.py`、`scripts/diag/verify_live_ui.py`。
+
+**补记（普通新增缺失「核心配置与依赖」根因与修复，2026-12-25）**：
+- **根因**：`dependencies`、`sharecfgdata/*`、`scripts32/64`、`shader`/`spineshader`/`custom_builtin*` 在本地已存在，游戏更新时是原地变更而非纯新增文件名；`mumu_live._select` 在 `changed=False` 下过滤掉所有 `name in local`，导致 `core` 计数恒为 0 并被左侧栏 `stats.has(k)` 隐藏。
+- **修法**：`mumu_live.py` 新增 `CORE_UPDATE_NAMES` / `_is_core_package` 及 `include_core_updates=False` 参数（`pipeline_panel.py` 严格校验布尔类型），普通新增下自动对比并混合纳入已变更核心包（`replace: True`、`counts['core_updates']`），`_stage` 按单条 `expect_existing` 支持同批混合新增与自动备份替换（`mumu_publish` 原生支持按 `old` 是否为 `None` 区分新增/备份回滚）；`panel_page.html` 常驻显示 `core` 分类（0 项时灰显禁用并提示本地已最新）、行标签标 `· 更新`、紧致侧栏确保 12 项分类在 850px 高屏下零滚动完整显示。
+- **验证**：`unittest` **31/31 OK**（新增 `test_include_core_updates_mixed_batch_and_rollback` 覆盖混合新增+核心配置更新+自动备份+一键回滚）、`panel_live_probe.py` 全绿、`verify_picker_ui.py` 实测有更新/0 项两种状态均 `ALL_PICKER_OK=True` 且 `railScroll == railClient == 579px`。

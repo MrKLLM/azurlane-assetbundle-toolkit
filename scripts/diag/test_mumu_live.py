@@ -394,6 +394,51 @@ class LiveTests(unittest.TestCase):
         self.post('rollback', plan_id=pid, confirm=pid[:8])
         self.assertFalse((self.ab / 'dorm3d/new').exists())
 
+    def test_include_core_updates_mixed_batch_and_rollback(self):
+        (self.ab / 'sharecfgdata').mkdir(parents=True, exist_ok=True)
+        old_deps = b'old-deps'
+        old_cfg = b'old-cfg'
+        (self.ab / 'dependencies').write_bytes(old_deps)
+        (self.ab / 'sharecfgdata/ship_skin_template').write_bytes(old_cfg)
+        for shard in live.delta.SHARDS | {'hashes-cipher.csv'}:
+            p = self.ab.parent / shard
+            extra = (f'dependencies,{len(old_deps)},{evidence(old_deps)[1]}\n'
+                     f'sharecfgdata/ship_skin_template,{len(old_cfg)},{evidence(old_cfg)[1]}\n')
+            p.write_text(p.read_text(encoding='utf-8') + extra, encoding='utf-8')
+        self.device.files['dependencies'] = b'new-deps-v2'
+        self.device.files['sharecfgdata/ship_skin_template'] = b'new-cfg-v2'
+
+        scan_off = self.post('check', serial='', prefix='', changed=False, include_core_updates=False)
+        self.assertNotIn('dependencies', [r['path'] for r in scan_off['rows']])
+        self.post('check', serial='', prefix='', changed=False, include_core_updates='yes', expected=400)
+
+        scan_on = self.post('check', serial='', prefix='', changed=False, include_core_updates=True)
+        by_path = {r['path']: r for r in scan_on['rows']}
+        self.assertIn('props/new', by_path)
+        self.assertIn('dependencies', by_path)
+        self.assertIn('sharecfgdata/ship_skin_template', by_path)
+        self.assertTrue(by_path['dependencies']['replace'])
+        self.assertTrue(by_path['sharecfgdata/ship_skin_template']['replace'])
+        self.assertNotIn('replace', by_path['props/new'])
+        self.assertEqual(scan_on['counts'].get('core_updates'), 2)
+
+        review = self.post('stage', scan_id=scan_on['scan_id'], selected=list(range(len(scan_on['rows']))))
+        self.assertEqual(set(review['paths']), {
+            'AssetBundles/dependencies',
+            'AssetBundles/props/new',
+            'AssetBundles/sharecfgdata/ship_skin_template',
+        })
+        self.assertEqual(review['outcomes'].get('dependencies'), 'raw-content-changed')
+        self.install(review)
+        self.assertEqual((self.ab / 'props/new').read_bytes(), b'new')
+        self.assertEqual((self.ab / 'dependencies').read_bytes(), b'new-deps-v2')
+        self.assertEqual((self.ab / 'sharecfgdata/ship_skin_template').read_bytes(), b'new-cfg-v2')
+        pid = review['plan_id']
+        self.post('rollback', plan_id=pid, confirm=pid[:8])
+        self.assertFalse((self.ab / 'props/new').exists())
+        self.assertEqual((self.ab / 'dependencies').read_bytes(), old_deps)
+        self.assertEqual((self.ab / 'sharecfgdata/ship_skin_template').read_bytes(), old_cfg)
+
 
 if __name__ == '__main__':
     unittest.main()

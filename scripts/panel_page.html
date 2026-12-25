@@ -2527,14 +2527,16 @@ body:has(#bgart.is-photo) #mainNow.now{
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveReview{padding:8px var(--gap)!important}
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveSelected{font-size:19px}
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-main{min-height:36px!important}
-#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveRail{padding:10px 10px 8px}
-#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveRail h4{padding:0 8px 8px;font-size:13px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveRail{padding:8px 10px 6px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveRail h4{padding:0 8px 6px;font-size:13px}
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveGroups{gap:2px}
-#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveGroups .lv-category button{min-height:30px!important;padding:4px 8px!important;font-size:12.5px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveGroups .lv-category button{min-height:28px!important;padding:3px 8px!important;font-size:12.5px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveGroups .lv-category.is-zero button{opacity:.58}
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-cat-sep{
-  margin:7px 8px 3px;padding-top:6px;border-top:1px solid var(--rule);
+  margin:5px 8px 2px;padding-top:5px;border-top:1px solid var(--rule);
   font:500 10.5px/1.2 var(--font-ui);color:var(--ink-3);letter-spacing:.04em}
 @media(max-width:940px){#liveBox .lv-cat-sep{display:none!important}}
+@media(max-height:860px){#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-rail-note{display:none}}
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-row{min-height:38px}
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-row label{padding:4px 0;gap:9px}
 #liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-tile{width:25px;height:25px;border-radius:6px}
@@ -5974,14 +5976,16 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     expanded.clear();el('KindHeading').textContent=inReview()?'实测内容 / 状态':'内容类型';
     options(el('State'),inReview()?[['all','全部结果'],['ok','可安装'],['skip','已跳过']]:[['all','全部状态'],['yes','只看已选'],['no','只看未选']]);
     const stats=new Map([['all',rows.length]]);for(const r of rows){stats.set(r.group,(stats.get(r.group)||0)+1);}
-    const present=Object.entries(groups).filter(([k])=>k==='all'||stats.has(k));
+    const present=Object.entries(groups).filter(([k])=>k==='all'||(!inReview()&&k==='core')||stats.has(k));
     const hasCore=present.some(([k])=>DEFAULT_GROUPS.has(k));
     const hasOpt=present.some(([k])=>k!=='all'&&!DEFAULT_GROUPS.has(k));
     let sepAdded=false;
     el('Groups').innerHTML=present.map(([k,[title,tone]])=>{
+      const cnt=k==='all'?rows.length:(stats.get(k)||0);
       const sep=(!sepAdded&&hasCore&&hasOpt&&k!=='all'&&!DEFAULT_GROUPS.has(k))?(sepAdded=true,'<div class="lv-cat-sep">按需可选</div>'):'';
-      return sep+'<div class="lv-category"><button style="--tone:var(--'+tone+')" data-group="'+k+'">'+svg(k)+title+'<span>'+fmt(k==='all'?rows.length:stats.get(k))+'</span></button>'+
-      (!inReview()?'<input type="checkbox" data-category="'+k+'" data-count="'+stats.get(k)+'" aria-label="整类选择：'+title+'" title="勾选或取消整类：'+title+'（不受搜索限制）">':'')+'</div>';
+      const tip=(!cnt&&k==='core')?'本地核心配置与依赖已与设备一致，无需重复拉取':'勾选或取消整类：'+title+'（不受搜索限制）';
+      return sep+'<div class="lv-category'+(!cnt&&k==='core'?' is-zero':'')+'"><button style="--tone:var(--'+tone+')" data-group="'+k+'">'+svg(k)+title+'<span>'+fmt(cnt)+'</span></button>'+
+      (!inReview()?'<input type="checkbox" data-category="'+k+'" data-count="'+cnt+'" aria-label="整类选择：'+title+'" title="'+tip+'">':'')+'</div>';
     }).join('');
     el('Note').textContent=inReview()?'展开每行，查看解包确认的纹理、文本、音轨及未判定对象。':'已自动勾选必拉类；点分类名筛选，勾选框选整类，3D 宿舍按需自选。';
     resetFilters();
@@ -6015,7 +6019,7 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     const thumb=r.thumb?'<img src="data:image/webp;base64,'+esc(r.thumb)+'" alt="首张纹理缩略图">':'';
     const measured=d?'解包实测：纹理 '+d.textures+' 张 · 文本 '+d.texts+' 份 · 音频 '+d.audio+' 轨'+(d.other.length?'。其他对象：'+d.other.join('、'):''):'';
     const verdict=inReview()&&r.outcomeKey?'<br>内容判定：'+esc(r.outcome):'';
-    const delta=changed&&r.delta!=null?'<br>本地 '+fmt(r.local_size)+' B → 设备 '+fmt(r.size)+' B（Δ '+(r.delta>=0?'+':'')+fmt(r.delta)+' B）':'';
+    const delta=(changed||r.replace)&&r.delta!=null?'<br>本地 '+fmt(r.local_size)+' B → 设备 '+fmt(r.size)+' B（Δ '+(r.delta>=0?'+':'')+fmt(r.delta)+' B'+(r.replace?'，替换前自动备份':'')+'）':'';
     return '<div class="lv-info" id="lvInfo'+r.i+'"><b>'+esc(r.kind)+'</b>　'+esc(r.hint||'用途待核实')+'<br><code>'+esc(r.path)+'</code> · '+fmt(r.size)+' B'+(inReview()?'<br>'+esc(measured||r.outcome):'')+verdict+delta+thumb+'</div>';
   }
   function rowMarkup(r){
@@ -6023,7 +6027,7 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     const d=r.detail;
     const measured=d?[d.textures&&d.textures+' 张图',d.texts&&d.texts+' 份文本',d.audio&&d.audio+' 轨音频'].filter(Boolean).join(' · '):'';
     const label=(changed&&r.outcomeKey)?r.outcome:(measured||'仅源包');
-    const badge=inReview()?(r.skipped?'跳过 · '+r.outcome:label):r.kind;
+    const badge=inReview()?(r.skipped?'跳过 · '+r.outcome:label):(r.replace?r.kind+' · 更新':r.kind);
     const tile=r.thumb?'<img class="lv-thumb" src="data:image/webp;base64,'+esc(r.thumb)+'" alt="">':'<span class="lv-tile">'+svg(r.group,19)+'</span>';
     const title=inReview()?badge:r.kind;
     const input=inReview()?'<i style="color:var(--'+(r.skipped?'ochre':'teal')+')">'+svg(r.skipped?'close':'check')+'</i>':'<input type="checkbox" value="'+r.i+'" aria-label="选择 '+esc(r.path)+'" '+(active?'checked':'')+'>';
@@ -6126,27 +6130,28 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     await run('检查更新',0,async()=>{
       if(recoverable){await request('discard',{plan_id:recoverable.plan_id});recoverable=null;renderNotice();}
       const wantDorm=!changed?!!(el('IncludeDorm')&&el('IncludeDorm').checked):prefix.toLowerCase().startsWith('dorm3d');
-      scan=await request('check',{serial:el('Serial').value.trim(),prefix,changed,scope:changed?el('Delta').value:'all',include_dorm:wantDorm});
+      scan=await request('check',{serial:el('Serial').value.trim(),prefix,changed,scope:changed?el('Delta').value:'all',include_dorm:wantDorm,include_core_updates:!changed});
       rows=makeRows(scan.rows);chosen.clear();
       if(!changed){for(const r of rows)if(DEFAULT_GROUPS.has(r.group))chosen.add(r.i);}
       const c=scan.counts;
       el('Source').textContent=scan.serial+' · '+(changed?'复核 '+prefix+' · '+el('Delta').selectedOptions[0].text:'普通新增');
       if(changed){const sd=rows.filter(r=>r.delta).length;el('Counts').textContent='候选 '+fmt(rows.length)+'（大小差 '+fmt(sd)+'）　设备共 '+fmt(scan.total)+'　旧路径缺失 '+fmt(c.lost||0)+'　本地保护 '+fmt(c.held||0);}
-      else el('Counts').textContent='核对 '+fmt(scan.total)+'　归档 '+fmt(c.archived||0)+'　'+(c.dorm_included?'含 3D 宿舍 '+fmt(c.dorm_included):'宿舍 '+fmt(c.dorm||0))+'　旧路径缺失 '+fmt(c.lost||0)+'　限制 '+fmt(c.excluded||0);
+      else el('Counts').textContent='核对 '+fmt(scan.total)+'　归档 '+fmt(c.archived||0)+(c.core_updates?'　含核心更新 '+fmt(c.core_updates):'')+'　'+(c.dorm_included?'含 3D 宿舍 '+fmt(c.dorm_included):'宿舍 '+fmt(c.dorm||0))+'　旧路径缺失 '+fmt(c.lost||0)+'　限制 '+fmt(c.excluded||0);
       view('pick',1);prepare();
     });
   };
   const OUTCOMES={'content-identical':'内容一致（重建）','texture-pixels-only':'仅纹理像素微差','texture-dims-changed':'纹理尺寸变化','structure-changed':'结构变化','other-content-changed':'内容变化','raw-content-changed':'配置源包（原样替换）','same-decoded-partial':'部分对象未判定','error':'比较失败','unsupported':'未支持的对象类型'};
   function finishReview(reviewData){
     const skipped=new Map(reviewData.skipped||[]);
+    const hasCoreMixed=!reviewData.changed&&Object.keys(reviewData.outcomes||{}).length>0;
     if(reviewData.changed){
       const ocs=Object.values(reviewData.outcomes||{}),cnt=k=>ocs.filter(x=>x===k).length;
       el('Counts').textContent='通过 '+reviewData.paths.length+'　跳过 '+skipped.size+'　结构/内容 '+(cnt('structure-changed')+cnt('other-content-changed')+cnt('texture-dims-changed'))+' · 仅像素微差 '+cnt('texture-pixels-only')+' · 内容一致 '+cnt('content-identical')+'（替换前自动备份）';
-    }else el('Counts').textContent='通过 '+reviewData.paths.length+'　跳过 '+skipped.size+'　画廊文件 '+(reviewData.gallery_count||0)+'　仅新增';
+    }else el('Counts').textContent='通过 '+reviewData.paths.length+'　跳过 '+skipped.size+'　画廊文件 '+(reviewData.gallery_count||0)+(hasCoreMixed?'　含配置更新 '+Object.keys(reviewData.outcomes).length+'（替换前自动备份）':'　仅新增');
     el('Code').value='';el('Apply').disabled=true;
     const ok=!!reviewData.paths.length;show('Code',ok);show('Apply',ok);
     el('Cancel').textContent=ok?'放弃暂存':'返回';
-    el('Instruction').innerHTML=ok?'输入批次码 <b>'+esc(reviewData.plan_id.slice(0,8))+'</b> 确认'+(reviewData.changed?'替换 ':'新增 ')+reviewData.paths.length+' 个包（30 分钟内有效）':'没有可安全安装的资产，展开行查看原因。';
+    el('Instruction').innerHTML=ok?'输入批次码 <b>'+esc(reviewData.plan_id.slice(0,8))+'</b> 确认'+(reviewData.changed?'替换 ':(hasCoreMixed?'新增与更新 ':'新增 '))+reviewData.paths.length+' 个包（30 分钟内有效'+(hasCoreMixed?'，替换前自动备份':'')+'）':'没有可安全安装的资产，展开行查看原因。';
     view('review',3);prepare();
   }
   el('Stage').onclick=async()=>{

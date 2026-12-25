@@ -1487,7 +1487,7 @@ class H(BaseHTTPRequestHandler):
                 raise ValueError
             body = json.loads(self.rfile.read(n).decode(), object_pairs_hook=_unique_object)
             action = body.pop('action')
-            allowed = {'check': {'serial', 'prefix', 'changed', 'scope', 'include_dorm'}, 'stage': {'scan_id', 'selected', 'skip_pixels'},
+            allowed = {'check': {'serial', 'prefix', 'changed', 'scope', 'include_dorm', 'include_core_updates'}, 'stage': {'scan_id', 'selected', 'skip_pixels'},
                        'apply': {'plan_id', 'token', 'confirm'}, 'rollback': {'plan_id', 'confirm'},
                        'resume': {'plan_id'}, 'discard': {'plan_id'}, 'scope': {'plan_id'},
                        'status': set(), 'cancel': set()}
@@ -1496,7 +1496,8 @@ class H(BaseHTTPRequestHandler):
             if action == 'check':
                 body.setdefault('scope', 'all')
                 body.setdefault('include_dorm', False)
-                if type(body['include_dorm']) is not bool:
+                body.setdefault('include_core_updates', False)
+                if type(body['include_dorm']) is not bool or type(body['include_core_updates']) is not bool:
                     raise ValueError
             if action == 'stage':
                 body.setdefault('skip_pixels', False)
