@@ -1654,7 +1654,6 @@ body.night #bggrid{
   width:min(444px,calc(100vw - 32px));background:var(--paper-3);
   border:1px solid var(--ink);padding:16px 18px 14px}
 #bgpick.on{display:block;animation:fadein .18s var(--ez)}
-#bgpick::before{content:'';position:absolute;inset:5px;border:1px solid var(--rule);pointer-events:none}
 #bgpick .bghd{position:relative;display:flex;align-items:baseline;justify-content:space-between;
   gap:12px;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:12px}
 #bgpick .bghd .ph{margin:0!important;padding:0!important;border:0!important}
@@ -1720,11 +1719,8 @@ body.night #bggrid{
   background:var(--ochre);vertical-align:1px}
 /* 旧主题的 `will-change:transform` 残留在 .pact 上；纸面不做位移，别长期占合成层。 */
 .pact{will-change:auto!important}
-/* 弹层给一道「版面压痕」内线（纸本印刷的规矩）；签字单上唯一残留的那道投影删掉，
-   纸本控制台立下的"零投影"在弹层上也一样成立。 */
+/* 签字单上唯一残留的那道投影删掉，纸本控制台立下的"零投影"在弹层上也一样成立。 */
 #signmodal .sheet{box-shadow:none!important}
-#signmodal .sheet::before,#cleanmodal .sheet::before{
-  content:'';position:absolute;inset:6px;border:1px solid var(--rule);pointer-events:none}
 /* 首屏：像刚印好的一版纸，各行依次落定。只播一次，1.15s 后连 body.boot 一起摘掉。
    ⚠️ 不能用 fill:forwards —— 已完成但仍在 fill 里的动画会一直出现在
    document.getAnimations() 里，探针那条「静止时零个动画在跑」当场判红。 */

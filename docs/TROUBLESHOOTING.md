@@ -13884,4 +13884,5 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 5. `tools/sharecfg_re/52_publish_ship_l2d.py` + `gallery_src/index.html`：完整发布官方交互字段（0 坏串），按 `ox/oy + dir + abs` 官方算式映射拖拽位移，补齐帧循环长按读秒（含 `type=1` 原地长按平滑拉满），保留同框多参数驱动与点击框优先权。
 
 **验证**：新增 `scripts/diag/l2d_drag_longpress_probe.py` 实测 `qianwei_2`（下拉 200px `val=1` + 原地长按触发 `touch_drag`）、`xinzexi_3`（`type=3` 长按 1.2s + `type=2` 多动作列表）、`dafeng_6`（1s/3s 双段长按）全绿；`#cleanmodal` 默认/110%/宽屏均 `scrollWidth == clientWidth`；`bgm_page_probe.py`（桌面）、`bg_page_probe.py`、`panel_live_probe.py`、`gallery_motion_probe.py`、`gallery_cat3_probe.py`、`check_inputs.py`、`check_paths.py --strict`、`check_diag_hygiene.py` 全绿；390px `bgm_page_probe` 功能与零溢出全绿（仅 `bgm_shot_row.png` 体积 5.4KB 低于旧 8KB 阈值）。
+**补充（2026-12-25）**：移除 `scripts/panel_page.html` 中旧纸本主题残留的直角内框伪元素 `#bgpick::before`、`#signmodal .sheet::before`、`#cleanmodal .sheet::before`（`border-radius: 0` 与外层 `24px` 圆角描边在四角交错形成双层边框），统一保留单层圆角描边。
 **涉及文件**：`scripts/panel_page.html`、`gallery_src/{theme.css,bgm.html,bgm_chart.css,backgrounds.html,index.html}`、`tools/sharecfg_re/52_publish_ship_l2d.py`、`scripts/diag/l2d_drag_longpress_probe.py`。
