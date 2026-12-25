@@ -1658,25 +1658,62 @@ body.night #bggrid{
   gap:12px;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:12px}
 #bgpick .bghd .ph{margin:0!important;padding:0!important;border:0!important}
 #bgpresets{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-.bgtile{display:block!important;text-align:left!important;padding:0!important;
+.bgtile,.bgtile-gal{display:block!important;text-align:left!important;padding:0!important;
   border:1px solid var(--rule)!important;background:var(--paper-2)!important;
   border-radius:0!important;overflow:hidden;transition:border-color .16s var(--ez)}
-.bgtile:hover{border-color:var(--rule-2)!important;background:var(--paper-2)!important}
-.bgtile .th{display:block;height:56px;background:var(--paper);border-bottom:1px solid var(--rule);
+.bgtile:hover,.bgtile-gal:hover{border-color:var(--rule-2)!important;background:var(--paper-2)!important}
+.bgtile .th,.bgtile-gal .th{display:block;height:56px;background:var(--paper);border-bottom:1px solid var(--rule);
   overflow:hidden;position:relative}
-.bgtile .th svg{display:block;width:100%;height:100%}
-.bgtile b{display:block;font:500 12px/1.4 var(--font-display)!important;letter-spacing:.04em;
+.bgtile .th svg,.bgtile-gal .th svg{display:block;width:100%;height:100%}
+.bgtile b,.bgtile-gal b{display:block;font:500 12px/1.4 var(--font-display)!important;letter-spacing:.04em;
   color:var(--ink)!important;padding:7px 9px 0}
-.bgtile i{display:block;font:400 8px/1.5 var(--font-mono)!important;letter-spacing:.12em;
-  color:var(--ink-3)!important;font-style:normal;padding:1px 9px 7px}
-.bgtile[aria-pressed="true"]{border-color:var(--accent)!important;background:var(--paper-3)!important}
-.bgtile[aria-pressed="true"] .th::after{content:'当前';position:absolute;right:0;top:0;
+.bgtile i,.bgtile-gal i{display:block;font:400 8px/1.5 var(--font-mono)!important;letter-spacing:.12em;
+  color:var(--ink-3)!important;font-style:normal;padding:1px 9px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bgtile[aria-pressed="true"],.bgtile-gal[aria-pressed="true"]{border-color:var(--accent)!important;background:var(--paper-3)!important}
+.bgtile[aria-pressed="true"] .th::after,.bgtile-gal[aria-pressed="true"] .th::after{content:'当前';position:absolute;right:0;top:0;
   font:500 8px/1 var(--font-mono);letter-spacing:.14em;color:var(--paper-3);
   background:var(--accent);padding:4px 6px}
-.bgtile .th .add{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+.bgtile .th .add,.bgtile-gal .th .add{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   font:400 9px/1.4 var(--font-mono);letter-spacing:.12em;color:var(--ink-3);
   border:1px dashed var(--rule-2);margin:6px}
-.bgtile .th img{display:block;width:100%;height:100%;object-fit:cover}
+.bgtile .th img,.bgtile-gal .th img{display:block;width:100%;height:100%;object-fit:cover}
+/* 资产画廊背景挑选弹窗（单层 24px 圆角，无毛玻璃） */
+#bggalmodal{position:fixed;inset:0;z-index:92;display:none;align-items:center;justify-content:center;
+  background:rgba(4,9,20,.64);padding:18px}
+#bggalmodal.on{display:flex;animation:fadein .16s var(--ez)}
+#bggalmodal .sheet{position:relative;width:min(960px,94vw);max-height:86vh;display:flex;flex-direction:column;
+  overflow:hidden;padding:18px 20px 14px;color:var(--ink)}
+.bggal-hd{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--rule);flex:none;flex-wrap:wrap}
+.bggal-hd h3{margin:0;font:600 15px/1.3 var(--font-display);color:var(--ink)}
+.bggal-hd .bggal-sp{flex:1}
+.bggal-ctrl{display:flex;align-items:center;gap:8px;padding:10px 0;flex:none;flex-wrap:wrap}
+.bggal-tabs{display:inline-flex;gap:4px;background:var(--paper-2);padding:3px;border-radius:999px;border:1px solid var(--rule)}
+.bggal-tabs button{border:0!important;background:transparent;color:var(--ink-2);padding:4px 11px;font-size:12px;cursor:pointer}
+.bggal-tabs button.on{background:var(--accent-l)!important;color:var(--on-txt)!important;font-weight:600}
+.bggal-sub{display:inline-flex;gap:4px;flex-wrap:wrap}
+.bggal-sub button{border:1px solid var(--rule);background:var(--paper-2);color:var(--ink-2);padding:3px 9px;font-size:11.5px;cursor:pointer}
+.bggal-sub button.on{background:var(--accent-l)!important;border-color:transparent!important;color:var(--on-txt)!important}
+.bggal-q{margin-left:auto;min-width:190px;flex:1;max-width:280px;padding:6px 12px;border-radius:999px;
+  border:1px solid var(--rule);background:var(--paper-2);color:var(--ink);font:400 12px/1.4 var(--font-ui);outline:none}
+.bggal-q:focus{border-color:var(--accent)}
+.bggal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));grid-auto-rows:max-content;gap:12px;
+  overflow-y:auto;overflow-x:hidden;padding:2px 4px 10px;min-height:240px;flex:1;align-content:start}
+.bggal-card{display:block!important;text-align:left!important;
+  padding:0!important;border-radius:12px!important;height:auto!important;min-height:max-content!important;
+  overflow:hidden!important;border:1px solid var(--rule)!important;background:var(--paper-2)!important;cursor:pointer;
+  transition:border-color .15s var(--ez)}
+.bggal-card:hover,.bggal-card.on{border-color:var(--accent)!important}
+.bggal-card .th{display:block;aspect-ratio:16/10;width:100%;background:var(--paper);overflow:hidden;position:relative}
+.bggal-card .th img{display:block;width:100%;height:100%;object-fit:cover}
+.bggal-card.on .th::after{content:'当前';position:absolute;right:6px;top:6px;font:600 10px/1 var(--font-ui);
+  color:var(--paper-3);background:var(--accent);padding:3px 6px;border-radius:999px}
+.bggal-card b{display:block;width:100%;box-sizing:border-box;font:600 12px/1.35 var(--font-ui);color:var(--ink);padding:7px 9px 0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bggal-card i{display:block;width:100%;box-sizing:border-box;font:400 10px/1.35 var(--font-mono);font-style:normal;color:var(--ink-3);
+  padding:2px 9px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bggal-empty{grid-column:1/-1;padding:42px 12px;text-align:center;color:var(--ink-3);font-size:13px}
+.bggal-ft{display:flex;align-items:center;justify-content:center;gap:12px;padding-top:10px;
+  border-top:1px solid var(--rule);flex:none;font:400 12px/1.4 var(--font-mono);color:var(--ink-2)}
 .bgct{display:flex;gap:14px;align-items:center;margin-top:12px;padding-top:10px;
   border-top:1px solid var(--rule)}
 .bgct .upl{font:400 9.5px/1.4 var(--font-mono)!important;letter-spacing:.08em;
@@ -2421,15 +2458,15 @@ body:has(#bgart.is-photo) #mainNow.now{
 #detail .pane,.stage{
   border-radius:16px!important;background:var(--paper-2)!important;border-color:var(--rule)!important;
 }
-#detail button:not(.chip),#cleanmodal button,#signmodal button,#bglabelmodal button,#newmodal button,#selfmodal button,#ovmodal button,#bgpick button{
+#detail button:not(.chip),#cleanmodal button,#signmodal button,#bglabelmodal button,#newmodal button,#selfmodal button,#ovmodal button,#bgpick button,#bggalmodal button:not(.bggal-card){
   border-radius:999px!important;
 }
-#cleanmodal .sheet,#signmodal .sheet,#bglabelmodal .sheet,#newmodal .sheet,#selfmodal .sheet,#ovmodal .sheet,#bgpick,#help .panel,#assetPreview{
+#cleanmodal .sheet,#signmodal .sheet,#bglabelmodal .sheet,#newmodal .sheet,#selfmodal .sheet,#ovmodal .sheet,#bgpick,#bggalmodal .sheet,#help .panel,#assetPreview{
   border-radius:24px!important;border:1px solid var(--rule)!important;
   background:var(--paper-3)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
   box-shadow:var(--sh-float)!important;
 }
-#bgpick .bgtile{border-radius:14px!important;overflow:hidden!important}
+#bgpick .bgtile,#bgpick .bgtile-gal{border-radius:14px!important;overflow:hidden!important}
 .chip{border-radius:999px!important}
 .chip.on{background:var(--accent-l)!important;border-color:transparent!important;color:var(--on-txt)!important}
 .cconfirm,.blocked{border-radius:14px!important}
@@ -2762,10 +2799,45 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
     <button type="button" class="mini ghost" data-bgclose>关闭 ✕</button></div>
   <div id="bgpresets"></div>
   <div class="bgct">
-    <label class="upl">↑ 选一张本机图片<input id="bgFile" type="file" accept="image/*" hidden></label>
+    <button type="button" id="bgFromGal" class="mini ghost">从资产画廊选图</button>
+    <label class="upl">↑ 本机图片<input id="bgFile" type="file" accept="image/*" hidden></label>
     <button type="button" id="bgClear" class="mini ghost">恢复默认</button>
   </div>
-  <p id="bgpnote">默认银河星海，切换时粒子平滑形变；自定义图只存本机浏览器（≤1920px），不上传、不写盘。</p>
+  <p id="bgpnote">默认银河星海，切换时粒子平滑形变；可直接从资产画廊挑选背景库 / 全屏 CG / 立绘，或上传本机图（不写盘）。</p>
+</div>
+
+<!-- 资产画廊背景挑选弹窗 -->
+<div id="bggalmodal" role="dialog" aria-modal="true" aria-label="从资产画廊选择背景">
+  <div class="sheet">
+    <div class="bggal-hd">
+      <h3>从资产画廊选择背景</h3>
+      <span class="chip" id="bggalCount">读取中…</span>
+      <span class="bggal-sp"></span>
+      <button type="button" class="mini ghost" id="bggalRand">随机换一张</button>
+      <button type="button" class="mini ghost" id="bggalOpenWeb">打开画廊网页 ↗</button>
+      <button type="button" class="mini ghost" data-bggalclose>关闭 ✕</button>
+    </div>
+    <div class="bggal-ctrl">
+      <div class="bggal-tabs" id="bggalTabs">
+        <button type="button" data-cat="bg" class="on">背景库</button>
+        <button type="button" data-cat="cg">全屏 CG</button>
+        <button type="button" data-cat="painting">静态立绘</button>
+      </div>
+      <div class="bggal-sub" id="bggalSub">
+        <button type="button" data-grp="all" class="on">全部</button>
+        <button type="button" data-grp="scene">场景背景</button>
+        <button type="button" data-grp="login">登录·加载</button>
+        <button type="button" data-grp="other">其他</button>
+      </div>
+      <input type="search" class="bggal-q" id="bggalQ" placeholder="搜场景名 / 活动 / 舰娘 / 文件名…" autocomplete="off">
+    </div>
+    <div class="bggal-grid" id="bggalGrid"><div class="bggal-empty">读取资产画廊目录中…</div></div>
+    <div class="bggal-ft">
+      <button type="button" class="mini ghost" id="bggalPrev">上一页</button>
+      <span id="bggalPage">第 1 / 1 页</span>
+      <button type="button" class="mini ghost" id="bggalNext">下一页</button>
+    </div>
+  </div>
 </div>
 
 <!-- 细节抽屉：证据全在这儿，且一律不透明 -->
@@ -5148,7 +5220,7 @@ function bgAutoSig(d){
   return (d.pending||0)+'|'+un.slice(0,6).map(x=>x.key).join(',');
 }
 function anyModalOpen(){
-  return !!document.querySelector('#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on');
+  return !!document.querySelector('#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on,#bggalmodal.on');
 }
 function maybeAutoOpenBg(d){
   if(!d||!(d.pending>0)||!S||S.running||anyModalOpen()) return;
@@ -6098,6 +6170,7 @@ document.addEventListener('keydown',e=>{
     if($('#newmodal')&&$('#newmodal').classList.contains('on')){ closeNew(); return; }
     if($('#signmodal')&&$('#signmodal').classList.contains('on')){ closeSign(); return; }
     if($('#cleanmodal')&&$('#cleanmodal').classList.contains('on')){ closeClean(); return; }
+    if($('#bggalmodal')&&$('#bggalmodal').classList.contains('on')){ bgGalOpen(false); return; }
     if($('#bgpick')&&$('#bgpick').classList.contains('on')){ bgPickOpen(false); return; }
     $('#help').classList.remove('on'); if(LB.open) lbClose();
     closeDetail(); return; }
@@ -6328,7 +6401,7 @@ function bgActive(){
   if(!BG.cv) return false;
   if(document.body.classList.contains('calm')) return false;
   if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
-  if(document.querySelector('#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on'))
+  if(document.querySelector('#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on,#bggalmodal.on'))
     return false;
   return true;
 }
@@ -6391,7 +6464,9 @@ function bgApply(id,save){
   if(window.__starSeaFx&&window.__starSeaFx.setPreset) window.__starSeaFx.setPreset(id,!!save);
   if(save){try{localStorage.setItem('panel.bgpreset',id);}catch(e){}}
   $$('#bgpresets .bgtile').forEach(t=>
-    t.setAttribute('aria-pressed',t.dataset.bg===id?'true':'false'));
+    t.setAttribute('aria-pressed',(t.dataset.bg===id&&(id!=='custom'||!BG.gal))?'true':'false'));
+  $$('#bgpresets .bgtile-gal').forEach(t=>
+    t.setAttribute('aria-pressed',(id==='custom'&&!!BG.gal)?'true':'false'));
 }
 function bgThumbSvg(id){
   if(id==='chart'){
@@ -6428,23 +6503,85 @@ function bgThumbSvg(id){
 }
 function bgTiles(){
   const box=$('#bgpresets'); if(!box) return;
-  box.innerHTML=BG_ORDER.map(id=>{
+  const presetsHtml=BG_ORDER.map(id=>{
     const nm=BG_NAME[id];
     let th;
     if(id==='paper') th='<span class="th"><span class="add">纯净无粒子</span></span>';
     else if(id==='custom')
-      th=BG.img?('<span class="th"><img src="'+BG.img+'" alt=""></span>')
+      th=(BG.img&&!BG.gal)?('<span class="th"><img src="'+BG.img+'" alt=""></span>')
                :('<span class="th"><span class="add">+ 选图片</span></span>');
     else th='<span class="th">'+bgThumbSvg(id)+'</span>';
     return '<button type="button" class="bgtile" data-bg="'+id+'" aria-pressed="false">'+
            th+'<b>'+nm[0]+'</b><i>'+nm[1]+'</i></button>';
   }).join('');
+  const galThumb=BG.gal&&BG.gal.thumb
+    ? ('<span class="th"><img src="'+BG.gal.thumb+'" alt=""></span>')
+    : ('<span class="th"><span class="add">+ 从资产画廊选</span></span>');
+  const galSub=BG.gal&&BG.gal.label ? ('已选 · '+esc(BG.gal.label)) : '背景库 / CG / 立绘';
+  box.innerHTML=presetsHtml+'<button type="button" class="bgtile-gal" data-bggal="1" aria-pressed="false">'+
+    galThumb+'<b>资产画廊</b><i>'+galSub+'</i></button>';
   box.onclick=e=>{
+    const gb=e.target.closest('.bgtile-gal'); if(gb){ bgGalOpen(true); return; }
     const b=e.target.closest('.bgtile'); if(!b) return;
-    if(b.dataset.bg==='custom'&&!BG.img){ const f=$('#bgFile'); if(f) f.click(); return; }
+    if(b.dataset.bg==='custom'&&(!BG.img||BG.gal)){ const f=$('#bgFile'); if(f) f.click(); return; }
     bgApply(b.dataset.bg,true);
     bgNote(BG_NAME[b.dataset.bg][0]+' 已换上（会记住）。点右上「关闭」回主屏。');
   };
+}
+const BGGAL={cat:'bg', grp:'all', q:'', page:1, pages:1, total:0, items:[], timer:0};
+function bgGalOpen(on){
+  const m=$('#bggalmodal'); if(!m) return;
+  m.classList.toggle('on',!!on);
+  if(on){
+    bgPickOpen(false);
+    bgGalLoad();
+  }
+}
+async function bgGalLoad(){
+  const grid=$('#bggalGrid'), cnt=$('#bggalCount'), pg=$('#bggalPage');
+  const sub=$('#bggalSub'); if(sub) sub.style.display=BGGAL.cat==='bg'?'inline-flex':'none';
+  if(grid) grid.innerHTML='<div class="bggal-empty">读取资产画廊目录中…</div>';
+  try{
+    const qs=new URLSearchParams({cat:BGGAL.cat, group:BGGAL.grp, q:BGGAL.q, page:String(BGGAL.page), limit:'36'});
+    const r=await fetch('/api/gallery-bg-list?'+qs.toString(), {cache:'no-store'});
+    const d=await r.json();
+    BGGAL.page=d.page||1; BGGAL.pages=d.pages||1; BGGAL.total=d.total||0; BGGAL.items=d.items||[];
+    if(d.counts){
+      $$('#bggalTabs button').forEach(b=>{
+        const c=b.dataset.cat;
+        const base=c==='bg'?'背景库':(c==='cg'?'全屏 CG':'静态立绘');
+        b.textContent=base+' '+(d.counts[c]||0);
+        b.classList.toggle('on', c===BGGAL.cat);
+      });
+    }
+    if(cnt) cnt.textContent='共 '+BGGAL.total+' 张';
+    if(pg) pg.textContent='第 '+BGGAL.page+' / '+BGGAL.pages+' 页';
+    if($('#bggalPrev')) $('#bggalPrev').disabled=BGGAL.page<=1;
+    if($('#bggalNext')) $('#bggalNext').disabled=BGGAL.page>=BGGAL.pages;
+    if(!grid) return;
+    if(!BGGAL.items.length){
+      grid.innerHTML='<div class="bggal-empty">没有匹配的图片，换个关键词或分类试试。</div>';
+      return;
+    }
+    grid.innerHTML=BGGAL.items.map((it,i)=>{
+      const cur=BG.img===it.full?' on':'';
+      return '<button type="button" class="bggal-card'+cur+'" data-idx="'+i+'" title="'+esc(it.title)+'">'+
+        '<span class="th"><img loading="lazy" src="'+esc(it.thumb)+'" alt=""></span>'+
+        '<b>'+esc(it.title)+'</b><i>'+esc(it.sub)+'</i></button>';
+    }).join('');
+  }catch(err){
+    if(grid) grid.innerHTML='<div class="bggal-empty">读取失败：'+esc(err&&err.message||err)+'</div>';
+  }
+}
+function bgGalPick(it){
+  if(!it||!it.full) return;
+  BG.img=it.full;
+  BG.gal={label:it.title||it.key, thumb:it.thumb||it.full, full:it.full};
+  try{localStorage.setItem('panel.bgimg',BG.img);}catch(e){}
+  try{localStorage.setItem('panel.bggal',JSON.stringify(BG.gal));}catch(e){}
+  bgTiles(); bgApply('custom',true);
+  bgNote('已换上资产画廊背景「'+(it.title||it.key)+'」（会记住）。');
+  bgGalOpen(false); bgPickOpen(false);
 }
 function bgNote(t){const n=$('#bgpnote'); if(n) n.textContent=t;}
 function bgPickOpen(on){
@@ -6459,6 +6596,7 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
 (function bgBoot(){
   BG.art=$('#bgart');BG.cv=$('#bgveil');
   try{BG.img=localStorage.getItem('panel.bgimg')||'';}catch(e){BG.img='';}
+  try{const g=JSON.parse(localStorage.getItem('panel.bggal')||'null');BG.gal=(g&&g.full&&g.full===BG.img)?g:null;}catch(e){BG.gal=null;}
   let saved='chart';
   try{saved=localStorage.getItem('panel.bgpreset')||'chart';}catch(e){}
   BG.rgb=bgPaperRgb();
@@ -6485,7 +6623,9 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
         let url=enc(1920,.84);
         if(url.length>2400000) url=enc(1400,.78);
         BG.img=url;
+        BG.gal=null;
         let stored=true;
+        try{localStorage.removeItem('panel.bggal');}catch(err){}
         try{localStorage.setItem('panel.bgimg',url);}catch(err){stored=false;}
         bgTiles();bgApply('custom',true);
         bgNote(stored?('已换上本机图片（约 '+Math.round(url.length/1024)+' KB，只存在本机浏览器）')
@@ -6500,11 +6640,48 @@ function bgPickToggle(){bgPickOpen(!$('#bgpick').classList.contains('on'));}
   };
   const clr=$('#bgClear');
   if(clr) clr.onclick=()=>{
-    BG.img='';
+    BG.img=''; BG.gal=null;
     try{localStorage.removeItem('panel.bgimg');}catch(e){}
+    try{localStorage.removeItem('panel.bggal');}catch(e){}
     bgTiles();bgApply('chart',true);
     bgNote('已恢复默认「银河星海」。');
   };
+  const fromGal=$('#bgFromGal'); if(fromGal) fromGal.onclick=()=>bgGalOpen(true);
+  $$('#bggalmodal [data-bggalclose]').forEach(el=>el.onclick=()=>bgGalOpen(false));
+  const bgGalEl=$('#bggalmodal');
+  if(bgGalEl) bgGalEl.addEventListener('click',e=>{ if(e.target===bgGalEl) bgGalOpen(false); });
+  const bgGalTabs=$('#bggalTabs');
+  if(bgGalTabs) bgGalTabs.onclick=e=>{
+    const b=e.target.closest('button[data-cat]'); if(!b) return;
+    BGGAL.cat=b.dataset.cat; BGGAL.page=1; bgGalLoad();
+  };
+  const bgGalSub=$('#bggalSub');
+  if(bgGalSub) bgGalSub.onclick=e=>{
+    const b=e.target.closest('button[data-grp]'); if(!b) return;
+    BGGAL.grp=b.dataset.grp; BGGAL.page=1;
+    $$('#bggalSub button').forEach(x=>x.classList.toggle('on',x===b));
+    bgGalLoad();
+  };
+  const bgGalQ=$('#bggalQ');
+  if(bgGalQ) bgGalQ.oninput=()=>{
+    clearTimeout(BGGAL.timer);
+    BGGAL.timer=setTimeout(()=>{ BGGAL.q=bgGalQ.value.trim(); BGGAL.page=1; bgGalLoad(); },220);
+  };
+  const bgGalGrid=$('#bggalGrid');
+  if(bgGalGrid) bgGalGrid.onclick=e=>{
+    const c=e.target.closest('.bggal-card'); if(!c) return;
+    const it=BGGAL.items[+c.dataset.idx]; if(it) bgGalPick(it);
+  };
+  if($('#bggalPrev')) $('#bggalPrev').onclick=()=>{ if(BGGAL.page>1){ BGGAL.page--; bgGalLoad(); } };
+  if($('#bggalNext')) $('#bggalNext').onclick=()=>{ if(BGGAL.page<BGGAL.pages){ BGGAL.page++; bgGalLoad(); } };
+  if($('#bggalRand')) $('#bggalRand').onclick=async()=>{
+    try{
+      const qs=new URLSearchParams({cat:BGGAL.cat, group:BGGAL.grp, q:BGGAL.q, rand:'1'});
+      const d=await (await fetch('/api/gallery-bg-list?'+qs.toString(), {cache:'no-store'})).json();
+      if(d.item) bgGalPick(d.item);
+    }catch(e){}
+  };
+  if($('#bggalOpenWeb')) $('#bggalOpenWeb').onclick=()=>{ bgGalOpen(false); const gb=$('#bGallery'); if(gb) gb.click(); };
   const bb=$('#bBg'); if(bb) bb.onclick=()=>bgPickToggle();
   $$('#bgpick [data-bgclose]').forEach(el=>el.onclick=()=>bgPickOpen(false));
   document.addEventListener('click',e=>{
@@ -6743,7 +6920,7 @@ window.panelState=()=>S;
   /* ── 万级 WebGL 粒子拟合「星辰大海」：划散无回弹（零果冻/零橡皮泥）、静止 0 CPU ── */
   const cv=document.getElementById('starSeaCv');
   if(!cv) return;
-  const modalSel='#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on,#hpStudioBackdrop.on';
+  const modalSel='#detail.on,#help.on,#signmodal.on,#cleanmodal.on,#newmodal.on,#bglabelmodal.on,#lightbox.on,#bgpick.on,#bggalmodal.on,#hpStudioBackdrop.on';
   const gl=cv.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,powerPreference:'high-performance'});
   let isSW=false;
   if(gl){

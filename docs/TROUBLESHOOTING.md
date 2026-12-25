@@ -13903,3 +13903,13 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 
 **验证**：`52_publish_ship_l2d.py --check` / 全量 / `--front-only` 全绿；`check_inputs.py` 2 台账全绿；`test_pipeline_gating.py` 全绿；`l2d_drag_longpress_probe.py`（4 样本：`qianwei_2`/`xinzexi_3`/`dafeng_6`/`lingbo`）12/12 全绿；`gallery_motion_probe.py --page index.html` 全绿；`gallery_cat3_probe.py` 21/21 全绿；`check_paths.py --strict` 0；`check_diag_hygiene.py` PASS。
 **涉及文件**：`AGENTS.md`、`tools/sharecfg_re/52_publish_ship_l2d.py`、`scripts/update_pipeline.py`、`scripts/diag/test_pipeline_gating.py`、`scripts/diag/l2d_drag_longpress_probe.py`、`gallery_src/index.html`、`inputs/gamecfg/MANIFEST.json`。
+
+---
+
+## §274 更新台「背景」选择器新增「从资产画廊选择」弹窗（2026-12-25）
+
+**改动**：
+1. `scripts/pipeline_panel.py`：新增只读接口 `/api/gallery-bg-list`（支持 `bg` / `cg` / `painting` 三类、子类目筛选、搜索、分页与 `rand=1` 随机抽取，按 `bg_meta.json` 与 `index.json` 的 mtime 缓存）与 `/gallery-img`（正则 + `realpath` 包含校验，返回缩略图或原图）。
+2. `scripts/panel_page.html`：在 `#bgpresets` 补齐第 6 张对称卡片 `.bgtile-gal`（保持 `.bgtile` 数量严格为 `5`，兼容 `panel_paper_probe.py`），底部新增「从资产画廊选图」按钮，打开单层 `24px` 圆角、零 `backdrop-filter` 弹窗 `#bggalmodal`（支持背景库 / 全屏 CG / 静态立绘、搜索、随机换一张、一键打开画廊网页、跨刷新持久化）。
+
+**涉及文件**：`scripts/pipeline_panel.py`、`scripts/panel_page.html`。

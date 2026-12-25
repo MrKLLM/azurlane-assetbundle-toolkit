@@ -53,6 +53,94 @@ ANNOT = os.path.join(ROOT, 'annotations', 'bg_char_labels.json')
 BGROOT_ANNOT = os.path.join(ROOT, 'annotations', 'bg_root_names.json')
 RAW_DIR = os.path.join(ROOT, 'Output', 'Raw')
 BG_THUMBS = os.path.join(ROOT, 'Output', 'gallery_v2', 'bg_thumbs')
+GALLERY_DIR = os.path.join(ROOT, 'Output', 'gallery_v2')
+GALLERY_THUMBS = os.path.join(GALLERY_DIR, 'thumbs')
+CG_DIR = os.path.join(ROOT, 'Output', 'CG_v2')
+PAINT_DIR = os.path.join(ROOT, 'Output', 'Paintings_v2')
+_GAL_BG_CACHE = {'stamp': None, 'data': None}
+
+
+def _gallery_bg_catalog():
+    """读取画廊 bg_meta.json 与 index.json 生成只读背景候选目录（按 mtime 缓存）。"""
+    import random  # noqa: F401
+    bm_p = os.path.join(GALLERY_DIR, 'bg_meta.json')
+    ix_p = os.path.join(GALLERY_DIR, 'index.json')
+    st_bm = (os.path.getmtime(bm_p), os.path.getsize(bm_p)) if os.path.isfile(bm_p) else None
+    st_ix = (os.path.getmtime(ix_p), os.path.getsize(ix_p)) if os.path.isfile(ix_p) else None
+    stamp = (st_bm, st_ix)
+    if _GAL_BG_CACHE['stamp'] == stamp and _GAL_BG_CACHE['data'] is not None:
+        return _GAL_BG_CACHE['data']
+    bg_items, cg_items, paint_items = [], [], []
+    if st_bm:
+        try:
+            bm = json.load(open(bm_p, encoding='utf-8'))
+            for it in bm.get('items') or []:
+                key = str(it.get('key') or '').strip()
+                if not key or '/' not in key:
+                    continue
+                cn_list = it.get('cn') or []
+                cn_first = ''
+                if cn_list:
+                    c0 = cn_list[0]
+                    cn_first = str(c0.get('cn') or c0.get('n') or '').strip() if isinstance(c0, dict) else str(c0).strip()
+                cn_all = ' '.join((str(x.get('cn') or '') + ' ' + str(x.get('n') or '')) if isinstance(x, dict) else str(x) for x in cn_list)
+                series = str(it.get('series') or '').strip()
+                name = str(it.get('name') or '').strip()
+                grp = str(it.get('group') or 'other').strip()
+                d_nm = str(it.get('dir') or '').strip()
+                title = cn_first or series or name
+                sub = series or (f'{d_nm} · {name}' if d_nm else name)
+                qtxt = ' '.join([key, name, series, cn_all, d_nm, grp]).lower()
+                bg_items.append({
+                    'key': key, 'title': title, 'sub': sub, 'group': grp,
+                    'has_char': it.get('has_char'),
+                    'thumb': f'/bgimg?key={key}',
+                    'full': f'/bgimg?key={key}&full=1',
+                    'qtxt': qtxt,
+                })
+        except Exception:
+            pass
+    if st_ix:
+        try:
+            ix = json.load(open(ix_p, encoding='utf-8'))
+            seen_cg, seen_p = set(), set()
+            for bucket in ('ships', 'stories', 'others'):
+                for s in ix.get(bucket) or []:
+                    ship_cn = str(s.get('cn') or s.get('name') or s.get('key') or '').strip()
+                    ship_en = str(s.get('key') or '').strip()
+                    for sk in s.get('skins') or []:
+                        sk_lbl = str(sk.get('label') or sk.get('skin_name') or sk.get('key') or '').strip()
+                        title = f'{ship_cn} · {sk_lbl}' if ship_cn and sk_lbl and sk_lbl != ship_cn else (ship_cn or sk_lbl)
+                        cg_ref = sk.get('cg')
+                        if cg_ref:
+                            stem = os.path.splitext(os.path.basename(str(cg_ref)))[0]
+                            if stem and stem not in seen_cg and os.path.isfile(os.path.join(CG_DIR, stem + '.png')):
+                                seen_cg.add(stem)
+                                cg_items.append({
+                                    'key': f'cg/{stem}', 'title': title, 'sub': f'全屏 CG · {stem}',
+                                    'group': 'cg',
+                                    'thumb': f'/gallery-img?kind=cgthumb&stem={stem}',
+                                    'full': f'/gallery-img?kind=cg&stem={stem}',
+                                    'qtxt': f'{ship_cn} {ship_en} {sk_lbl} {stem} cg'.lower(),
+                                })
+                        p_ref = sk.get('image') or sk.get('painting')
+                        if p_ref:
+                            stem = os.path.splitext(os.path.basename(str(p_ref)))[0]
+                            if stem and stem not in seen_p and os.path.isfile(os.path.join(PAINT_DIR, stem + '.png')):
+                                seen_p.add(stem)
+                                paint_items.append({
+                                    'key': f'p/{stem}', 'title': title, 'sub': f'静态立绘 · {stem}',
+                                    'group': 'painting',
+                                    'thumb': f'/gallery-img?kind=thumb&stem={stem}',
+                                    'full': f'/gallery-img?kind=painting&stem={stem}',
+                                    'qtxt': f'{ship_cn} {ship_en} {sk_lbl} {stem}'.lower(),
+                                })
+        except Exception:
+            pass
+    data = {'bg': bg_items, 'cg': cg_items, 'painting': paint_items}
+    _GAL_BG_CACHE['stamp'] = stamp
+    _GAL_BG_CACHE['data'] = data
+    return data
 PORT = 8788
 PY = sys.executable
 ENV = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUNBUFFERED='1')
@@ -1118,6 +1206,73 @@ class H(BaseHTTPRequestHandler):
         if u.path == '/api/bgchars/status':
             jid = q.get('job')
             return self._send(200, bg_publish_status(int(jid) if jid and jid.isdigit() else None))
+        if u.path == '/api/gallery-bg-list':
+            import random
+            cat_data = _gallery_bg_catalog()
+            cat = q.get('cat', 'bg')
+            if cat not in ('bg', 'cg', 'painting'):
+                cat = 'bg'
+            grp = q.get('group', 'all')
+            kw = (q.get('q') or '').strip().lower()
+            items = cat_data.get(cat, [])
+            if cat == 'bg' and grp and grp != 'all':
+                items = [x for x in items if x.get('group') == grp]
+            if kw:
+                items = [x for x in items if kw in x.get('qtxt', '')]
+            counts = {k: len(cat_data.get(k, [])) for k in ('bg', 'cg', 'painting')}
+            if q.get('rand') == '1':
+                if not items:
+                    return self._send(200, {'item': None, 'total': 0, 'counts': counts})
+                pick = random.choice(items)
+                clean = {k: v for k, v in pick.items() if k != 'qtxt'}
+                return self._send(200, {'item': clean, 'total': len(items), 'counts': counts})
+            try:
+                page = max(1, int(q.get('page', '1') or 1))
+            except ValueError:
+                page = 1
+            try:
+                limit = max(12, min(60, int(q.get('limit', '36') or 36)))
+            except ValueError:
+                limit = 36
+            total = len(items)
+            pages = max(1, (total + limit - 1) // limit)
+            page = min(page, pages)
+            sl = items[(page - 1) * limit: page * limit]
+            out_items = [{k: v for k, v in x.items() if k != 'qtxt'} for x in sl]
+            return self._send(200, {'total': total, 'page': page, 'pages': pages,
+                                    'counts': counts, 'items': out_items})
+        if u.path == '/gallery-img':
+            kind = q.get('kind', '')
+            stem = q.get('stem', '')
+            if not re.fullmatch(r'[A-Za-z0-9_.-]+', stem):
+                return self._send(403, {'error': '非法图名'})
+            cands = []
+            if kind == 'thumb':
+                cands = [(GALLERY_THUMBS, stem + '.webp', 'image/webp'),
+                         (PAINT_DIR, stem + '.png', 'image/png')]
+            elif kind == 'cgthumb':
+                cands = [(GALLERY_THUMBS, stem + '_cg.webp', 'image/webp'),
+                         (CG_DIR, stem + '.png', 'image/png')]
+            elif kind == 'cg':
+                cands = [(CG_DIR, stem + '.png', 'image/png')]
+            elif kind == 'painting':
+                cands = [(PAINT_DIR, stem + '.png', 'image/png')]
+            else:
+                return self._send(400, {'error': '非法 kind'})
+            for root_dir, fn, ctype in cands:
+                base_d = os.path.realpath(root_dir) + os.sep
+                rp = os.path.realpath(os.path.join(root_dir, fn))
+                if rp.startswith(base_d) and os.path.isfile(rp):
+                    with open(rp, 'rb') as f:
+                        raw = f.read()
+                    self.send_response(200)
+                    self.send_header('Content-Type', ctype)
+                    self.send_header('Content-Length', str(len(raw)))
+                    self.send_header('Cache-Control', 'public, max-age=3600')
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
+            return self._send(404, {'error': '图不在盘上'})
         if u.path == '/bgimg':
             key = q.get('key', '')
             if '/' not in key:
