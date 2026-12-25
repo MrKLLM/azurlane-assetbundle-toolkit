@@ -62,7 +62,8 @@ const maskOn = ()=>{ const m=document.getElementById('mask'); return !!(m&&m.cla
 
 const BG = { mode:'none', err:'', cv:null, gl:null, prog:null, u:{}, tex:null, pack:null,
              raf:0, lastT:0, last:null, t0:0, w:0, h:0, sw:0, sh:0, cur:null, prv:null, buf:null,
-             energy:0, peak:0, frames:0, strokes:0, rs:0.72, HS:620, P:null, texN:0 };
+             energy:0, peak:0, frames:0, strokes:0, rs:0.72, HS:620, P:null, texN:0,
+             ambient:true, nextDrop:0, nextSwell:0 };
 function bgHex(h){ h=(h||'').trim();
   if(h[0]!=='#'||(h.length!==7&&h.length!==4)) return [1,1,1];
   let s=h.slice(1); if(s.length===3) s=s.split('').map(c=>c+c).join('');
@@ -216,12 +217,34 @@ function bgRender(){
    着色器里 body = |h-0.5|*2 = 0.116、alpha 上限 0.116×0.06 ≈ 0.007 —— 仍然不可见，
    但离衰减尾端有 2.7 倍余量。 */
 const BG_EPS = 0.012;
+/* 常驻柔和自然水波（2026-12-25 用户拍板恢复）：
+   平时偶发轻落水滴 + 极缓海风微涌，鼠标划过/点击仍叠加强烈清晰的船头浪。
+   切后台 / 开弹窗 / 动态背景 / 减少动效时自动停帧省电。 */
+function bgAmbient(ts){
+  if(!BG.ambient || !BG.sw || !BG.sh) return;
+  if(!BG.nextDrop) BG.nextDrop = ts + 250;
+  if(!BG.nextSwell) BG.nextSwell = ts + 1100;
+  if(ts >= BG.nextDrop){
+    const sx = BG.sw * (0.10 + Math.random() * 0.80);
+    const sy = BG.sh * (0.12 + Math.random() * 0.76);
+    bgStamp(sx, sy, 0.009 + Math.random() * 0.007, 3.2 + Math.random() * 2.2);
+    BG.nextDrop = ts + 1400 + Math.random() * 1600;
+  }
+  if(ts >= BG.nextSwell){
+    const fromTop = Math.random() > 0.55;
+    const sx = fromTop ? BG.sw * (0.18 + Math.random() * 0.64) : BG.sw * 0.06;
+    const sy = fromTop ? BG.sh * 0.92 : BG.sh * (0.20 + Math.random() * 0.60);
+    bgStamp(sx, sy, 0.0065, 6.2);
+    BG.nextSwell = ts + 2800 + Math.random() * 1600;
+  }
+}
 function bgDraw(ts){
-  if(RM.matches || maskOn()){ BG.raf=0; bgClear(); return; }
+  if(RM.matches || maskOn() || siteBgOn() || document.hidden){ BG.raf=0; bgClear(); return; }
   const dt=BG.t0 ? Math.min(0.1,(ts-BG.t0)/1000) : 1/60; BG.t0=ts;
+  bgAmbient(ts);
   bgStep(dt); bgUpload(); bgRender(); BG.frames++;
-  if(BG.peak > BG_EPS){ BG.raf=requestAnimationFrame(bgDraw); }
-  else { BG.raf=0; bgClear(); }          // 收摊：清成全透明，回到"逐像素静止"
+  if(BG.ambient || BG.peak > BG_EPS){ BG.raf=requestAnimationFrame(bgDraw); }
+  else { BG.raf=0; bgClear(); }
 }
 function bgStart(){ if(!BG.raf && BG.mode==='gl') { BG.raf=requestAnimationFrame(bgDraw); } }
 /* 指针 → 水高场。走 window 的 pointermove：卡片自己也要收 hover，不能抢事件。 */
@@ -275,21 +298,33 @@ function bgSync(){
   /* 「减少动效」与「设了站用背景」是同一种状态：水面不是当前的背景 ⇒ 停循环 + 清屏。
      水面 canvas 是不透明的（WebGL alpha:false），CSS 里已经把它 display:none 掉，
      但循环不停就是每帧白烧 3.3ms 画一张看不见的海。 */
-  if(RM.matches || siteBgOn()){ if(BG.raf){ cancelAnimationFrame(BG.raf); BG.raf=0; } bgClear(); return; }
+  if(RM.matches || siteBgOn() || document.hidden){ if(BG.raf){ cancelAnimationFrame(BG.raf); BG.raf=0; } bgClear(); return; }
   if(!BG.cv){
     BG.cv=document.createElement('canvas'); h.appendChild(BG.cv);
     bgColors(); bgInit(); bgResize();
     window.addEventListener('resize',bgResize);
     if(BG.mode!=='gl'){ BG.cv.remove(); BG.cv=null; return; }
+    /* 首帧立刻落两颗轻柔涟漪，打开页面第一秒就能看到细腻自然的水波微光 */
+    bgStamp(BG.sw*0.28, BG.sh*0.62, 0.015, 4.6);
+    bgStamp(BG.sw*0.72, BG.sh*0.38, 0.013, 4.2);
   }
   bgStart();
 }
 
 /* ---------- ③ 启动与联动 ---------- */
 css(); host();
-const boot=()=>{ bgSync(); };
+const boot=()=>{
+  bgSync();
+  /* 首页查看器弹窗 #mask 打开时立即停水波省电，关闭后自动唤醒 */
+  const m=document.getElementById('mask');
+  if(m){ new MutationObserver(()=>{ bgSync(); }).observe(m,{attributes:true,attributeFilter:['class']}); }
+};
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 RM.addEventListener('change',bgSync);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ if(BG.raf){ cancelAnimationFrame(BG.raf); BG.raf=0; } }
+  else { BG.t0=0; bgSync(); }
+});
 /* 设 / 取消站用背景时立刻切水面层的运行状态。不监听的话正在跑的循环会一直画到下一次
    bgSync（只有 resize、减少动效变化才触发），用户"取消背景"之后海面就不回来了。 */
 document.addEventListener('sitebgchange',()=>bgSync());

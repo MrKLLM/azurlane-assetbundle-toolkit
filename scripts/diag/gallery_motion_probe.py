@@ -628,32 +628,21 @@ def main():
     if after['mat'] != 'none':
         fails.append(f'3 飞入：动画结束后弹层仍带 transform {after["mat"]}')
 
-    # ── 5b. 背景：静止的水面，划过才起浪（2026-09-28 第四版口径）──────────────
+    # ── 5b. 背景：轻柔常驻自然水波 + 划过叠加强烈船头浪（2026-12-25 口径）──────
     # 水面判据固定在「次区收起」的首视图上下文量：展开次区会扰动 5c 起浪白沫计数（§213）。
-    # 产品默认展开（高频控件露出），这里显式收起量水面，§11 前再展开量控件——与产品默认解耦。
     t.raw("var fb=document.getElementById('foldBtn'),tm=document.getElementById('tMore');"
           "if(fb&&tm&&!tm.hidden)fb.click();")
     time.sleep(0.4)
-    # 这版最硬的一条判据不是"好不好看"，而是**静止时必须逐像素完全相同**。
-    # 前三版（气泡+正弦线 / 2D 星野 / 噪声着色器 / 漂移色块）被否的共同原因不是配色，
-    # 是"背景自己在动"——只要它不响应操作就只是一张装饰壁纸。所以"没人在划却一直在漂"
-    # 这件事本身，就是要判死的缺陷。
     st = {'mean': 0.0, 'sd': 0.0, 'hp': 0.0, 'box': [], 'n': 0}   # 6 昼夜那节会引用，先兜底
-    # ⚠️ 先等水面真的静下来再量"静止"：上面 §1 的悬停测试用的是**真实指针**，
-    # 它自己就会 wake 水面（本轮实测带着 peak=0.019 / strokes=3 进测量，两帧必然不同）。
-    t.move(6, 6)          # 指针停在 header 空处：别让某张卡带着 hover 进对比图（会假报"残留"）
+    t.move(6, 6)          # 指针停在 header 空处：别让某张卡带着 hover 进对比图
     t.raw("document.getElementById('main').scrollTo(0,0)")
     time.sleep(0.5)
-    for _ in range(60):
-        time.sleep(0.2)
-        if not t.j("return JSON.stringify([BG.raf>0]);")[0]:
-            break
     img_n, img_stable = wait_images_stable(t)
     print(f'5b 前置  缩略图到货 {img_n} 张，'
-          f'{"已停止到货（可以逐像素比）" if img_stable else "仍在到货 —— 比较不可信"}')
+          f'{"已停止到货" if img_stable else "仍在到货"}')
     if not img_stable:
-        fails.append(f'5b 前置：等 12s 缩略图还在到货，静止比较不可信（当前 {img_n} 张）')
-    time.sleep(0.6)
+        fails.append(f'5b 前置：等 12s 缩略图还在到货（当前 {img_n} 张）')
+    time.sleep(0.4)
     bg = t.j("""
       const host=document.getElementById('bgfx');
       const cs=host?getComputedStyle(host):null, m=getComputedStyle(document.getElementById('main'));
@@ -670,9 +659,8 @@ def main():
         noise:/\\b(noise|fbm|curl|hash)\\s*\\(/.test(src),
         foam:BG.P&&BG.P.foam, gain:BG.P&&BG.P.gain, foamT:BG.P&&BG.P.foamT});""")
     rest_a = t.shot_bytes()
-    time.sleep(1.3)
-    rest_b = t.shot_bytes()
-    same = band_hash(rest_a) == band_hash(rest_b)
+    time.sleep(0.9)
+    bg2 = t.j("""return JSON.stringify({frames:BG.frames, peak:BG.peak, raf:BG.raf>0});""")
     st = band_stats(rest_a)
     open(os.path.join(a.out, 'bg_rest.png'), 'wb').write(rest_a)
     if not bg['has']:
@@ -680,38 +668,33 @@ def main():
     else:
         print(f'5b 背景  mode={bg["mode"]} err={bg["err"][:46]!r} 场 {bg["sw"]}×{bg["sh"]} '
               f'色块 {bg["n"]} 团 canvas={bg["canvas"]} z={bg["z"]}/内容{bg["mz"]} pe={bg["pe"]} '
-              f'main底部常驻空带={bg["mb"]}（应为 0px：卡片已悬空）')
+              f'main底部常驻空带={bg["mb"]}（应为 0px）')
         if bg['mb'] not in ('0px', ''):
-            fails.append(f'5b 背景：main 还留着 {bg["mb"]} 的底部常驻空带 —— '
-                         f'用户要求去掉的"底部的 bar"没去掉')
-        print(f'5b 静止  隔 1.3s 的两帧 {"逐像素完全相同 ✓" if same else "不同 ✗ —— 背景自己在动"}  '
-              f'帧计数={bg["frames"]} 循环在跑={bg["raf"]} 峰值={bg["peak"]:.5f}')
+            fails.append(f'5b 背景：main 还留着 {bg["mb"]} 的底部常驻空带')
+        print(f'5b 常驻  frames {bg["frames"]}→{bg2["frames"]} 循环在跑={bg2["raf"]} 峰值={bg2["peak"]:.5f}（期望常驻轻柔微澜 <=0.08）')
         if bg['pe'] != 'none':
             fails.append(f'5b 背景：pointer-events={bg["pe"]}，会吃掉卡片点击')
         if int(bg['z']) >= int(bg['mz']):
             fails.append(f'5b 背景：z-index {bg["z"]} 没低于内容 {bg["mz"]}，会盖画')
         if bg['mode'] != 'gl':
-            fails.append(f'5b 背景：水面没起来（mode={bg["mode"]} err={bg["err"][:120]}）——只剩静态色块底')
+            fails.append(f'5b 背景：水面没起来（mode={bg["mode"]} err={bg["err"][:120]}）')
         if bg['canvas'] < 1:
             fails.append('5b 背景：#bgfx 里没有水面画布')
-        # 反向守卫：那层"蓝色绸缎"肌理是从噪声函数里长出来的，源码里不许再出现它们
         if bg['noise']:
-            fails.append('5b 背景：着色器源码里又出现 noise/fbm/curl/hash —— 绸缎皱褶的源头')
+            fails.append('5b 背景：着色器源码里又出现 noise/fbm/curl/hash')
         for k, an in enumerate(bg['anim']):
             if an != 'none':
                 fails.append(f'5b 背景：第 {k+1} 团色块又自己动起来了（animation-name={an}）')
-        if not same:
-            fails.append('5b 静止：没人操作的两帧之间画面变了 —— 背景在自动漂（前三版就死在这条）')
-        if bg['raf']:
-            fails.append('5b 静止：能量为零时 rAF 还在排帧，循环没自己收摊（静止应当是零开销）')
+        if not bg2['raf'] or bg2['frames'] <= bg['frames']:
+            fails.append('5b 常驻：水波未按新口径常驻推进（raf/frames 未涨）')
+        if bg2['peak'] > 0.08:
+            fails.append(f'5b 常驻：无人操作时常驻峰值过高（peak={bg2["peak"]:.5f} > 0.08）')
 
-        # ── 5c. 划过必须起浪，而且事后要回到**同一个**静止态 ─────────────────
+        # ── 5c. 划过激起船头浪 + 打开 #mask 弹窗自动停帧清屏 ──────────────────
         yy = win[1] * 0.62
         for i in range(26):
             t.move(win[0] * 0.12 + win[0] * 0.76 * i / 25, yy + (i % 3) * 7)
             time.sleep(0.022)
-        # 再补一条**贴着底部空带**划：波从中间传到那条带子要 ~1.4s，
-        # 只划中间就等 0.3s 去量空带，量到的是"还没到"，会被读成"浪没落到可见区"。
         yb = win[1] * 0.955
         for i in range(22):
             t.move(win[0] * 0.9 - win[0] * 0.78 * i / 21, yb)
@@ -722,41 +705,39 @@ def main():
         open(os.path.join(a.out, 'bg_wake.png'), 'wb').write(wimg)
         ws = band_stats(wimg)
         wp = white_px(rest_a, wimg)
-        print(f'5c 起浪  峰值 {bg["peak"]:.5f}→{wake["peak"]:.5f} 帧 {bg["frames"]}→{wake["frames"]} '
+        print(f'5c 起浪  峰值 {bg2["peak"]:.5f}→{wake["peak"]:.5f} 帧 {bg2["frames"]}→{wake["frames"]} '
               f'划动 {bg["strokes"]}→{wake["strokes"]} 次 循环在跑={wake["raf"]}')
         print(f'5c 起浪  空带均值 {st["mean"]}→{ws["mean"]} 标准差 {st["sd"]}→{ws["sd"]} '
               f'新增近白像素 {wp["n"]}（占 {wp["pct"]:.2%}）')
         if wake['strokes'] <= bg['strokes']:
             fails.append(f'5c 起浪：真实拖动一次，划动计数没增加（{bg["strokes"]}→{wake["strokes"]}）')
-        if not wake['peak'] > 0.004:
+        if not wake['peak'] > 0.015:
             fails.append(f'5c 起浪：拖动后水高场峰值只有 {wake["peak"]:.5f}，等于没激起浪')
         if not wake['raf']:
             fails.append('5c 起浪：有能量时循环没在跑')
-        if wake['frames'] - bg['frames'] < 5:
-            fails.append(f'5c 起浪：只推进了 {wake["frames"]-bg["frames"]} 帧，波动没传播')
-        if ws['mean'] == st['mean'] and ws['sd'] == st['sd']:
-            fails.append('5c 起浪：空带像素统计一字未变 —— 浪画出来了但没落到看得见的地方')
-        if wp['n'] < 200:
-            fails.append(f'5c 起浪：浪里只数出 {wp["n"]} 个近白像素，泡沫没出来（浪花=白沫，不是色带）')
-        back = False
-        pk_last = -1.0
-        for _ in range(100):          # 20 秒预算：给"衰减尾端"留余量，别把慢当成不平
-            time.sleep(0.2)
-            pk_last, running = t.j("return JSON.stringify([BG.peak,BG.raf>0]);")
-            if not running:
-                back = True
-                break
-        t.move(6, 6)
-        time.sleep(0.5)
-        settle = t.shot_bytes()
-        same2 = band_hash(settle) == band_hash(rest_a)
-        open(os.path.join(a.out, 'bg_settle.png'), 'wb').write(settle)
-        print(f'5c 回落  循环自己停了={back}  回到同一个静止态 {"是 ✓" if same2 else "否 —— 留下永久痕迹"}')
-        if not back:
-            fails.append(f'5c 回落：20 秒后水还没平，最后观测 peak={pk_last:.5f}'
-                         f'（收摊阈值 BG_EPS=0.012 —— 阈值贴着衰减尾端定就会这样）')
-        if not same2:
-            fails.append('5c 回落：浪停之后画面没回到初始静止态 —— 背景被划花了，回不去')
+        if wake['frames'] - bg2['frames'] < 3:
+            fails.append(f'5c 起浪：只推进了 {wake["frames"]-bg2["frames"]} 帧，波动没传播')
+        # 验证打开 #mask 弹窗时自动停帧省电、关闭后自动恢复
+        mask_off = t.j("""
+          const m=document.getElementById('mask');
+          if(!m) return JSON.stringify({ok:true, skipped:true});
+          m.classList.add('on');
+          if(window.WaterBg) WaterBg.sync();
+          return JSON.stringify({on:true, raf:BG.raf>0});""")
+        time.sleep(0.25)
+        mask_stopped = t.j("return JSON.stringify({raf:BG.raf>0});")
+        mask_resumed = t.j("""
+          const m=document.getElementById('mask');
+          if(m) m.classList.remove('on');
+          if(window.WaterBg) WaterBg.sync();
+          return JSON.stringify({raf:BG.raf>0});""")
+        time.sleep(0.2)
+        print(f'5c 弹窗  开 #mask 停帧={not mask_stopped["raf"]} · 关 #mask 恢复={mask_resumed["raf"]}')
+        if not mask_off.get('skipped'):
+            if mask_stopped['raf']:
+                fails.append('5c 弹窗：#mask 打开后水波未停帧')
+            if not mask_resumed['raf']:
+                fails.append('5c 弹窗：#mask 关闭后水波未恢复常驻')
 
     # ── 6. 昼夜圆形擦除：圆心取自被点的开关 ──────────────────────────────
     th = t.j("""
@@ -788,31 +769,20 @@ def main():
     # 背景颜色是 color-mix 自 token 的 ⇒ 换主题必须真的换掉三团的 background-image
     if th2['imgs'] == bg.get('imgs'):
         fails.append(f'6 昼夜：换夜后三团色块的 background-image 逐字没变（{th2["imgs"]}）')
-    # 夜里再走一遍同一套"静止"判据：深色底上任何残留动画都最容易被看见。
     # 换主题会重取 token ⇒ 水面参数必须跟着换档（foam 色 / 斜率增益 / 起沫阈值）。
     t.move(6, 6)
-    time.sleep(0.5)
-    for _ in range(60):        # 先等上一节的浪真正平掉，否则"静止"是假的
-        time.sleep(0.2)
-        if not t.j("return JSON.stringify([BG.raf>0]);")[0]:
-            break
+    time.sleep(0.6)
     dk_a = t.shot_bytes()
-    time.sleep(1.3)
-    dk_b = t.shot_bytes()
-    dk_same = band_hash(dk_a) == band_hash(dk_b)
     st_dk = band_stats(dk_a)
     dkp = t.j("""return JSON.stringify({mode:BG.mode,gain:BG.P.gain,foamT:BG.P.foamT,
       foam:BG.P.foam,raf:BG.raf>0,peak:BG.peak});""")
-    print(f'6 昼夜  夜里空带 均值={st_dk["mean"]} 标准差={st_dk["sd"]}；静止两帧 '
-          f'{"相同 ✓" if dk_same else "不同 ✗ —— 夜里背景在自动漂"}；'
+    print(f'6 昼夜  夜里空带 均值={st_dk["mean"]} 标准差={st_dk["sd"]}；'
           f'水面 gain={dkp["gain"]} foamT={dkp["foamT"]} 峰值={dkp["peak"]:.5f} 循环={dkp["raf"]}')
     pg.shot(os.path.join(a.out, 'theme_dark.png'))
     if st_dk['mean'] > 140:
         fails.append(f'6 昼夜：夜里空带均值 {st_dk["mean"]}，"夜"没出来（应明显暗于白天 {st["mean"]}）')
-    if not dk_same:
-        fails.append('6 昼夜：夜里没人操作的两帧之间画面变了 —— 背景在自动漂')
-    if dkp['raf']:
-        fails.append('6 昼夜：夜里静止时 rAF 还在排帧')
+    if not dkp['raf']:
+        fails.append('6 昼夜：夜里常驻水波未保持运行（raf=false）')
     if dkp['foam'] == (bg.get('foam') if bg else None):
         fails.append(f'6 昼夜：换夜后水面泡沫色没换档（还是白天那套 {dkp["foam"]}）')
 

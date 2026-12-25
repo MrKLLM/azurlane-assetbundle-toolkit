@@ -470,7 +470,9 @@ def main():
             el.dispatchEvent(mk('pointerup'));return 1})()""")
         time.sleep(1.0)
         say(os.path.getsize(shot('bar', '#bar')) > 8000, f"昼播放器与液态水特写：{shot('bar', '#bar')}")
-        # 标签行特写：整页图里那几个小 chip 糊成一片，"是不是重复了"根本判不了
+        # 标签行特写：窄屏下首行可能被折叠前的筛选栏推下视口，先滚入视口再裁
+        ev("(()=>{const r=document.querySelector('.row');if(r)r.scrollIntoView({block:'center'});return 1})()")
+        time.sleep(0.25)
         say(os.path.getsize(shot('row', '.row')) > 8000, f"首行特写：{shot('row', '.row')}")
         # 上一组筛选可能把正在播的曲子筛出列表（`.row.playing` 就不存在了），
         # 所以量材质前先就地重播当前视图的第一行——也让夜主题截图里能看到在播行。
@@ -494,6 +496,9 @@ def main():
               for(let i=3;i<d.length;i+=40){if(d[i]>20)return true;}return false;};
             const barEl=document.querySelector('.bar');
             const barBf=bf(barEl);
+            const dropNodes=[...document.querySelectorAll('#barDrops .drop')];
+            const dropBf=dropNodes.length?bf(dropNodes[0]):'';
+            const hasDropFilter=!!document.getElementById('dropLens');
             const n=[...document.querySelectorAll('.row')].slice(0,40)
               .every(r=>(getComputedStyle(r).backdropFilter||'none')==='none');
             const chip=document.querySelector('.chip[data-k=usage]');chip.click();
@@ -513,18 +518,21 @@ def main():
             const lg=window.LiquidGlass?{on:LiquidGlass.on,buckets:LiquidGlass.buckets,filters:LiquidGlass.filters}:null;
             const liq=window.BgmLiquid?BgmLiquid.stats():null;
             return {barBf,barHasBglg:barEl.classList.contains('bglg'),lg,liq,
-              tideHasPx:hasPx('tideCv'),dropsHasPx:hasPx('barDrops'),
+              tideHasPx:hasPx('tideCv'),dropCount:dropNodes.length,hasDropFilter,dropBf,
               play:bf(el),plainZero:n,fg,bg,contrast}})()""")
         # 2026-12-25：澄澈冰海琉璃 —— 播放器单盒挂载 LiquidGlass 真边缘折射，
-        # 591 条普通曲目行仍严格零 backdrop-filter；液态水与边框水珠 Canvas 必须有可见像素。
+        # 591 条普通曲目行仍严格零 backdrop-filter；液态水 Canvas 与真球面折射贴面微珠必须就绪。
         say(isinstance(d5, dict) and 'blur' in str(d5.get('barBf', ''))
             and d5.get('plainZero') is True
             and (not d5.get('lg') or d5['lg'].get('buckets', 0) <= 2),
             f"夜主题：播放器玻璃折射生效（桶数 ≤2）且普通曲目行零 backdrop-filter: {d5}")
-        say(isinstance(d5, dict) and d5.get('tideHasPx') and d5.get('dropsHasPx'),
-            f"液态水进度条(#tideCv)与边框水珠(#barDrops)均已渲染可见像素: "
+        say(isinstance(d5, dict) and d5.get('tideHasPx') and d5.get('hasDropFilter')
+            and d5.get('dropCount', 0) >= 6 and 'dropLens' in str(d5.get('dropBf', '')),
+            f"液态水进度条(#tideCv)与真球面折射微珠(#dropLens / .drop)已就绪: "
             f"tide={d5.get('tideHasPx') if isinstance(d5,dict) else None}, "
-            f"drops={d5.get('dropsHasPx') if isinstance(d5,dict) else None}")
+            f"dropFilter={d5.get('hasDropFilter') if isinstance(d5,dict) else None}, "
+            f"drops={d5.get('dropCount') if isinstance(d5,dict) else None}, "
+            f"dropBf={d5.get('dropBf') if isinstance(d5,dict) else None}")
         say(isinstance(d5, dict) and d5.get('contrast', 0) >= 4.5,
             f"夜主题选中 chip 字/底对比度 ≥4.5:1（{d5.get('contrast', 0):.2f}:1，"
             f"{d5.get('fg')} / {d5.get('bg')}）")

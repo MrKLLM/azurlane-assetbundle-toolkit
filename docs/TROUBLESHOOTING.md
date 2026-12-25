@@ -13948,7 +13948,13 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - 桌宠 `#helenaPet` 原先在 `bottom:4px`，在音乐库正好遮住液态水管右侧 80%~90% 区域；改 `body.chart:has(.bar.on) #helenaPet{bottom:128px!important}` 后站到播放器上方。
 - 焦散首版用平行斜纹过于规整，改为双层错相正弦贝塞尔光带 + `lighter` 混合后水光更自然。
 
-**涉及文件**：`gallery_src/favorites.js`、`gallery_src/water_bg.js`、`gallery_src/site_bg_live.js`、`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`scripts/deploy_gallery.py`、`scripts/diag/water_bg_check.py`、`scripts/diag/bgm_page_probe.py`。
+**二轮精修（2026-12-25 用户实机反馈）**：
+1. **水珠重做为真球面折射贴面微珠**：旧版 Canvas 2D 绕框外排布硬白边椭圆显得像贴纸眼球；删掉 `<canvas id="barDrops">`，改用 1 个共享半球法线贴图 SVG 滤镜 `#dropLens`（`feDisplacementMap scale=16`）驱动 `<div id="barDrops">` 内 3 组非对称自然聚落（共 8 颗大小悬殊贴面微珠，`border:0` 零外描边，仅一枚 1.5~2.4px 针尖高光，偶发 1 颗缓滑重凝）。
+2. **恢复轻柔常驻自然水波 + 鼠标船头浪**：查 §62 历史系 09-29 为「静止不许自己动」主动关闭常驻波动（实测 WebGL 整帧仅 0.34~0.8ms，非性能问题）。在 `water_bg.js` 恢复 `bgAmbient(ts)`（每 1.4~3.0s 轻落水滴、2.8~4.4s 边缘微涌、首帧自带 2 颗轻涟漪），并补 `document.hidden` 与 `#mask` `MutationObserver` 自动停帧省电；同步更新 `gallery_motion_probe.py` 5b/5c/6 口径。
+3. **默认壁纸替换**：用 `image-generator` 生成现代极简「深海星夜 × 水面微光」16:9 高清图转 `1920x1080` WebP（50.6 KB）替换古典航海图 `gallery_src/bgm_chart_bg.webp`，昼/夜各自调色通透融景。
+4. **窄屏首行特写修复**：`bgm_page_probe.py` 截 `.row` 前先 `scrollIntoView({block:'center'})`；全套回归（`water_bg_check` 3/3、`bgm_page_probe` 桌面+390x844、`gallery_motion_probe`、`check_diag_hygiene`）全部通过。
+
+**涉及文件**：`gallery_src/favorites.js`、`gallery_src/water_bg.js`、`gallery_src/site_bg_live.js`、`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`gallery_src/bgm_chart_bg.webp`、`scripts/deploy_gallery.py`、`scripts/diag/water_bg_check.py`、`scripts/diag/bgm_page_probe.py`、`scripts/diag/gallery_motion_probe.py`。
 
 ---
 

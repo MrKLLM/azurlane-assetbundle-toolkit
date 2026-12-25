@@ -481,231 +481,150 @@
     }
   }
 
-  /* ── ② FrameDroplets：播放器边框高拟真光学水珠 ────────────────────── */
-  class FrameDroplets {
-    constructor(bar, canvas) {
+  /* ── ② GlassDroplets：真光学球面折射贴面微珠（零描边、非对称聚落） ─── */
+  function ensureDropLensFilter() {
+    if (document.getElementById('dropLens')) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const XLINK = 'http://www.w3.org/1999/xlink';
+    const size = 64;
+    const cv = document.createElement('canvas');
+    cv.width = size;
+    cv.height = size;
+    const ctx = cv.getContext('2d');
+    const im = ctx.createImageData(size, size);
+    const px = im.data;
+    const half = size * 0.5;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = (x + 0.5 - half) / half;
+        const dy = (y + 0.5 - half) / half;
+        const r2 = dx * dx + dy * dy;
+        const k = (y * size + x) * 4;
+        if (r2 < 1.0) {
+          /* 半球凸透镜法线贴图：边缘斜率大、中心平滑，真折射折弯背后玻璃边线 */
+          const nz = Math.sqrt(Math.max(0.0, 1.0 - r2));
+          const mag = Math.pow(r2, 0.35);
+          const nx = dx * (1.0 - nz * 0.32) * mag;
+          const ny = dy * (1.0 - nz * 0.32) * mag;
+          px[k] = clamp(Math.round(128 - nx * 124), 0, 255);
+          px[k + 1] = clamp(Math.round(128 - ny * 124), 0, 255);
+          px[k + 2] = 128;
+          px[k + 3] = 255;
+        } else {
+          px[k] = 128;
+          px[k + 1] = 128;
+          px[k + 2] = 128;
+          px[k + 3] = 255;
+        }
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    const uri = cv.toDataURL('image/png');
+
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+    const filter = document.createElementNS(NS, 'filter');
+    filter.setAttribute('id', 'dropLens');
+    filter.setAttribute('x', '-10%');
+    filter.setAttribute('y', '-10%');
+    filter.setAttribute('width', '120%');
+    filter.setAttribute('height', '120%');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+    const feImg = document.createElementNS(NS, 'feImage');
+    feImg.setAttribute('x', '0');
+    feImg.setAttribute('y', '0');
+    feImg.setAttribute('width', '100%');
+    feImg.setAttribute('height', '100%');
+    feImg.setAttribute('preserveAspectRatio', 'none');
+    feImg.setAttribute('result', 'lens');
+    feImg.setAttribute('href', uri);
+    feImg.setAttributeNS(XLINK, 'xlink:href', uri);
+    const feDisp = document.createElementNS(NS, 'feDisplacementMap');
+    feDisp.setAttribute('in', 'SourceGraphic');
+    feDisp.setAttribute('in2', 'lens');
+    feDisp.setAttribute('scale', '16');
+    feDisp.setAttribute('xChannelSelector', 'R');
+    feDisp.setAttribute('yChannelSelector', 'G');
+    filter.appendChild(feImg);
+    filter.appendChild(feDisp);
+    svg.appendChild(filter);
+    document.body.appendChild(svg);
+  }
+
+  /* 3 组非对称自然聚落（共 8 颗）：贴合玻璃高光边与边角内侧，大小悬殊、零硬描边 */
+  const DROP_CLUSTERS = [
+    /* 左上边角聚落：跨顶沿亮边折射折弯 */
+    { top: '0px', left: '44px', w: 11, h: 8.5, rad: '47% 53% 56% 44% / 44% 49% 51% 56%', main: true },
+    { top: '2px', left: '61px', w: 5.2, h: 4.3, rad: '52% 48% 46% 54% / 50% 45% 55% 50%' },
+    { top: '8px', left: '34px', w: 2.8, h: 2.6, rad: '50%', micro: true },
+    /* 右上偏左顶沿聚落：避开右侧时间与按键，含 1 颗偶发缓滑微珠 */
+    { top: '0px', left: '63%', w: 12.5, h: 9.2, rad: '49% 51% 54% 46% / 42% 46% 54% 58%', main: true, slide: true },
+    { top: '3px', left: 'calc(63% + 17px)', w: 5.5, h: 4.6, rad: '46% 54% 52% 48% / 48% 52% 48% 52%' },
+    { top: '9px', left: 'calc(63% - 9px)', w: 3.0, h: 2.6, rad: '50%', micro: true },
+    /* 右下角底边内侧聚落 */
+    { bottom: '2px', right: '42px', w: 8.8, h: 7.0, rad: '51% 49% 46% 54% / 52% 47% 53% 48%', main: true },
+    { bottom: '7px', right: '56px', w: 3.2, h: 2.8, rad: '50%', micro: true },
+  ];
+
+  class GlassDroplets {
+    constructor(bar, host) {
       this.bar = bar;
-      this.cv = canvas;
-      this.ctx = canvas.getContext('2d');
-      this.PAD = 14;
-      this.w = 0;
-      this.h = 0;
-      this.dpr = 1;
-      this.drops = [];
-      this.trails = [];
-      this.slideTimer = 7 + Math.random() * 6;
-      this.hoverX = -999;
-      this.hoverY = -999;
+      this.host = host;
+      this.nodes = [];
+      this.slideEl = null;
+      this.slideTimer = 0;
+      ensureDropLensFilter();
       this._build();
-      this.resize();
     }
 
     _build() {
-      /* 11 颗大小错落、紧贴圆角边框的露珠布局：顶边 6 + 侧边/圆角 3 + 底角 2 */
-      this.drops = [
-        { edge: 'top', t: 0.085, rx: 6.4, ry: 5.2, wob: 0, wv: 0, scale: 1, alpha: 1 },
-        { edge: 'top', t: 0.17, rx: 3.9, ry: 3.5, wob: 0, wv: 0, scale: 1, alpha: 1 },
-        { edge: 'top', t: 0.31, rx: 8.1, ry: 6.2, wob: 0, wv: 0, scale: 1, alpha: 1 },
-        { edge: 'top', t: 0.56, rx: 5.0, ry: 4.3, wob: 0, wv: 0, scale: 1, alpha: 1 },
-        { edge: 'top', t: 0.78, rx: 7.4, ry: 5.6, wob: 0, wv: 0, scale: 1, alpha: 1 },
-        { edge: 'top', t: 0.89, rx: 4.2, ry: 3.7, wob: 0, wv: 0, scale: 1, alpha: 1 },
-        { edge: 'left', t: 0.36, rx: 4.6, ry: 6.8, wob: 0, wv: 0, scale: 1, alpha: 1, slideable: true, dy: 0, vy: 0, sliding: false, regrow: 0 },
-        { edge: 'right', t: 0.28, rx: 5.2, ry: 7.6, wob: 0, wv: 0, scale: 1, alpha: 1, slideable: true, dy: 0, vy: 0, sliding: false, regrow: 0 },
-        { edge: 'right', t: 0.62, rx: 3.8, ry: 5.0, wob: 0, wv: 0, scale: 1, alpha: 1, slideable: true, dy: 0, vy: 0, sliding: false, regrow: 0 },
-        { edge: 'bottom', t: 0.14, rx: 5.8, ry: 4.6, wob: 0, wv: 0, scale: 1, alpha: 1 },
-        { edge: 'bottom', t: 0.86, rx: 6.5, ry: 4.9, wob: 0, wv: 0, scale: 1, alpha: 1 },
-      ];
-    }
-
-    resize() {
-      const rect = this.bar.getBoundingClientRect();
-      if (rect.width < 20 || rect.height < 20) return;
-      this.dpr = Math.min(2, window.devicePixelRatio || 1);
-      this.w = rect.width;
-      this.h = rect.height;
-      this.cv.width = Math.max(2, Math.round((this.w + this.PAD * 2) * this.dpr));
-      this.cv.height = Math.max(2, Math.round((this.h + this.PAD * 2) * this.dpr));
-    }
-
-    pulse(str = 0.9) {
-      for (const d of this.drops) {
-        d.wv += (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 1.4) * str;
+      this.host.innerHTML = '';
+      this.nodes = [];
+      for (const spec of DROP_CLUSTERS) {
+        const el = document.createElement('i');
+        el.className = 'drop' + (spec.main ? ' is-main' : '') + (spec.micro ? ' is-micro' : '');
+        el.style.width = spec.w + 'px';
+        el.style.height = spec.h + 'px';
+        el.style.borderRadius = spec.rad;
+        if (spec.top != null) el.style.top = spec.top;
+        if (spec.bottom != null) el.style.bottom = spec.bottom;
+        if (spec.left != null) el.style.left = spec.left;
+        if (spec.right != null) el.style.right = spec.right;
+        this.host.appendChild(el);
+        this.nodes.push(el);
+        if (spec.slide) this.slideEl = el;
+      }
+      if (!RM.matches && this.slideEl) {
+        this._scheduleSlide();
       }
     }
 
-    setPointer(localX, localY) {
-      this.hoverX = localX;
-      this.hoverY = localY;
-      for (const d of this.drops) {
-        const pos = this._posOf(d);
-        const dist = Math.hypot(localX - pos.x, localY - pos.y);
-        if (dist < 42) {
-          d.wv += ((42 - dist) / 42) * 0.65 * (Math.random() > 0.5 ? 1 : -1);
+    _scheduleSlide() {
+      clearTimeout(this.slideTimer);
+      this.slideTimer = setTimeout(() => {
+        if (!this.slideEl || RM.matches || document.hidden || !this.bar.classList.contains('on')) {
+          this._scheduleSlide();
+          return;
         }
-      }
+        this.slideEl.classList.remove('is-sliding');
+        void this.slideEl.offsetWidth;
+        this.slideEl.classList.add('is-sliding');
+        setTimeout(() => {
+          if (this.slideEl) this.slideEl.classList.remove('is-sliding');
+        }, 4200);
+        this._scheduleSlide();
+      }, 18000 + Math.random() * 8000);
     }
 
-    clearPointer() {
-      this.hoverX = -999;
-      this.hoverY = -999;
-    }
-
-    _posOf(d) {
-      const w = this.w;
-      const h = this.h;
-      const rad = Math.min(28, h * 0.4);
-      if (d.edge === 'top') return { x: lerp(rad, w - rad, d.t), y: 1.5 };
-      if (d.edge === 'bottom') return { x: lerp(rad, w - rad, d.t), y: h - 1.5 };
-      if (d.edge === 'left') return { x: 1.8, y: lerp(rad * 0.72, h - rad * 0.72, d.t) + (d.dy || 0) };
-      return { x: w - 1.8, y: lerp(rad * 0.72, h - rad * 0.72, d.t) + (d.dy || 0) };
-    }
-
-    update(dt) {
-      const safeDt = Math.min(0.05, Math.max(0.001, dt));
-      if (!RM.matches) {
-        this.slideTimer -= safeDt;
-        if (this.slideTimer <= 0) {
-          this.slideTimer = 10 + Math.random() * 8;
-          const cands = this.drops.filter((d) => d.slideable && !d.sliding && d.regrow <= 0);
-          if (cands.length) {
-            const pick = cands[Math.floor(Math.random() * cands.length)];
-            pick.sliding = true;
-            pick.dy = 0;
-            pick.vy = 4;
-          }
-        }
+    pulse() {
+      if (RM.matches) return;
+      for (const el of this.nodes) {
+        if (el.classList.contains('is-sliding')) continue;
+        el.classList.remove('is-wobble');
+        void el.offsetWidth;
+        el.classList.add('is-wobble');
       }
-
-      for (const d of this.drops) {
-        /* 弹簧微颤 */
-        const acc = -72 * d.wob - 6.8 * d.wv;
-        d.wv += acc * safeDt;
-        d.wob += d.wv * safeDt;
-
-        if (d.sliding) {
-          const prev = this._posOf(d);
-          d.vy = Math.min(48, d.vy + 22 * safeDt);
-          d.dy += d.vy * safeDt;
-          const cur = this._posOf(d);
-          this.trails.push({ x: cur.x, y0: prev.y - 2, y1: cur.y, w: d.rx * 0.42, life: 0, maxLife: 1.35 });
-          if (cur.y >= this.h - 14) {
-            d.sliding = false;
-            d.dy = 0;
-            d.vy = 0;
-            d.regrow = 1;
-            d.scale = 0.2;
-            d.alpha = 0.35;
-          }
-        } else if (d.regrow > 0) {
-          d.scale = lerp(d.scale, 1, clamp(safeDt * 1.15, 0, 1));
-          d.alpha = lerp(d.alpha, 1, clamp(safeDt * 1.25, 0, 1));
-          if (d.scale > 0.985) {
-            d.scale = 1;
-            d.alpha = 1;
-            d.regrow = 0;
-          }
-        }
-      }
-
-      for (let i = this.trails.length - 1; i >= 0; i--) {
-        this.trails[i].life += safeDt;
-        if (this.trails[i].life >= this.trails[i].maxLife) {
-          this.trails.splice(i, 1);
-        }
-      }
-    }
-
-    draw(pal) {
-      const ctx = this.ctx;
-      if (!ctx || this.w < 20 || this.h < 20) return;
-      const PAD = this.PAD;
-      ctx.save();
-      ctx.scale(this.dpr, this.dpr);
-      ctx.clearRect(0, 0, this.w + PAD * 2, this.h + PAD * 2);
-      ctx.translate(PAD, PAD);
-
-      /* 淡出细水痕 */
-      for (const tr of this.trails) {
-        const a = (1 - tr.life / tr.maxLife) * 0.42;
-        ctx.strokeStyle = pal.spec;
-        ctx.globalAlpha = a;
-        ctx.lineWidth = Math.max(0.8, tr.w);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(tr.x, tr.y0);
-        ctx.lineTo(tr.x, tr.y1);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-
-      for (const d of this.drops) {
-        const pos = this._posOf(d);
-        const sq = clamp(1 + d.wob * 0.09, 0.84, 1.16);
-        const rx = d.rx * d.scale * sq;
-        const ry = (d.ry * d.scale) / sq;
-        if (rx < 1.2 || ry < 1.2) continue;
-
-        ctx.save();
-        ctx.translate(pos.x, pos.y);
-        ctx.globalAlpha = d.alpha;
-
-        /* ① 偏右下柔投影 */
-        ctx.beginPath();
-        ctx.ellipse(rx * 0.16, ry * 0.34, rx * 0.98, ry * 0.92, 0, 0, Math.PI * 2);
-        ctx.fillStyle = pal.dropShade;
-        ctx.fill();
-
-        /* ② 底部焦散亮斑（caustic） */
-        const cg = ctx.createRadialGradient(rx * 0.24, ry * 0.48, 0.4, rx * 0.24, ry * 0.48, rx * 0.72);
-        cg.addColorStop(0, pal.dropCaustic);
-        cg.addColorStop(1, 'rgba(120,225,255,0)');
-        ctx.beginPath();
-        ctx.ellipse(rx * 0.22, ry * 0.44, rx * 0.72, ry * 0.56, 0, 0, Math.PI * 2);
-        ctx.fillStyle = cg;
-        ctx.fill();
-
-        /* ③ 水珠本体（贴边轻微梨形/椭圆轮廓） */
-        const body = ctx.createRadialGradient(-rx * 0.32, -ry * 0.34, Math.max(0.5, rx * 0.12), 0, 0, Math.max(rx, ry) * 1.05);
-        body.addColorStop(0, 'rgba(255,255,255,0.42)');
-        body.addColorStop(0.58, pal.dropTint);
-        body.addColorStop(0.88, pal.isDark ? 'rgba(90, 200, 240, 0.28)' : 'rgba(28, 128, 198, 0.22)');
-        body.addColorStop(1, pal.isDark ? 'rgba(220, 248, 255, 0.55)' : 'rgba(255, 255, 255, 0.72)');
-
-        ctx.beginPath();
-        if (d.edge === 'left' || d.edge === 'right') {
-          /* 竖向微坠梨形 */
-          ctx.moveTo(0, -ry * 1.05);
-          ctx.bezierCurveTo(rx * 0.96, -ry * 0.48, rx * 1.06, ry * 0.52, 0, ry * 1.02);
-          ctx.bezierCurveTo(-rx * 1.06, ry * 0.52, -rx * 0.96, -ry * 0.48, 0, -ry * 1.05);
-        } else {
-          /* 贴边扁圆水珠 */
-          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        }
-        ctx.closePath();
-        ctx.fillStyle = body;
-        ctx.fill();
-
-        /* ④ 菲涅尔亮边 + 极淡棱镜边 */
-        ctx.lineWidth = 0.85;
-        ctx.strokeStyle = pal.dropEdge;
-        ctx.stroke();
-
-        /* ⑤ 左上主高光月牙 */
-        ctx.beginPath();
-        ctx.ellipse(-rx * 0.34, -ry * 0.32, rx * 0.33, ry * 0.2, -0.58, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.94)';
-        ctx.fill();
-
-        /* ⑥ 右下内反射次高光点 */
-        ctx.beginPath();
-        ctx.arc(rx * 0.32, ry * 0.32, Math.max(0.65, Math.min(rx, ry) * 0.14), 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.72)';
-        ctx.fill();
-
-        ctx.restore();
-      }
-
-      ctx.restore();
     }
   }
 
@@ -750,15 +669,11 @@
       state.tide.update(dt, prog, buf, playing, energy);
       state.tide.draw(state.pal, playing, energy);
     }
-    if (state.drops && state.bar && state.bar.classList.contains('on')) {
-      state.drops.update(dt);
-      state.drops.draw(state.pal);
-    }
     state.raf = requestAnimationFrame(frame);
   }
 
   function init(opts) {
-    if (!opts || !opts.bar || !opts.dropsCanvas || !opts.tide || !opts.tideCanvas) return;
+    if (!opts || !opts.bar || !opts.tide || !opts.tideCanvas) return;
     if (state.inited) return;
     state.inited = true;
     state.bar = opts.bar;
@@ -766,29 +681,21 @@
     meter.audio = state.audio;
     state.pal = readPalette();
     state.tide = new LiquidTide(opts.tide, opts.tideCanvas);
-    state.drops = new FrameDroplets(opts.bar, opts.dropsCanvas);
+    if (opts.dropsHost) {
+      state.drops = new GlassDroplets(opts.bar, opts.dropsHost);
+    }
 
     if (window.ResizeObserver) {
       state.ro = new ResizeObserver(() => {
         if (state.tide) state.tide.resize();
-        if (state.drops) state.drops.resize();
       });
       state.ro.observe(opts.bar);
       state.ro.observe(opts.tide);
     } else {
       window.addEventListener('resize', () => {
         if (state.tide) state.tide.resize();
-        if (state.drops) state.drops.resize();
       });
     }
-
-    opts.bar.addEventListener('pointermove', (e) => {
-      const r = opts.bar.getBoundingClientRect();
-      if (state.drops) state.drops.setPointer(e.clientX - r.left, e.clientY - r.top);
-    }, { passive: true });
-    opts.bar.addEventListener('pointerleave', () => {
-      if (state.drops) state.drops.clearPointer();
-    }, { passive: true });
 
     opts.tide.addEventListener('pointerenter', () => {
       if (state.tide) state.tide.hovering = true;
@@ -809,7 +716,6 @@
     const { prog, buf, playing } = getProgress();
     state.tide.update(1 / 60, prog, buf, playing, 0);
     state.tide.draw(state.pal, playing, 0);
-    state.drops.draw(state.pal);
     state.raf = requestAnimationFrame(frame);
   }
 
@@ -825,21 +731,19 @@
     splash(normX, impulse) {
       if (state.tide) state.tide.splash(normX, impulse);
     },
-    pulseDrops(str) {
-      if (state.drops) state.drops.pulse(str);
+    pulseDrops() {
+      if (state.drops) state.drops.pulse();
     },
     resize() {
       if (state.tide) state.tide.resize();
-      if (state.drops) state.drops.resize();
     },
     stats() {
       return {
         inited: state.inited,
         tideW: state.tide ? state.tide.cv.width : 0,
         tideH: state.tide ? state.tide.cv.height : 0,
-        dropsW: state.drops ? state.drops.cv.width : 0,
-        dropsH: state.drops ? state.drops.cv.height : 0,
-        dropCount: state.drops ? state.drops.drops.length : 0,
+        dropCount: state.drops ? state.drops.nodes.length : 0,
+        dropFilter: !!document.getElementById('dropLens'),
         audioEnergy: +meter.energy.toFixed(3),
         audioFailed: meter.failed,
       };

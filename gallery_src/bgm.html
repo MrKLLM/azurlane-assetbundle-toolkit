@@ -684,7 +684,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
 </div>
 
 <div class="bar" id="bar">
-  <canvas class="bar-drops" id="barDrops" aria-hidden="true"></canvas>
+  <div class="bar-drops" id="barDrops" aria-hidden="true"></div>
   <div class="seekrow">
     <span class="tm" id="t0">0:00</span>
     <div class="tide" id="tide" aria-label="播放进度">
@@ -921,7 +921,7 @@ async function boot(){
     syncSegThumb(th);};
   /* 播放器冰海琉璃：挂载单盒真实边缘折射 + 液态水物理条 + 边框光学水珠 */
   if(window.BgmLiquid){
-    BgmLiquid.init({bar:$('bar'), dropsCanvas:$('barDrops'), tide:$('tide'), tideCanvas:$('tideCv'), audio:A});
+    BgmLiquid.init({bar:$('bar'), dropsHost:$('barDrops'), tide:$('tide'), tideCanvas:$('tideCv'), audio:A});
     BgmLiquid.setKnownDuration(knownDur);
   }
   if(window.LiquidGlass&&LiquidGlass.on){

@@ -125,13 +125,13 @@ body.chart{
 }
 body.chart .amb{display:none!important}
 
-/* ── 背景层：掀开旧版 90% 灰幕，让壁纸与水波通透呈现 ─────────────────── */
+/* ── 背景层：现代极简深海星夜底图，通透衬托冰海琉璃与水波 ─────────────── */
 .chartbg{
   position:fixed;inset:-10px;z-index:0;pointer-events:none;
   background:url('bgm_chart_bg.webp') center/cover no-repeat var(--ch-deep);
-  opacity:.58;filter:brightness(.72) saturate(1.12);transform:scale(1.03);
+  opacity:.72;filter:brightness(.88) saturate(1.08);transform:scale(1.02);
   transition:opacity .45s var(--ease-ios)}
-html[data-theme=light] .chartbg{opacity:.38;filter:brightness(1.06) saturate(1.05)}
+html[data-theme=light] .chartbg{opacity:.42;filter:brightness(1.38) contrast(.88) saturate(.92)}
 /* 有站用壁纸时淡出默认底图，完全让用户壁纸做主角 */
 html.has-sitebg .chartbg{opacity:0!important}
 
@@ -448,10 +448,66 @@ body.chart .bar.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 body.chart .bar::before,body.chart .bar::after,
 body.chart .bar .hint{display:none!important;content:none!important}
 
-/* 边框光学水珠叠加层：向外延展 14px，让顶边与侧边水珠自然跨骑玻璃边框 */
+/* ── 真光学球面折射贴面微珠：零硬白描边、非对称自然聚落 ─────────────── */
 body.chart .bar .bar-drops{
-  position:absolute;inset:-14px;width:calc(100% + 28px);height:calc(100% + 28px);
-  pointer-events:none;z-index:6}
+  position:absolute;inset:0;pointer-events:none;z-index:6;
+  border-radius:inherit;overflow:hidden}
+body.chart .bar .bar-drops .drop{
+  position:absolute;display:block;border:0;
+  pointer-events:none;
+  /* 核心：真球面凸透镜 SVG 折射扭曲背后玻璃亮边与光影，零硬描边 */
+  backdrop-filter:url(#dropLens) brightness(1.07) contrast(1.12) saturate(1.22);
+  -webkit-backdrop-filter:url(#dropLens) brightness(1.07) contrast(1.12) saturate(1.22);
+  background:
+    radial-gradient(110% 100% at 32% 26%,
+      rgba(255,255,255,.16) 0%,
+      rgba(210,244,255,.04) 48%,
+      rgba(8,36,62,.10) 100%);
+  box-shadow:
+    1px 2px 3px rgba(0,18,38,.28),
+    inset -1px -1.5px 2px rgba(210,248,255,.32),
+    inset 0.5px 0.8px 1px rgba(255,255,255,.22);
+  transform-origin:50% 25%;
+  will-change:transform,opacity}
+html[data-theme=light] body.chart .bar .bar-drops .drop{
+  background:
+    radial-gradient(110% 100% at 32% 26%,
+      rgba(255,255,255,.28) 0%,
+      rgba(220,246,255,.06) 50%,
+      rgba(12,66,104,.09) 100%);
+  box-shadow:
+    0.8px 1.8px 2.5px rgba(10,55,90,.18),
+    inset -1px -1.4px 2px rgba(255,255,255,.52),
+    inset 0.5px 0.8px 1px rgba(255,255,255,.42)}
+/* 仅一枚极克制的针尖主高光（绝不画大块死白椭圆） */
+body.chart .bar .bar-drops .drop::after{
+  content:'';position:absolute;top:18%;left:22%;
+  width:2px;height:1.4px;border-radius:50%;
+  background:rgba(255,255,255,.88);
+  transform:rotate(-28deg);
+  filter:blur(.2px)}
+body.chart .bar .bar-drops .drop.is-main::after{width:2.4px;height:1.7px}
+body.chart .bar .bar-drops .drop.is-micro{
+  box-shadow:0.5px 1px 1.5px rgba(0,18,38,.2),inset 0 0 .6px rgba(255,255,255,.32)}
+body.chart .bar .bar-drops .drop.is-micro::after{
+  width:1px;height:1px;top:20%;left:24%;filter:none}
+body.chart .bar .bar-drops .drop.is-wobble{animation:dropWobble .55s cubic-bezier(.22,1,.36,1)}
+body.chart .bar .bar-drops .drop.is-sliding{animation:dropSlide 4.1s cubic-bezier(.42,0,.22,1) forwards}
+@keyframes dropWobble{
+  0%{transform:scale(1,1)}
+  30%{transform:scale(1.12,.9)}
+  60%{transform:scale(.95,1.06)}
+  100%{transform:scale(1,1)}}
+@keyframes dropSlide{
+  0%{transform:translateY(0) scale(1,1);opacity:1}
+  18%{transform:translateY(2px) scale(.94,1.1);opacity:1}
+  62%{transform:translateY(14px) scale(.9,1.14);opacity:.78}
+  78%{transform:translateY(16px) scale(.85,.95);opacity:0}
+  86%{transform:translateY(0) scale(.28,.28);opacity:0}
+  100%{transform:translateY(0) scale(1,1);opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  body.chart .bar .bar-drops .drop.is-wobble,
+  body.chart .bar .bar-drops .drop.is-sliding{animation:none}}
 
 /* 拟真液态水玻璃细管进度条 */
 body.chart .bar .seekrow{
