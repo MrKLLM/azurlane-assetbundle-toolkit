@@ -703,9 +703,12 @@ def t_derive_words():
             ok = up.st_derive({'derive'})
         finally:
             up.run = old
-        ck('台词表重建成功 ⇒ 继续建索引并跑到部署检查',
-           ok is True and r.hit('build_skin_words') and r.hit('build_gallery_index')
-           and r.hit('deploy_gallery'), str(up.RESULTS['derive']))
+        ck('台词表重建成功 ⇒ 继续刷新 l2d交互表并建索引跑到部署检查',
+           ok is True and r.hit('build_skin_words') and r.hit('52_publish_ship_l2d')
+           and r.hit('build_gallery_index') and r.hit('deploy_gallery'), str(up.RESULTS['derive']))
+        ck('52_publish_ship_l2d 已登记进 CFG_PUBLISH',
+           any('52_publish_ship_l2d.py' in p for p, _ in up.CFG_PUBLISH),
+           str([p for p, _ in up.CFG_PUBLISH]))
     tmp_work(body)
 
 

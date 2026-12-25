@@ -13886,3 +13886,20 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **验证**：新增 `scripts/diag/l2d_drag_longpress_probe.py` 实测 `qianwei_2`（下拉 200px `val=1` + 原地长按触发 `touch_drag`）、`xinzexi_3`（`type=3` 长按 1.2s + `type=2` 多动作列表）、`dafeng_6`（1s/3s 双段长按）全绿；`#cleanmodal` 默认/110%/宽屏均 `scrollWidth == clientWidth`；`bgm_page_probe.py`（桌面）、`bg_page_probe.py`、`panel_live_probe.py`、`gallery_motion_probe.py`、`gallery_cat3_probe.py`、`check_inputs.py`、`check_paths.py --strict`、`check_diag_hygiene.py` 全绿；390px `bgm_page_probe` 功能与零溢出全绿（仅 `bgm_shot_row.png` 体积 5.4KB 低于旧 8KB 阈值）。
 **补充（2026-12-25）**：移除 `scripts/panel_page.html` 中旧纸本主题残留的直角内框伪元素 `#bgpick::before`、`#signmodal .sheet::before`、`#cleanmodal .sheet::before`（`border-radius: 0` 与外层 `24px` 圆角描边在四角交错形成双层边框），统一保留单层圆角描边。
 **涉及文件**：`scripts/panel_page.html`、`gallery_src/{theme.css,bgm.html,bgm_chart.css,backgrounds.html,index.html}`、`tools/sharecfg_re/52_publish_ship_l2d.py`、`scripts/diag/l2d_drag_longpress_probe.py`。
+
+---
+
+## §273 `52_publish_ship_l2d.py` 闭环接入更新台与全自动 Live2D 交互指南（2026-12-25）
+
+**问题与根因**：
+1. 核查 `scripts/update_pipeline.py` 发现：静态立绘叠脸/激活态（`compose_paintings_v2.py`）、Spine 14 皮肤背景层（`extract_spine_v2.py`）、CV 变体包与 `.sources.json`（`extract_cv_voice.py`）、音乐库补导（`rebuild_bgm_library.py`）与剧情 CG 分页（`build_gallery_index.py`）均已自动生效；但 `tools/sharecfg_re/52_publish_ship_l2d.py` **未接入 `CFG_PUBLISH` 与 `st_derive`**，且 `st_live2d` 仍注入旧环境变量 `L2D_MOTION_LINEAR=1`（靠 `extract_motions.py` 默认 `POLY_BEZIER=True` 才实际生效，存在配置漂移风险）；`st_derive` 日志还残留旧的 `"4/4"`。
+2. 缺乏按皮肤展示交互方式（拖拽方向/像素距离、长按秒数/分段、待机态限制、部位定位）的自动指引，新皮肤同步后用户无从得知可触发交互。
+
+**修法**：
+1. **`AGENTS.md`**：在 DoD 第 1 步新增「管线突破必须闭环入台（2026-12-25 用户规则）」。
+2. **`tools/sharecfg_re/52_publish_ship_l2d.py`**：补齐 `--check`（只读闸门：行数/映射数/坏串 0/前卫锚点/`tips` 皮肤数）与 `--front-only`（仅刷新 `Output/gallery_v2/l2d_interact.json`）；同步发布官方 `inputs/gamecfg/ship_l2d_tips.json`（71 皮肤）并将 `tips` 并入 `l2d_interact.json` 与 `MANIFEST.json`。
+3. **`scripts/update_pipeline.py`**：`CFG_PUBLISH` 加入 `52_publish_ship_l2d.py`（6 组权威表）；`st_live2d` 显式钉死 `L2D_MOTION_POLY_BEZIER=1` + `L2D_MOTION_EMIT_CONST=1`；`st_derive` 在 `promote_staged('Live2D', ...)` 后自动运行 `52_publish_ship_l2d.py --front-only` 并将 `"4/4"` 改为 `"全同inode"`；`test_pipeline_gating.py` 补断言。
+4. **`gallery_src/index.html`**：在 Live2D 工具栏新增 `指南` 按钮与零 `backdrop-filter` 浮层 `.l2guide`，100% 由官方 `l2d_interact.json`（含 `tips`）+ `HitAreas` + `skin_words` 自动翻译生成（零人工维护，未来新皮肤走完更新台即自动具备），支持悬停卡片高亮画布对应交互区、一键试播、标出全部区与复位姿态。
+
+**验证**：`52_publish_ship_l2d.py --check` / 全量 / `--front-only` 全绿；`check_inputs.py` 2 台账全绿；`test_pipeline_gating.py` 全绿；`l2d_drag_longpress_probe.py`（4 样本：`qianwei_2`/`xinzexi_3`/`dafeng_6`/`lingbo`）12/12 全绿；`gallery_motion_probe.py --page index.html` 全绿；`gallery_cat3_probe.py` 21/21 全绿；`check_paths.py --strict` 0；`check_diag_hygiene.py` PASS。
+**涉及文件**：`AGENTS.md`、`tools/sharecfg_re/52_publish_ship_l2d.py`、`scripts/update_pipeline.py`、`scripts/diag/test_pipeline_gating.py`、`scripts/diag/l2d_drag_longpress_probe.py`、`gallery_src/index.html`、`inputs/gamecfg/MANIFEST.json`。

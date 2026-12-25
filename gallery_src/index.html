@@ -362,6 +362,66 @@ main{flex:1;overflow:auto;padding:16px 16px 22px}
 .l2panel .prow button{flex:none;width:17px;height:17px;font-size:9px;padding:0;background:var(--chip);
   border:1px solid var(--line);color:var(--txt2);border-radius:50%;cursor:pointer;line-height:1;transition:all .16s var(--spring)}
 .l2panel .prow button:hover{color:var(--on-txt);border-color:var(--on-ring)}
+/* Live2D 自动交互指南浮层（零 backdrop-filter，明暗双色高对比） */
+.l2guide{position:absolute;top:52px;right:10px;width:min(320px,calc(100% - 20px));max-height:calc(100% - 122px);
+  display:none;flex-direction:column;background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--sh3);color:var(--txt);z-index:9;overflow:hidden;font-size:12px}
+.l2guide.on{display:flex;animation:slidein .2s cubic-bezier(.2,0,0,1)}
+.l2g-hd{display:flex;align-items:center;gap:6px;padding:10px 12px 8px;border-bottom:1px solid var(--line);flex:none}
+.l2g-hd-t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+.l2g-hd-t b{font-size:13px;font-weight:700;color:var(--txt);line-height:1.25}
+.l2g-hd-t span{font-size:10.5px;color:var(--dim);line-height:1.2}
+.l2g-hbtn{flex:none;background:var(--chip);border:1px solid var(--line);color:var(--txt2);
+  border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.l2g-hbtn:hover{color:var(--txt);border-color:var(--brand)}
+.l2g-hbtn.on{background:var(--on-bg);color:var(--on-txt);border-color:transparent}
+.l2g-close{flex:none;width:24px;height:24px;border-radius:50%;border:0;background:transparent;
+  color:var(--txt2);font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.l2g-close:hover{background:color-mix(in srgb,var(--txt) 9%,transparent);color:var(--txt)}
+.l2g-body{overflow:auto;padding:8px 10px 10px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.l2g-sec{display:flex;flex-direction:column;gap:6px}
+.l2g-sec-t{font-size:10.5px;font-weight:700;color:var(--dim);letter-spacing:.03em;padding:0 2px;
+  display:flex;align-items:center;justify-content:space-between}
+.l2g-fold>summary{cursor:pointer;list-style:none;font-size:10.5px;font-weight:700;color:var(--dim);
+  padding:4px 2px;display:flex;align-items:center;justify-content:space-between;user-select:none}
+.l2g-fold>summary::-webkit-details-marker{display:none}
+.l2g-fold>summary::before{content:'▸ ';margin-right:2px}
+.l2g-fold[open]>summary::before{content:'▾ '}
+.l2g-fold-list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.l2g-item{border:1px solid var(--line);border-radius:11px;padding:8px 9px;background:var(--panel2);
+  display:flex;flex-direction:column;gap:4px;cursor:default;
+  transition:border-color .15s cubic-bezier(.2,0,0,1),background-color .15s cubic-bezier(.2,0,0,1)}
+.l2g-item:hover,.l2g-item:focus-within,.l2g-item.is-hl{border-color:var(--brand);
+  background:color-mix(in srgb,var(--brand) 10%,var(--panel2))}
+.l2g-item.is-inactive{opacity:.76}
+.l2g-top{display:flex;align-items:center;gap:6px;min-width:0}
+.l2g-name{font-size:12px;font-weight:700;color:var(--txt);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.l2g-tag{flex:none;font-size:10px;font-weight:700;padding:1.5px 6px;border-radius:999px;line-height:1.35;white-space:nowrap}
+.l2g-tag.drag{background:rgba(234,88,12,.14);color:#c2410c}
+.l2g-tag.hold{background:rgba(124,58,237,.14);color:#6d28d9}
+.l2g-tag.click{background:rgba(14,116,144,.14);color:#0e7490}
+.l2g-tag.tune{background:color-mix(in srgb,var(--txt) 9%,transparent);color:var(--txt2)}
+[data-theme="dark"] .l2g-tag.drag{background:rgba(251,146,60,.2);color:#fdba74}
+[data-theme="dark"] .l2g-tag.hold{background:rgba(167,139,250,.22);color:#ddd6fe}
+[data-theme="dark"] .l2g-tag.click{background:rgba(56,189,248,.2);color:#bae6fd}
+.l2g-tip{flex:none;font-size:9.5px;font-weight:600;color:var(--dim);padding:1px 5px;border-radius:6px;
+  border:1px solid var(--line);white-space:nowrap}
+.l2g-how{font-size:11.5px;color:var(--txt);line-height:1.45}
+.l2g-sub{font-size:10.5px;color:var(--txt2);line-height:1.4;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.l2g-actrow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px}
+.l2g-meta{font-size:10px;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.l2g-play{flex:none;background:var(--chip);border:1px solid var(--line);color:var(--txt);
+  border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.l2g-play:hover{background:var(--on-bg);color:var(--on-txt);border-color:transparent}
+.l2g-empty{padding:12px 10px;border-radius:11px;border:1px dashed var(--line);color:var(--dim);
+  font-size:11.5px;line-height:1.5;text-align:center}
+.l2g-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);font-size:10.5px;color:var(--dim)}
+.l2g-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;
+  margin-left:4px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:700;line-height:1;
+  background:color-mix(in srgb,var(--txt) 11%,transparent);color:var(--txt2)}
+.l2g-cnt:empty{display:none}
+#l2GuideBtn.on .l2g-cnt{background:rgba(255,255,255,.24);color:inherit}
 .audwrap{padding:16px;overflow:auto;height:100%}
 .audwrap h4{font-size:12px;color:var(--dim);margin-bottom:8px;font-weight:800}
 .aud{display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;font-size:12px}
@@ -493,7 +553,7 @@ main{position:relative;z-index:1}
   .dd-btn:hover,.dd-btn:active,.srcbar button:active,.spine-bar button:active,.vbox button:active,
   .skin:active,.dd-opt:active,.l2panel .prow button:hover,.l2panel .prow button:active{
     transition:none;transform:none}
-  .card,.modal,.talksub.on,.l2panel.on,.view.swap,.modal.fly,.mask.on{animation:none}
+  .card,.modal,.talksub.on,.l2panel.on,.l2guide.on,.view.swap,.modal.fly,.mask.on{animation:none}
   .card .thumb img{opacity:1}          /* 淡入靠 load 事件，这里必须直接可见，否则图永不显示 */
   /* 背景：色块本来就没有动画；水面那层由 JS 看 RM 决定**根本不初始化**，
      所以这里无需再写退化规则（写了也没东西可退）。 */
@@ -1985,7 +2045,7 @@ async function renderLive2D(s, sk){
   viewEl.innerHTML='<div class="note">'+(window.InkLoad?InkLoad.waitHTML('正在加载 Live2D 运行时…'):'正在加载 Live2D 运行时…')+'</div>';
   try{ await loadLive2DRuntime(); }catch(e){ if(my.cancelled||seq!==_l2seq)return; viewEl.innerHTML=`<div class="note">Live2D 运行时加载失败：${e.message}</div>`; return; }
   if(my.cancelled||seq!==_l2seq)return;
-  viewEl.innerHTML='<div id="l2wrap"></div><div class="l2-status" id="l2Status"><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span></div><div class="l2fs-drawer" id="l2FsDrawer"></div><div class="l2panel" id="l2panel"></div><div class="spine-bar" id="l2bar"><span class="pill">Live2D：'+sk.key+'</span><span class="hint">加载中…</span></div>';
+  viewEl.innerHTML='<div id="l2wrap"></div><div class="l2-status" id="l2Status"><span class="pill" id="l2PauseInfo" style="display:none"></span><span class="pill" id="l2Hit">点击角色部位可触发对应动作</span></div><div class="l2fs-drawer" id="l2FsDrawer"></div><div class="l2guide" id="l2guide" role="region" aria-label="交互指南"></div><div class="l2panel" id="l2panel"></div><div class="spine-bar" id="l2bar"><span class="pill">Live2D：'+sk.key+'</span><span class="hint">加载中…</span></div>';
   const wrap=document.getElementById('l2wrap');
   wrap.style.cssText='position:absolute;inset:0';
   try{
@@ -2466,7 +2526,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     const idName=id=>(id&&id.string)||(typeof id==='string'?id:(id&&id.toString())||'?');
     syncSideFlipAvailability(true);
     const bar=document.getElementById('l2bar');
-    bar.innerHTML=`<button id="l2FlipBtn" class="tg" title="翻转左侧边栏打开动作列表">⇄ 动作栏</button><span class="dock-sep"></span><button id="l2Prev" title="上一组动作">‹</button><select id="l2Motion" class="l2-sel-keep"></select><button id="l2Next" title="下一组动作">›</button><button id="l2Demo" class="tg" title="依次自动演示该皮肤的核心语音与触摸动作">演示</button><button id="l2Home" title="回到默认待机态并复位交互状态（快捷键 H）">回默认</button><button id="l2Pause" class="tg">暂停</button><span class="dock-sep"></span><button id="l2LinesBtn" class="tg" data-opt-k="lines" title="开关台词字幕">台词</button><button id="l2Fit">复位</button><button id="l2Full">全屏</button><span class="dock-sep"></span><div class="l2-more-wrap" id="l2MoreWrap"><button type="button" id="l2MoreBtn" title="倍速、重播、调试面板与统计信息">工具 ▾</button><div class="l2-more-pop" id="l2MorePop"><div class="l2-more-row"><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label></div><div class="l2-more-row"><button id="l2Replay">重播</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button></div><div class="l2-more-meta"><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span></div></div></div>`;
+    bar.innerHTML=`<button id="l2FlipBtn" class="tg" title="翻转左侧边栏打开动作列表">⇄ 动作栏</button><span class="dock-sep"></span><button id="l2Prev" title="上一组动作">‹</button><select id="l2Motion" class="l2-sel-keep"></select><button id="l2Next" title="下一组动作">›</button><button id="l2Demo" class="tg" title="依次自动演示该皮肤的核心语音与触摸动作">演示</button><button id="l2GuideBtn" class="tg" title="查看该皮肤自动生成的点击、拖拽与长按交互指南">指南<span class="l2g-cnt" id="l2GuideCnt"></span></button><button id="l2Home" title="回到默认待机态并复位交互状态（快捷键 H）">回默认</button><button id="l2Pause" class="tg">暂停</button><span class="dock-sep"></span><button id="l2LinesBtn" class="tg" data-opt-k="lines" title="开关台词字幕">台词</button><button id="l2Fit">复位</button><button id="l2Full">全屏</button><span class="dock-sep"></span><div class="l2-more-wrap" id="l2MoreWrap"><button type="button" id="l2MoreBtn" title="倍速、重播、调试面板与统计信息">工具 ▾</button><div class="l2-more-pop" id="l2MorePop"><div class="l2-more-row"><label class="spd"><span id="l2SpeedLabel" title="点一下回到 1×">倍速</span><input type="range" id="l2Speed" min="0.1" max="2" step="0.1" value="1"><b id="l2SpeedVal" title="点一下回到 1×">1.0×</b></label></div><div class="l2-more-row"><button id="l2Replay">重播</button><button id="l2AreasBtn" class="tg">判定区</button><button id="l2PanelBtn" class="tg">参数·部件</button></div><div class="l2-more-meta"><span class="pill">${groups.length} 组动作</span><span class="pill" id="l2Voice">语音加载中…</span></div></div></div>`;
     const sel=document.getElementById('l2Motion');
     const hitPill=document.getElementById('l2Hit');
     const moreWrap=document.getElementById('l2MoreWrap');
@@ -2983,11 +3043,11 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
           hi=(Array.isArray(r.range)&&isFinite(+r.range[1]))?Math.min(pMax,+r.range[1]):pMax;
           if(hi<=lo){ lo=pMin; hi=pMax; }
         }
-        dragZones.push({id:r.id, draw:r.draw, dIdx, param:r.param||'', pIdx, lo, hi, defV,
+        dragZones.push({id:r.id, draw:r.draw, dIdx, param:r.param||'', pIdx, lo, hi, defV, sv:isFinite(+r.sv)?+r.sv:defV,
           dir:+(r.dir||0), ox:+(r.ox||0), oy:+(r.oy||0), abs:+(r.abs||0),
           revert:+(r.revert||0), mode:+(r.mode||1),
           type:typ, acts, act:acts[0]||'', alist, time:isFinite(+r.time)?+r.time:0,
-          num:r.num, last:+(r.last||0), reset:+(r.reset||0),
+          num:r.num, last:+(r.last||0), reset:+(r.reset||0), tip:r.tip||'',
           delta:isFinite(+r.delta)?+r.delta:null, active:r.active||null, _actIdx:0, _listIdx:0});
         const tx=new PIXI.Text('',{fontSize:11,fill:0xff8a65,stroke:0x0a0d18,strokeThickness:3});
         tx.visible=false; app.stage.addChild(tx); dragTs.push(tx);
@@ -3038,29 +3098,61 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       if(bestDIdx<0) return [];
       return dragZones.filter(z=>z.dIdx===bestDIdx&&zoneActiveNow(z));
     };
+    let guideHover=null; // {kind:'drag', dIdx, draw} | {kind:'hit', name}
+    const hoverTx=new PIXI.Text('',{fontSize:11,fill:0xffffff,stroke:0x0a0d18,strokeThickness:3.5});
+    hoverTx.visible=false; app.stage.addChild(hoverTx);
     const drawAreas=()=>{ areaG.clear();
-      hitAreas.forEach((ha,i)=>{ const g=geomOf(ha), tx=areaTs[i];
-        if(!g){ tx.visible=false; return; }
-        const pts=ptsOf(g), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
-        const col=AREA_COL[(ha.name||'').toLowerCase().replace(/^touch_/,'')]||0xba68c8;
-        areaG.lineStyle(1.5,col,0.9).beginFill(col,0.07).drawPolygon(flat).endFill();
-        const r=rectOf(pts);
-        if(!inView(r)){ tx.visible=false; return; }
-        tx.text=ha.name; tx.style.fill=col; tx.visible=true;
-        tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-72)),
-                        r.y0-15>=2 ? r.y0-15 : r.y1+3); });
-      dragZones.forEach((dz,i)=>{ const g=geomOf({idx:dz.dIdx}), tx=dragTs[i];
-        if(!tx) return;
-        if(!g||!zoneActiveNow(dz)){ tx.visible=false; return; }
-        const pts=ptsOf(g), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
-        const col=dz.type===3?0xffb74d:0xff7043;
-        areaG.lineStyle(2,col,0.95).beginFill(col,0.08).drawPolygon(flat).endFill();
-        const r=rectOf(pts);
-        if(!inView(r)){ tx.visible=false; return; }
-        const tag=dz.type===3?'⏱ ':((dz.type===1)?'⇄⏱ ':'⇄ ');
-        tx.text=tag+dz.draw; tx.style.fill=col; tx.visible=true;
-        tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-96)),
-                        r.y1+3<=wrap.clientHeight-16 ? r.y1+3 : Math.max(2,r.y0-15)); }); };
+      if(areaViz){
+        hitAreas.forEach((ha,i)=>{ const g=geomOf(ha), tx=areaTs[i];
+          if(!g){ tx.visible=false; return; }
+          const pts=ptsOf(g), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
+          const col=AREA_COL[(ha.name||'').toLowerCase().replace(/^touch_/,'')]||0xba68c8;
+          areaG.lineStyle(1.5,col,0.9).beginFill(col,0.07).drawPolygon(flat).endFill();
+          const r=rectOf(pts);
+          if(!inView(r)){ tx.visible=false; return; }
+          tx.text=ha.name; tx.style.fill=col; tx.visible=true;
+          tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-72)),
+                          r.y0-15>=2 ? r.y0-15 : r.y1+3); });
+        dragZones.forEach((dz,i)=>{ const g=geomOf({idx:dz.dIdx}), tx=dragTs[i];
+          if(!tx) return;
+          if(!g||!zoneActiveNow(dz)){ tx.visible=false; return; }
+          const pts=ptsOf(g), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
+          const col=dz.type===3?0xffb74d:0xff7043;
+          areaG.lineStyle(2,col,0.95).beginFill(col,0.08).drawPolygon(flat).endFill();
+          const r=rectOf(pts);
+          if(!inView(r)){ tx.visible=false; return; }
+          const tag=dz.type===3?'⏱ ':((dz.type===1)?'⇄⏱ ':'⇄ ');
+          tx.text=tag+dz.draw; tx.style.fill=col; tx.visible=true;
+          tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-96)),
+                          r.y1+3<=wrap.clientHeight-16 ? r.y1+3 : Math.max(2,r.y0-15)); });
+      } else {
+        areaTs.forEach(t=>t.visible=false);
+        dragTs.forEach(t=>t.visible=false);
+      }
+      if(guideHover){
+        let hg=null, hlabel='';
+        if(guideHover.kind==='drag'){
+          hg=geomOf({idx:guideHover.dIdx});
+          hlabel=guideHover.label||guideHover.draw;
+        }else if(guideHover.kind==='hit'){
+          const ha=hitAreas.find(x=>x.name===guideHover.name);
+          if(ha) hg=geomOf(ha);
+          hlabel=guideHover.label||guideHover.name;
+        }
+        if(hg){
+          const pts=ptsOf(hg), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
+          areaG.lineStyle(3,0x38bdf8,1).beginFill(0x38bdf8,0.22).drawPolygon(flat).endFill();
+          const r=rectOf(pts);
+          if(inView(r)){
+            hoverTx.text=hlabel; hoverTx.style.fill=0xe0f2fe; hoverTx.visible=true;
+            hoverTx.position.set(Math.max(4,Math.min(r.x0,wrap.clientWidth-120)),
+                                 r.y0-18>=4 ? r.y0-18 : Math.min(wrap.clientHeight-20,r.y1+4));
+          } else { hoverTx.visible=false; }
+        } else { hoverTx.visible=false; }
+      } else {
+        hoverTx.visible=false;
+      }
+    };
     /* 「此刻画得出标签」的清单——与 drawAreas 走同一组判据，探针不许自己复算（§27 同源规则）。
        注意它与 __L2_HITUSE 的分工：USE=可点清单（退化框已被 geomOf 挡掉），
        SHOW=USE 里此刻与视口相交的那批，多边形按 USE 画、标签按 SHOW 画。 */
@@ -3069,17 +3161,206 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     let areaViz=false;
     document.getElementById('l2AreasBtn').onclick=()=>{ areaViz=!areaViz;
       document.getElementById('l2AreasBtn').classList.toggle('on',areaViz);
-      areaG.visible=areaViz;
-      if(!areaViz){ areaTs.forEach(t=>t.visible=false); dragTs.forEach(t=>t.visible=false); }
+      areaG.visible=areaViz||!!guideHover;
+      if(!areaViz&&!guideHover){ areaG.clear(); areaTs.forEach(t=>t.visible=false); dragTs.forEach(t=>t.visible=false); hoverTx.visible=false; }
       else drawAreas();
+      const gaBtn=document.getElementById('l2gAllBtn'); if(gaBtn) gaBtn.classList.toggle('on',areaViz);
       syncMoreBadge(); };
-    app.ticker.add(()=>{ if(areaViz) drawAreas(); });
+    app.ticker.add(()=>{ if(areaViz||guideHover) drawAreas(); });
+    /* ---------- 全自动交互指南（由官方 ship_l2d / ship_l2d_tips / HitAreas 派生，零人工维护） ---------- */
+    const guideEl=document.getElementById('l2guide');
+    const guideBtn=document.getElementById('l2GuideBtn');
+    const guideCnt=document.getElementById('l2GuideCnt');
+    let lastTipsMap={};
+    const escHtml=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const TIP_CN={l2dui:'官方提示·拖拽',l2dui_2:'官方提示·滑动',l2dui_3:'官方提示·长按',l2dui_5:'官方提示·点击',l2dui_6:'官方提示·互动'};
+    const drawLabelCn=name=>{
+      const s=String(name||'');
+      if(/^touch_?head$/i.test(s)) return '头部';
+      if(/^touch_?body$/i.test(s)) return '身体';
+      if(/^touch_?special$/i.test(s)) return '特殊部位';
+      if(/^TouchDrag$/i.test(s)) return '主拖拽区';
+      const md=s.match(/^TouchDrag(\d+)$/i); if(md) return `交互点 ${md[1]}`;
+      const mi=s.match(/^TouchIdle(\d+)$/i); if(mi) return `待机交互点 ${mi[1]}`;
+      const mp=s.match(/^ParamDrag(.*)$/i); if(mp) return `微调区${mp[1]?' '+mp[1]:''}`;
+      return s;
+    };
+    const actCnShort=a=>{
+      const resolved=resolveAct(a)||a;
+      const cn=cnOf(resolved);
+      return cn?`${cn}（${resolved}）`:resolved;
+    };
+    const describeDragRule=dz=>{
+      const ax=Math.abs(dz.ox)>1e-4, ay=Math.abs(dz.oy)>1e-4;
+      let dirText='拖动';
+      if(ay&&!ax) dirText=dz.dir===2?'向下拖动':(dz.dir===1?'向上拖动':'上下拖动');
+      else if(ax&&!ay) dirText=dz.dir===1?'向右拖动':(dz.dir===2?'向左拖动':'左右拖动');
+      else if(ax&&ay) dirText='斜向拖动';
+      const tgt=(typeof dz.num==='number')?dz.num:(Array.isArray(dz.num)&&typeof dz.num[0]==='number'?dz.num[0]:dz.hi);
+      const baseOff=(ay&&!ax)?Math.abs(dz.oy):(ax&&!ay?Math.abs(dz.ox):Math.max(Math.abs(dz.ox),Math.abs(dz.oy)));
+      const px=Math.round(baseOff*Math.max(0.1,Math.abs((tgt!=null?tgt:dz.hi)-(dz.sv||0))));
+      const pxTxt=(px>=20&&px<=1200)?`约 ${px}px`:'';
+      const validActs=(Array.isArray(dz.acts)?dz.acts:[]).map(resolveAct).filter(Boolean);
+      const validList=(Array.isArray(dz.alist)?dz.alist:[]).filter(x=>x&&resolveAct(x.act));
+      const previewAct=validList.length?resolveAct(validList[0].act):(validActs[0]||null);
+      const holdRes=dz.revert<0?'松手保持':'松手回弹';
+      let kind='tune', kindLabel='拖动微调', how='', outcome='';
+      if(dz.type===3){
+        kind='hold'; kindLabel='长按';
+        if(validList.length){
+          how='长按分段：'+validList.map(x=>`${+x.time.toFixed(1)}s`).join(' → ');
+          outcome=validList.map(x=>`${+x.time.toFixed(1)}s → ${actCnShort(x.act)}`).join('；');
+        }else{
+          how=`按住约 ${(dz.time||0.8).toFixed(1)}s`+(dz.last===1?' 后松手':'');
+          outcome=validActs.length?`触发 ${validActs.map(actCnShort).join(' / ')}`:'切换特殊状态';
+        }
+      }else if(dz.type===1){
+        kind='drag'; kindLabel='拖拽 / 长按';
+        how=`${dirText}${pxTxt?' '+pxTxt:''}，或原地长按`+(dz.time>0?`（达标保持 ${+dz.time.toFixed(1)}s）`:'');
+        outcome=(validActs.length?`触发 ${validActs.map(actCnShort).join(' / ')}`:'改变姿态参数')+` · ${holdRes}`;
+      }else if([2,4,6,9,11,16].includes(dz.type)||(!ax&&!ay&&validActs.length)){
+        kind='click'; kindLabel='点按';
+        how=validActs.length>1?`连续轻点（轮换 ${validActs.length} 个动作）`:'轻点该部位';
+        outcome=validActs.length?`触发 ${validActs.map(actCnShort).join(' / ')}`:'触发互动';
+      }else if(dz.type===8){
+        kind='click'; kindLabel='点按切档';
+        how='每次按下切换一档状态';
+        outcome=dz.param?`调整 ${dz.param}`:'切换部位状态';
+      }else{
+        how=`${dirText}${pxTxt?' '+pxTxt:''}实时微调（${holdRes}）`;
+        outcome=dz.param?`联动参数 ${dz.param}`:'姿态实时跟随';
+      }
+      const idleReq=(dz.active&&Array.isArray(dz.active.idle)&&dz.active.idle.length)?`待机态 ${dz.active.idle.join('/')}`:'';
+      const tipCode=dz.tip||lastTipsMap[dz.draw]||'';
+      return {kind,kindLabel,how,outcome,previewAct,idleReq,tipCode,activeNow:zoneActiveNow(dz),draw:dz.draw,dIdx:dz.dIdx};
+    };
+    const buildGuideGroups=()=>{
+      const byDraw=new Map();
+      for(const dz of dragZones){
+        const k=dz.draw;
+        if(!byDraw.has(k)) byDraw.set(k,[]);
+        byDraw.get(k).push(dz);
+      }
+      const special=[], tune=[];
+      byDraw.forEach((arr, draw)=>{
+        const descs=arr.map(describeDragRule);
+        const primary=descs.find(d=>d.kind!=='tune')||descs[0];
+        const hasAct=descs.some(d=>d.kind!=='tune'||!!d.tipCode);
+        const merged={
+          draw, dIdx:arr[0].dIdx, label:drawLabelCn(draw),
+          kind:primary.kind, kindLabel:primary.kindLabel,
+          how:primary.how,
+          outcome:Array.from(new Set(descs.map(d=>d.outcome).filter(Boolean))).slice(0,2).join('；'),
+          previewAct:descs.map(d=>d.previewAct).find(Boolean)||null,
+          idleReq:descs.map(d=>d.idleReq).find(Boolean)||'',
+          tipCode:descs.map(d=>d.tipCode).find(Boolean)||'',
+          activeNow:descs.some(d=>d.activeNow),
+          multi:arr.length>1?arr.length:0
+        };
+        if(hasAct) special.push(merged); else tune.push(merged);
+      });
+      const order={drag:0,hold:1,click:2,tune:3};
+      special.sort((a,b)=>(order[a.kind]??9)-(order[b.kind]??9)||a.draw.localeCompare(b.draw,'en',{numeric:true}));
+      const basic=hitAreas.map(ha=>{
+        const resolved=resolveAct(ha.name)||null;
+        return {name:ha.name, label:drawLabelCn(ha.name), previewAct:resolved,
+          how:'轻点该部位', outcome:resolved?`触发 ${actCnShort(resolved)}`:'基础互动区域'};
+      });
+      return {special, tune, basic};
+    };
+    const renderGuideCard=it=>`<div class="l2g-item${it.activeNow===false?' is-inactive':''}" data-gkind="drag" data-didx="${it.dIdx}" data-draw="${escHtml(it.draw)}" data-label="${escHtml(it.label+' · '+it.draw)}" tabindex="0">`
+      +`<div class="l2g-top"><span class="l2g-name" title="${escHtml(it.draw)}">${escHtml(it.label)}${it.label!==it.draw?` <small style="color:var(--dim);font-weight:500">${escHtml(it.draw)}</small>`:''}</span>`
+      +`<span class="l2g-tag ${it.kind}">${escHtml(it.kindLabel)}</span></div>`
+      +`<div class="l2g-how">${escHtml(it.how)}</div>`
+      +`<div class="l2g-sub">${escHtml(it.outcome)}${it.tipCode?`<span class="l2g-tip">${escHtml(TIP_CN[it.tipCode]||'官方提示')}</span>`:''}${it.idleReq?`<span class="l2g-tip">${escHtml(it.idleReq)}</span>`:''}</div>`
+      +`<div class="l2g-actrow"><span class="l2g-meta">${it.multi?`同区联动 ${it.multi} 条规则 · `:''}${it.activeNow===false?'当前待机态未激活':'悬停可高亮位置'}</span>`
+      +(it.previewAct?`<button type="button" class="l2g-play" data-gplay="${escHtml(it.previewAct)}">试播</button>`:'')
+      +`</div></div>`;
+    const renderBasicCard=it=>`<div class="l2g-item" data-gkind="hit" data-hit="${escHtml(it.name)}" data-label="${escHtml(it.label+' · '+it.name)}" tabindex="0">`
+      +`<div class="l2g-top"><span class="l2g-name">${escHtml(it.label)} <small style="color:var(--dim);font-weight:500">${escHtml(it.name)}</small></span>`
+      +`<span class="l2g-tag click">点按</span></div>`
+      +`<div class="l2g-sub">${escHtml(it.outcome)}</div>`
+      +(it.previewAct?`<div class="l2g-actrow"><span class="l2g-meta">悬停可高亮位置</span><button type="button" class="l2g-play" data-gplay="${escHtml(it.previewAct)}">试播</button></div>`:'')
+      +`</div>`;
+    const renderGuide=()=>{
+      const {special, tune, basic}=buildGuideGroups();
+      if(guideCnt) guideCnt.textContent=special.length?String(special.length):(tune.length?String(tune.length):'');
+      if(!guideEl) return;
+      const bodyParts=[];
+      if(special.length){
+        bodyParts.push(`<div class="l2g-sec"><div class="l2g-sec-t"><span>专属拖拽 / 长按 / 点按</span><span>${special.length} 项</span></div>${special.map(renderGuideCard).join('')}</div>`);
+      }else{
+        bodyParts.push(`<div class="l2g-empty">该皮肤无额外专属拖拽/长按配置，可点击下方基础判定区互动。</div>`);
+      }
+      if(tune.length){
+        const openAttr=tune.length<=3?' open':'';
+        bodyParts.push(`<details class="l2g-fold"${openAttr}><summary>部位拖拽微调（${tune.length} 项）</summary><div class="l2g-fold-list">${tune.map(renderGuideCard).join('')}</div></details>`);
+      }
+      if(basic.length){
+        bodyParts.push(`<div class="l2g-sec"><div class="l2g-sec-t"><span>基础点击判定区</span><span>${basic.length} 项</span></div>${basic.map(renderBasicCard).join('')}</div>`);
+      }
+      guideEl.innerHTML=`<div class="l2g-hd"><div class="l2g-hd-t"><b>交互指南</b><span>自动读取官方配置 · 新皮肤自动生成</span></div>`
+        +`<button type="button" class="l2g-hbtn${areaViz?' on':''}" id="l2gAllBtn">标出全部区</button>`
+        +`<button type="button" class="l2g-close" id="l2gCloseBtn" title="关闭指南" aria-label="关闭指南">×</button></div>`
+        +`<div class="l2g-body">${bodyParts.join('')}</div>`
+        +`<div class="l2g-foot"><span>快捷键 H 一键复位</span><button type="button" class="l2g-hbtn" id="l2gResetBtn">复位姿态</button></div>`;
+      const allBtn=document.getElementById('l2gAllBtn');
+      if(allBtn) allBtn.onclick=()=>document.getElementById('l2AreasBtn').click();
+      const clsBtn=document.getElementById('l2gCloseBtn');
+      if(clsBtn) clsBtn.onclick=()=>{ guideEl.classList.remove('on'); if(guideBtn) guideBtn.classList.remove('on'); setGuideHover(null); };
+      const rstBtn=document.getElementById('l2gResetBtn');
+      if(rstBtn) rstBtn.onclick=()=>document.getElementById('l2Home').click();
+      guideEl.querySelectorAll('[data-gplay]').forEach(btn=>{
+        btn.onclick=e=>{ e.stopPropagation(); const g=btn.dataset.gplay; if(g&&play(g)){ sel.value=g; showHitToast(`指南试播 → ${g}`, false); } };
+      });
+      guideEl.querySelectorAll('.l2g-item').forEach(card=>{
+        const onEnter=()=>{
+          if(card.dataset.gkind==='drag') setGuideHover({kind:'drag', dIdx:+card.dataset.didx, draw:card.dataset.draw, label:card.dataset.label});
+          else setGuideHover({kind:'hit', name:card.dataset.hit, label:card.dataset.label});
+        };
+        const onLeave=()=>setGuideHover(null);
+        card.addEventListener('pointerenter', onEnter);
+        card.addEventListener('pointerleave', onLeave);
+        card.addEventListener('focusin', onEnter);
+        card.addEventListener('focusout', onLeave);
+      });
+    };
+    const setGuideHover=h=>{
+      guideHover=h;
+      areaG.visible=areaViz||!!guideHover;
+      if(areaViz||guideHover) drawAreas();
+      else { areaG.clear(); areaTs.forEach(t=>t.visible=false); dragTs.forEach(t=>t.visible=false); hoverTx.visible=false; }
+    };
+    if(guideBtn&&guideEl){
+      guideBtn.onclick=()=>{
+        const on=guideEl.classList.toggle('on');
+        guideBtn.classList.toggle('on',on);
+        if(on){
+          const pn=document.getElementById('l2panel');
+          if(pn&&pn.classList.contains('on')){ pn.classList.remove('on'); const pb=document.getElementById('l2PanelBtn'); if(pb) pb.classList.remove('on'); syncMoreBadge(); }
+          renderGuide();
+        } else {
+          setGuideHover(null);
+        }
+      };
+    }
+    window.__L2_GUIDE_SUMMARY=()=>{
+      const {special, tune, basic}=buildGuideGroups();
+      return {
+        open:!!(guideEl&&guideEl.classList.contains('on')),
+        badge:guideCnt?guideCnt.textContent:'',
+        specialCount:special.length, tuneCount:tune.length, basicCount:basic.length,
+        hoverActive:!!guideHover,
+        special, tune, basic
+      };
+    };
     /* ---------- 参数/部件检查器（l2d.su 同款）：手调参数=变相表情，部件透明度=换装调试 ---------- */
     let panelBuilt=false;
     document.getElementById('l2PanelBtn').onclick=()=>{ const pn=document.getElementById('l2panel');
       const on=pn.classList.toggle('on'); document.getElementById('l2PanelBtn').classList.toggle('on',on); syncMoreBadge();
       if(on&&!panelBuilt){ panelBuilt=true;
-        try{ buildL2Panel(pn); }catch(e){ pn.innerHTML='<div style="padding:10px;color:#f66">面板构建失败：'+(e.message||e)+'</div>'; } } };
+        try{ buildL2Panel(pn); }catch(e){ pn.innerHTML='<div style="padding:10px;color:#f66">面板构建失败：'+(e.message||e)+'</div>'; } }
+      if(on&&guideEl&&guideEl.classList.contains('on')){ guideEl.classList.remove('on'); if(guideBtn) guideBtn.classList.remove('on'); setGuideHover(null); } };
     const buildL2Panel=(pn)=>{
       const pids=core._parameterIds||[], cids=core._partIds||[];   // 实测 wrapper 的自有数组（元素即名字符串）
       pn.innerHTML='<div class="pf"><input type="text" placeholder="过滤名称，如 cheek / hong / 脸红拼音…"></div>';
@@ -3299,7 +3580,7 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     window.addEventListener('blur',onCancel);
     window.addEventListener('pointermove',onMove);
     window.addEventListener('pointerup',onUp);
-    my.off=()=>{ if(demoStop) demoStop(false); sideSyncActive=null;
+    my.off=()=>{ if(demoStop) demoStop(false); sideSyncActive=null; guideHover=null;
       document.removeEventListener('fullscreenchange', onFsChange);
       document.removeEventListener('click', onDocClickClose);
       if(_hitTimer){ clearTimeout(_hitTimer); _hitTimer=null; }
@@ -3322,7 +3603,13 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
        表现成「第一个动作没声音，之后才有」。表是本地小文件，通常几毫秒就到。
        台词正文要一起等：只等到语音表会出现「有声没字幕」的第一下。 */
     Promise.all([loadVoiceMap(), loadWords(), loadL2Interact()]).then(([,,intData])=>{ if(my.cancelled||seq!==_l2seq) return;
-      try{ syncDragZones(intData); if(areaViz) drawAreas(); }catch(e){}
+      try{
+        const mn=String(model).split('/').pop();
+        lastTipsMap=(intData&&intData.tips&&(intData.tips[mn]||intData.tips[model]))||{};
+        syncDragZones(intData);
+        renderGuide();
+        if(areaViz||guideHover) drawAreas();
+      }catch(e){}
       if(!played.size && !(mm.state&&mm.state.currentGroup)) play(def); });
     /* 循环与「播完回 idle」全部交给运行时（见上方补丁 ①②），前端不再挂任何定时器 */
   }catch(e){ if(my.cancelled||seq!==_l2seq)return;

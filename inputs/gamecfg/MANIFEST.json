@@ -181,6 +181,19 @@
    "coverage": "4246 行 / 140 皮肤；映射本地 Live2D 135 模型 / 3853 条含 drawable 规则"
   },
   {
+   "path": "ship_l2d_tips.json",
+   "bytes": 164276,
+   "sha256": "6e935b032e3e82b02c26fc373d2d77966fcce264ad2b3da64e0bd7a6aeaaf8a9",
+   "rows": 71,
+   "role": "官方 Live2D 部位交互提示图标表（tips_icon/tips_offset/tips_scale）",
+   "consumers": [
+    "gallery_src/index.html (via Output/gallery_v2/l2d_interact.json)"
+   ],
+   "source": ".diag/sharecfg_re/lua_json/ship_l2d_tips.json",
+   "produced_by": "tools/sharecfg_re/52_publish_ship_l2d.py",
+   "coverage": "71 皮肤；映射本地 Live2D 71 模型"
+  },
+  {
    "path": "ship_skin_template.json",
    "bytes": 3515194,
    "sha256": "4ae6de0c9f391486bbe0af7c7eca27318c64e6de1b5d28bdc202c79cbbd1a989",

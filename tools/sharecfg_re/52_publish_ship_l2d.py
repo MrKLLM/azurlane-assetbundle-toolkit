@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""52_publish_ship_l2d.py — 发布官方 `ship_l2d` 交互表并生成前端索引 `l2d_interact.json`。
+"""52_publish_ship_l2d.py — 发布官方 `ship_l2d` / `ship_l2d_tips` 交互表并生成前端索引 `l2d_interact.json`。
 
-来源：`.diag/sharecfg_re/lua_json/ship_l2d.json`（4,246 行 / 140 皮肤，LuaJIT 2.1 VM 完整解码）。
+来源：
+  - `.diag/sharecfg_re/lua_json/ship_l2d.json`（4,246 行 / 140 皮肤，LuaJIT 2.1 VM 完整解码）
+  - `.diag/sharecfg_re/lua_json/ship_l2d_tips.json`（71 皮肤官方交互图标提示）
 产物：
-  1. `inputs/gamecfg/ship_l2d.json`（去表头 `__name`、按 id 排序）+ 更新 `inputs/gamecfg/MANIFEST.json`
-  2. `Output/gallery_v2/l2d_interact.json`（映射到 `Output/Live2D/` 存在的 136 个模型，供画廊双交互直读）
+  1. `inputs/gamecfg/ship_l2d.json`（去表头 `__name`、按 id 排序）+ `inputs/gamecfg/ship_l2d_tips.json`（若源表在位）
+  2. 更新 `inputs/gamecfg/MANIFEST.json`
+  3. `Output/gallery_v2/l2d_interact.json`（映射到 `Output/Live2D/` 存在的模型，含规则与官方 `tips` 提示图标）
 
 用法:
-  py -3 tools/sharecfg_re/52_publish_ship_l2d.py
+  py -3 tools/sharecfg_re/52_publish_ship_l2d.py              # 闸门通过后写 inputs/gamecfg 与前端索引
+  py -3 tools/sharecfg_re/52_publish_ship_l2d.py --check      # 只读闸门断言，不写任何文件
+  py -3 tools/sharecfg_re/52_publish_ship_l2d.py --front-only # 仅刷新 Output/gallery_v2/l2d_interact.json
 """
+import argparse
 import collections
 import datetime as dt
 import hashlib
 import json
 import os
+import re
 import sys
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -23,31 +30,44 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import paths as P  # noqa: E402
 import skin_table  # noqa: E402
 
-SRC = os.path.join(P.ROOT, '.diag', 'sharecfg_re', 'lua_json', 'ship_l2d.json')
+SRC_L2D = os.path.join(P.ROOT, '.diag', 'sharecfg_re', 'lua_json', 'ship_l2d.json')
+SRC_TIPS = os.path.join(P.ROOT, '.diag', 'sharecfg_re', 'lua_json', 'ship_l2d_tips.json')
 DST_CFG = os.path.join(P.ROOT, 'inputs', 'gamecfg', 'ship_l2d.json')
+DST_TIPS = os.path.join(P.ROOT, 'inputs', 'gamecfg', 'ship_l2d_tips.json')
 MANIFEST = os.path.join(P.ROOT, 'inputs', 'gamecfg', 'MANIFEST.json')
 DST_FRONT = os.path.join(P.GALLERY_OUT, 'l2d_interact.json')
+
+BAD_LIST_STR_RE = re.compile(r"^\s*\[['\"]")
 
 
 def sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def main():
-    if not os.path.isfile(SRC):
-        raise SystemExit(f'缺源表: {SRC}（先跑 tools/sharecfg_re/41_export_lua_tables.py --only ship_l2d）')
-    raw = json.load(open(SRC, encoding='utf-8'))
-    rows = [v for v in raw.values() if isinstance(v, dict) and '__name' not in v and v.get('id') is not None]
+def _clean_rows(raw):
+    rows = [v for v in (raw or {}).values() if isinstance(v, dict) and '__name' not in v and v.get('id') is not None]
     rows.sort(key=lambda r: int(r['id']))
+    return rows
 
-    # 1. 发布权威表 inputs/gamecfg/ship_l2d.json
-    out_cfg = {str(r['id']): r for r in rows}
-    cfg_bytes = json.dumps(out_cfg, ensure_ascii=False, indent=1, sort_keys=True).encode('utf-8')
-    os.makedirs(os.path.dirname(DST_CFG), exist_ok=True)
-    with open(DST_CFG, 'wb') as f:
-        f.write(cfg_bytes)
 
-    # 2. 生成前端直读索引 Output/gallery_v2/l2d_interact.json
+def _tips_map_for_skin(tip_row):
+    out = {}
+    if not isinstance(tip_row, dict):
+        return out
+    for entry in tip_row.get('tips_icon') or []:
+        if not isinstance(entry, dict):
+            continue
+        icon = str(entry.get('icon') or '').strip()
+        if not icon:
+            continue
+        for dn in entry.get('drawable') or []:
+            dn = str(dn or '').strip()
+            if dn:
+                out[dn] = icon
+    return out
+
+
+def _build_front(rows, tip_rows):
     st = skin_table.load()
     sid2paint = {}
     for r in st.values():
@@ -57,8 +77,17 @@ def main():
                 sid2paint[int(r['id'])] = p
     l2d_dirs = set(os.listdir(P.LIVE2D_OUT)) if os.path.isdir(P.LIVE2D_OUT) else set()
 
+    sid_tips = {}
+    for tr in tip_rows:
+        try:
+            sid_tips[int(tr['id'])] = _tips_map_for_skin(tr)
+        except (TypeError, ValueError):
+            continue
+
     models = collections.defaultdict(list)
+    model_tips = {}
     total_rules = 0
+    bad_acts = 0
     for r in rows:
         sid = r.get('ship_skin_id')
         model = sid2paint.get(int(sid)) if sid else None
@@ -101,6 +130,8 @@ def main():
         if isinstance(raw_act, list):
             acts = [str(x).strip() for x in raw_act if str(x).strip()]
         elif isinstance(raw_act, str) and raw_act.strip():
+            if BAD_LIST_STR_RE.match(raw_act):
+                bad_acts += 1
             acts = [raw_act.strip()]
         else:
             acts = []
@@ -149,25 +180,112 @@ def main():
                 alist.append({'act': an, 'time': et_v})
             if alist:
                 item['alist'] = alist
+
+        tmap = sid_tips.get(int(sid)) if sid else None
+        if tmap:
+            if model not in model_tips:
+                model_tips[model] = tmap
+            if draw in tmap:
+                item['tip'] = tmap[draw]
+
         models[model].append(item)
         total_rules += 1
+
+    # Also capture tips for models present in Output/Live2D even if no rule matched a draw
+    for sid_i, tmap in sid_tips.items():
+        model = sid2paint.get(sid_i)
+        if model and model in l2d_dirs and tmap and model not in model_tips:
+            model_tips[model] = tmap
+
+    return models, model_tips, total_rules, bad_acts
+
+
+def _gate(rows, tip_rows, models, bad_acts, has_tips_src):
+    errs = []
+    if len(rows) < 3500:
+        errs.append(f'ship_l2d 行数异常偏少: {len(rows)} < 3500')
+    if len(models) < 100:
+        errs.append(f'映射到本地 Live2D 的模型数偏少: {len(models)} < 100')
+    if bad_acts != 0:
+        errs.append(f'存在 {bad_acts} 条未展开的列表字符串 action')
+    qw = [r for r in models.get('qianwei_2', []) if r.get('draw') == 'TouchDrag']
+    if not any(r.get('oy') == 180.0 and r.get('dir') == 2 and r.get('act') == 'touch_drag' for r in qw):
+        errs.append('锚点 qianwei_2 TouchDrag(oy=180, dir=2, act=touch_drag) 校验失败')
+    if has_tips_src and len(tip_rows) < 50:
+        errs.append(f'ship_l2d_tips 皮肤数异常偏少: {len(tip_rows)} < 50')
+    return errs
+
+
+def _write_manifest(entries, script_ref):
+    man = json.load(open(MANIFEST, encoding='utf-8'))
+    regen = man.setdefault('provenance', {}).setdefault('regenerate_via', [])
+    if script_ref not in regen:
+        regen.append(script_ref)
+    target_paths = {e['path'] for e in entries}
+    files = [x for x in man.setdefault('files', []) if x.get('path') not in target_paths]
+    files.extend(entries)
+    files.sort(key=lambda x: str(x.get('path') or ''))
+    man['files'] = files
+    with open(MANIFEST, 'w', encoding='utf-8') as f:
+        json.dump(man, f, ensure_ascii=False, indent=1)
+        f.write('\n')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--check', action='store_true', help='只跑闸门断言，不写任何文件')
+    ap.add_argument('--front-only', action='store_true', help='仅刷新 Output/gallery_v2/l2d_interact.json')
+    a = ap.parse_args()
+
+    if a.front_only:
+        src_l2d = DST_CFG if os.path.isfile(DST_CFG) else SRC_L2D
+        src_tips = DST_TIPS if os.path.isfile(DST_TIPS) else SRC_TIPS
+    else:
+        src_l2d = SRC_L2D
+        src_tips = SRC_TIPS
+
+    if not os.path.isfile(src_l2d):
+        print(f'[FAIL] 缺源表: {src_l2d}（先跑 tools/sharecfg_re/41_export_lua_tables.py --only ship_l2d）')
+        return 1
+
+    rows = _clean_rows(json.load(open(src_l2d, encoding='utf-8')))
+    has_tips_src = os.path.isfile(src_tips)
+    tip_rows = _clean_rows(json.load(open(src_tips, encoding='utf-8'))) if has_tips_src else []
+
+    models, model_tips, total_rules, bad_acts = _build_front(rows, tip_rows)
+    errs = _gate(rows, tip_rows, models, bad_acts, has_tips_src)
+    if errs:
+        print('[FAIL] 闸门红: ' + '；'.join(errs))
+        return 1
+
+    if a.check:
+        print(f'[OK] 闸门全绿：ship_l2d {len(rows)} 行 / 本地映射 {len(models)} 模型 / '
+              f'{total_rules} 条规则 / 坏串 {bad_acts} / tips {len(tip_rows)} 皮肤（未写文件）')
+        return 0
 
     front_obj = {
         'gen': dt.datetime.now().isoformat(timespec='seconds'),
         'models': {k: models[k] for k in sorted(models)},
+        'tips': {k: model_tips[k] for k in sorted(model_tips)},
     }
     os.makedirs(os.path.dirname(DST_FRONT), exist_ok=True)
     with open(DST_FRONT, 'w', encoding='utf-8') as f:
         json.dump(front_obj, f, ensure_ascii=False, separators=(',', ':'))
 
-    # 3. 更新 inputs/gamecfg/MANIFEST.json
-    man = json.load(open(MANIFEST, encoding='utf-8'))
-    regen = man.setdefault('provenance', {}).setdefault('regenerate_via', [])
-    script_ref = 'tools/sharecfg_re/52_publish_ship_l2d.py'
-    if script_ref not in regen:
-        regen.append(script_ref)
+    if a.front_only:
+        print(f'[WRITE] Output/gallery_v2/l2d_interact.json: {len(models)} models, '
+              f'{total_rules} rules, {len(model_tips)} tips, {os.path.getsize(DST_FRONT)} B')
+        return 0
 
-    entry = {
+    # 1. 发布权威表 inputs/gamecfg/ship_l2d.json
+    out_cfg = {str(r['id']): r for r in rows}
+    cfg_bytes = json.dumps(out_cfg, ensure_ascii=False, indent=1, sort_keys=True).encode('utf-8')
+    os.makedirs(os.path.dirname(DST_CFG), exist_ok=True)
+    with open(DST_CFG, 'wb') as f:
+        f.write(cfg_bytes)
+
+    script_ref = 'tools/sharecfg_re/52_publish_ship_l2d.py'
+    manifest_entries = [{
         'path': 'ship_l2d.json',
         'bytes': len(cfg_bytes),
         'sha256': sha256_bytes(cfg_bytes),
@@ -177,19 +295,34 @@ def main():
         'source': '.diag/sharecfg_re/lua_json/ship_l2d.json',
         'produced_by': script_ref,
         'coverage': f'{len(rows)} 行 / {len({r.get("ship_skin_id") for r in rows})} 皮肤；映射本地 Live2D {len(models)} 模型 / {total_rules} 条含 drawable 规则',
-    }
-    files = man.setdefault('files', [])
-    files = [x for x in files if x.get('path') != 'ship_l2d.json']
-    files.append(entry)
-    files.sort(key=lambda x: str(x.get('path') or ''))
-    man['files'] = files
-    with open(MANIFEST, 'w', encoding='utf-8') as f:
-        json.dump(man, f, ensure_ascii=False, indent=1)
-        f.write('\n')
+    }]
 
-    print(f'[OK] inputs/gamecfg/ship_l2d.json: {len(rows)} rows, {len(cfg_bytes)} B, sha256={entry["sha256"][:16]}...')
-    print(f'[OK] Output/gallery_v2/l2d_interact.json: {len(models)} models, {total_rules} rules, {os.path.getsize(DST_FRONT)} B')
+    # 2. 发布官方提示表 inputs/gamecfg/ship_l2d_tips.json（若源表在位）
+    if has_tips_src:
+        out_tips = {str(r['id']): r for r in tip_rows}
+        tips_bytes = json.dumps(out_tips, ensure_ascii=False, indent=1, sort_keys=True).encode('utf-8')
+        with open(DST_TIPS, 'wb') as f:
+            f.write(tips_bytes)
+        manifest_entries.append({
+            'path': 'ship_l2d_tips.json',
+            'bytes': len(tips_bytes),
+            'sha256': sha256_bytes(tips_bytes),
+            'rows': len(tip_rows),
+            'role': '官方 Live2D 部位交互提示图标表（tips_icon/tips_offset/tips_scale）',
+            'consumers': ['gallery_src/index.html (via Output/gallery_v2/l2d_interact.json)'],
+            'source': '.diag/sharecfg_re/lua_json/ship_l2d_tips.json',
+            'produced_by': script_ref,
+            'coverage': f'{len(tip_rows)} 皮肤；映射本地 Live2D {len(model_tips)} 模型',
+        })
+
+    _write_manifest(manifest_entries, script_ref)
+
+    print(f'[WRITE] inputs/gamecfg/ship_l2d.json: {len(rows)} rows, {len(cfg_bytes)} B, sha256={manifest_entries[0]["sha256"][:16]}...')
+    if has_tips_src:
+        print(f'[WRITE] inputs/gamecfg/ship_l2d_tips.json: {len(tip_rows)} rows, {manifest_entries[1]["bytes"]} B, sha256={manifest_entries[1]["sha256"][:16]}...')
+    print(f'[WRITE] Output/gallery_v2/l2d_interact.json: {len(models)} models, {total_rules} rules, {len(model_tips)} tips, {os.path.getsize(DST_FRONT)} B')
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

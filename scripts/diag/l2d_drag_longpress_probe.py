@@ -252,11 +252,82 @@ def main():
         say(isinstance(q3, dict) and q3.get('grp1') == 'touch_idle1' and q3.get('grp2') == 'touch_idle2',
             f"dafeng_6 双段长按 1s→3s 递进触发: {q3}")
 
+        print('== 样本 4: 全自动交互指南 4 模型校验 + 前卫悬停高亮截图 ==')
+        g_res = ev(r"""(async()=>{""" + HELPER + r"""
+          const out = {};
+          for (const key of ['qianwei_2', 'xinzexi_3', 'dafeng_6', 'lingbo']) {
+            const h = await loadKey(key);
+            if (!h) { out[key] = { err: 'missing' }; continue; }
+            const btn = document.getElementById('l2GuideBtn');
+            if (!btn) { out[key] = { err: 'no l2GuideBtn' }; continue; }
+            btn.click();
+            await h.waitTicks(200);
+            const sum = window.__L2_GUIDE_SUMMARY();
+            const txt = document.getElementById('l2guide').innerText;
+            out[key] = {
+              open: sum.open, badge: sum.badge,
+              specialCount: sum.specialCount, tuneCount: sum.tuneCount, basicCount: sum.basicCount,
+              hasDownDrag: txt.includes('向下拖动'),
+              hasHold: txt.includes('长按'),
+              hasStage: txt.includes('1s') && txt.includes('3s'),
+              hasClick: txt.includes('点按') || txt.includes('轻点'),
+              hasEmptyMsg: txt.includes('无额外专属拖拽/长按配置')
+            };
+          }
+          // 切回前卫，打开指南并悬停 TouchDrag 触发画布高亮 + 验证试播按钮
+          const hq = await loadKey('qianwei_2');
+          document.getElementById('l2GuideBtn').click();
+          await hq.waitTicks(200);
+          const card = document.querySelector('#l2guide .l2g-item[data-draw="TouchDrag"]');
+          if (card) card.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+          await hq.waitTicks(250);
+          out.qianwei_hoverActive = window.__L2_GUIDE_SUMMARY().hoverActive;
+          return out;
+        })()""")
+        say(isinstance(g_res, dict) and g_res.get('qianwei_2', {}).get('open') and g_res['qianwei_2'].get('hasDownDrag') and g_res['qianwei_2'].get('hasHold'),
+            f"交互指南 qianwei_2 自动翻译向下拖动/长按: {g_res.get('qianwei_2') if isinstance(g_res,dict) else g_res}")
+        say(isinstance(g_res, dict) and (g_res.get('xinzexi_3', {}).get('specialCount') or 0) >= 2 and g_res['xinzexi_3'].get('hasHold') and g_res['xinzexi_3'].get('hasClick'),
+            f"交互指南 xinzexi_3 含长按与点按: {g_res.get('xinzexi_3') if isinstance(g_res,dict) else g_res}")
+        say(isinstance(g_res, dict) and g_res.get('dafeng_6', {}).get('hasStage'),
+            f"交互指南 dafeng_6 含 1s→3s 分段长按: {g_res.get('dafeng_6') if isinstance(g_res,dict) else g_res}")
+        say(isinstance(g_res, dict) and g_res.get('lingbo', {}).get('hasEmptyMsg') and (g_res['lingbo'].get('basicCount') or 0) >= 1,
+            f"交互指南 lingbo 优雅回退基础判定区: {g_res.get('lingbo') if isinstance(g_res,dict) else g_res}")
+        say(isinstance(g_res, dict) and bool(g_res.get('qianwei_hoverActive')),
+            f"交互指南悬停高亮激活: {g_res.get('qianwei_hoverActive') if isinstance(g_res,dict) else g_res}")
+
+        import base64
+        _id += 1
+        _sid = _id
+        ws.send(json.dumps({'id': _sid, 'method': 'Page.captureScreenshot', 'params': {'format': 'png'}}))
+        ws.settimeout(60)
+        while True:
+            _r = json.loads(ws.recv())
+            if _r.get('id') == _sid:
+                shot = _r.get('result', {})
+                break
+        os.makedirs(os.path.join(ROOT, '.diag'), exist_ok=True)
+        shot_p = os.path.join(ROOT, '.diag', 'verify_l2d_guide_qianwei.png')
+        with open(shot_p, 'wb') as f:
+            f.write(base64.b64decode(shot['data']))
+        print(f'  截图已保存: {shot_p} ({os.path.getsize(shot_p)} B)')
+
+        # 验证指南里的「试播」按钮可触发 touch_drag
+        p_btn = ev(r"""(async()=>{""" + HELPER + r"""
+          const btn = document.querySelector('#l2guide .l2g-item[data-draw="TouchDrag"] [data-gplay]');
+          if (!btn) return { err: 'no play btn' };
+          btn.click();
+          await new Promise(r=>setTimeout(r, 450));
+          const el = document.getElementById('l2Motion');
+          return { clicked: btn.dataset.gplay, sel: el ? el.value : null };
+        })()""")
+        say(isinstance(p_btn, dict) and p_btn.get('clicked') == 'touch_drag' and p_btn.get('sel') == 'touch_drag',
+            f"交互指南前卫「试播」触发 touch_drag: {p_btn}")
+
         print()
         if FAIL:
             print(f'[FAIL] {len(FAIL)} 条未过')
             return 1
-        print('[PASS] Live2D 拖拽与长按 3 样本全部通过')
+        print('[PASS] Live2D 拖拽、长按与全自动交互指南 4 样本全部通过')
         return 0
     finally:
         try:

@@ -1,7 +1,7 @@
 ---
 name: live2d-web-runtime-integration
 description: 在网页里集成 Live2D Cubism Web 运行时做模型渲染与动作播放（pixi 6.5.2 + live2dcubismcore 5.1.0 + pixi-live2d-display 0.4.0 组合），覆盖 model3.json 加载、动作触发（startMotion 传参陷阱）、按部位点击触发（HitAreas 命中判定）、模型尺寸与 fit 基准、交互层反模式、内存销毁与无头 CDP 验证判据，**以及"点模型说话 + 台词字幕"层（§9：语音被下一条动作 dispose、首播竞态、按皮肤序号取词、正文与音频同源、字幕要在全屏目标内、开关验收要反向证据、"这一格没声"要先分清是没接上还是上游没下发）**。当需要让 .moc3/.model3 模型在浏览器里"真的动起来"、或反馈"模型不动/乱抖/点不出动作/显示不全"、或要在国内网络下载 Live2D 运行时库时使用。触发词：Live2D 网页播放、Cubism 运行时、pixi-live2d-display、Live2DModel 动作、模型点不动、idle 不播、HitAreas 点击、播完动作就卡死、判定区全丢、参数残留复位、模型画面是碎片堆、部件乱叠在一起、贴图错绑、Textures 顺序、加载成功但画面错乱、话没说完就被掐、一点声音都没有、台词字幕、点立绘出声、全屏没字幕、有声没字幕、audio 播放器看不见、花瓣掉到一半停住、动作后半段冻住、游戏里连续动我们这里不动、曲线超出量程、repeat 回绕标志、setParameterValueByIndex 硬钳、选某个动作时手会消失、部件在任何动作里都不动、切动作时某个部件闪一下、部件消失一下但 part 组读数恒定、同参数两次读出不同的显隐、扫出来的阈值表复现不了、按颜色认片把发光点判成金饰、同一会话跑两遍对照参数恒为默认值、动作中途的暗窗与换动作的淡化死区要分清、Live2D 当网站背景会不会卡、背景层限帧、fps 打满但实际耗多少主线程、swiftshader 量出来的 fps 能不能信、headless 拿不到 GPU。不适用于 Live2D 模型文件的 AssetBundle 逆向还原（那是 unity-assetbundle-painting-restore）与纯截图导出（headless-chrome-cdp-batch-export）。
-version: 1.7.57
+version: 1.7.58
 ---
 
 # Live2D 网页运行时集成
@@ -289,6 +289,10 @@ mm.on('motionFinish', () => {
    - `type=3`（`DRAG_DOWN_ACTION`）与 `type=1`（`DRAG_TIME_ACTION`）必须在 `app.ticker` 内按真实 `dt` 推进计时，不能只在 `pointermove` 中判定（手停住不动时不会再触发 `pointermove`）；
    - 禁止在加载第 0 帧用 `if (!geomOf({idx: dIdx})) return;` 提前丢弃交互规则：大量交互框在子状态动作中才进入画布，必须在点击/拖拽/绘制当下实时读几何并校验 `action_trigger_active`。
    - 网页缺少游戏内的方向箭头提示时，可在 `type=1` 规则上叠加「原地长按平滑拉满」辅助路径（按住未拖远时自动沿目标阈值推进参数并触发动作），兼顾拖拽与长按手感。
+4. **全自动每皮肤交互指南与悬停画布高亮（零人工维护）**：
+   - 将官方 `ship_l2d`（规则）+ `ship_l2d_tips`（提示图标）合并进前端索引（由配置发布器统一在更新台 `cfg.publish` 与 `derive` 阶段自动刷新），与模型 `HitAreas` 和 `skin_words` 中文动作名在前端实时翻译成「拖拽方向/估算像素距离」「长按秒数/分段」「待机态限制」卡片；
+   - 按 `draw_able_name` 归并同框多规则，纯参数微调项超过 3 项时折叠收起；
+   - 悬停/聚焦指南条目时通过 `areaG` 叠加高亮多边形并定位标签（未开「判定区」总开关时仅亮当前悬停项），提供「试播」与一键复位入口，新皮肤走完更新台即自动具备完整指南。
 
 ## 5. 构图与 fit 的两个陷阱
 

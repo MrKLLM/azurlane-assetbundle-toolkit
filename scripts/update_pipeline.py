@@ -377,7 +377,9 @@ CFG_PUBLISH = [('tools/sharecfg_re/42_publish_gamecfg.py', '皮肤表 / 声优 /
                ('tools/sharecfg_re/46_publish_name_code.py', '{namecode} 占位符展开表'),
                ('tools/sharecfg_re/47_publish_npc_voice.py', '秘书舰语音包号与台词正文'),
                ('tools/sharecfg_re/48_publish_meta_group_bridge.py',
-                'META 补桥表（有船行、缺皮肤行的实体；立绘取剧情行的 prefab）')]
+                'META 补桥表（有船行、缺皮肤行的实体；立绘取剧情行的 prefab）'),
+               ('tools/sharecfg_re/52_publish_ship_l2d.py',
+                '官方 Live2D 拖拽/长按交互规则表与提示图标表（含前端 l2d_interact.json）')]
 
 
 def cfg_src_newest():
@@ -577,11 +579,11 @@ def st_cfg_publish(approved):
                       echo=['PASS', 'FAIL', '漂移'])
     if mode == 'check':
         return verdict('cfg.publish', not bad,
-                       f'未签字 ⇒ 只跑 5 个发布脚本的 --check（只读断言）：'
+                       f'未签字 ⇒ 只跑 {len(CFG_PUBLISH)} 个发布脚本的 --check（只读断言）：'
                        f'{"全过" if not bad else "红: " + "; ".join(bad)}'
                        f' ⇒ 看过差分再 --approve cfg.publish')
     return verdict('cfg.publish', (not bad) and rc2 == 0,
-                   f'已发布 5 张表；台账校验 check_inputs {"绿" if rc2 == 0 else "红"}'
+                   f'已发布 {len(CFG_PUBLISH)} 组权威表；台账校验 check_inputs {"绿" if rc2 == 0 else "红"}'
                    + (f'：{(so2 or "").strip().splitlines()[-1][:70]}' if rc2 else '')
                    + (f'｜红项 {"; ".join(bad)}' if bad else ''))
 
@@ -1017,11 +1019,11 @@ def st_live2d(full, approved):
     if todo is not None and not todo:
         return verdict('live2d', True, '本次增量没有 Live2D 包 ⇒ 跳过（临时区未动）')
     os.makedirs(tgt, exist_ok=True)
-    # 动作导出配方必须**显式钉住并回读打印**：默认值虽然已是生产配方（2026-10-17 改），
-    # 但这里再钉一次，防止以后有人改默认值让增量重跑悄悄产出 118 条曲线的 motion。
-    ENV['L2D_MOTION_LINEAR'] = '1'
+    # 动作导出配方必须**显式钉住并回读打印**：2026-12-20 升级为 Unity 三次多项式精确转贝塞尔生产配方，
+    # 这里显式钉死，防止以后有人改默认值让增量重跑退回旧折线或丢定值曲线。
+    ENV['L2D_MOTION_POLY_BEZIER'] = '1'
     ENV['L2D_MOTION_EMIT_CONST'] = '1'
-    log('  live2d 动作配方: L2D_MOTION_LINEAR=1 + L2D_MOTION_EMIT_CONST=1（与盘上 269 模型一致）')
+    log('  live2d 动作配方: L2D_MOTION_POLY_BEZIER=1 + L2D_MOTION_EMIT_CONST=1（Unity 三次多项式精确转贝塞尔生产配方）')
     summ = []
     if todo is None:
         run([PY, 'scripts/reconstruct_live2d.py', '--all', '--out', tgt],
@@ -1532,15 +1534,19 @@ def st_derive(approved):
             + (f' · 备份 {bak}' if replaced else ''))
         if failed:
             return verdict('derive', False, 'Live2D 换入失败：' + '；'.join(notes[:4]))
+    # 同步刷新前端官方 Live2D 交互与提示表（新换入的 Live2D 模型自动获得拖拽/长按规则与交互指南）
+    rc_l2i, so_l2i, _ = run([PY, 'tools/sharecfg_re/52_publish_ship_l2d.py', '--front-only'],
+                            timeout=600, echo=['[WRITE]', '[OK]', '[FAIL]', '红'])
     rc, so, _ = run([PY, 'scripts/build_gallery_index.py'], timeout=1800, echo=['DONE'])
     new_idx = os.path.join(OUT, 'gallery_v2', 'index.json')
     rc2, so2, _ = run([PY, 'scripts/diag/gallery_index_diff_check.py', old_idx, new_idx],
                       echo=['PASS', 'FAIL', '差异']) if os.path.isfile(old_idx) else (2, '', '')
     run([PY, 'scripts/deploy_gallery.py'], timeout=300)
     rc3, so3, _ = run([PY, 'scripts/deploy_gallery.py', '--check'], timeout=120)
-    return verdict('derive', rc == 0 and rc2 == 0 and rc3 == 0,
-                   f'{words_note}；index 闸门 {"绿" if rc2 == 0 else "红"}；'
-                   f'deploy --check {"4/4" if rc3 == 0 else "断链/漂移"}'
+    return verdict('derive', rc == 0 and rc2 == 0 and rc3 == 0 and rc_l2i == 0,
+                   f'{words_note}；l2d交互表 {"绿" if rc_l2i == 0 else "红"}；'
+                   f'index 闸门 {"绿" if rc2 == 0 else "红"}；'
+                   f'deploy --check {"全同inode" if rc3 == 0 else "断链/漂移"}'
                    + (f'：{(so2.strip().splitlines() or ["?"])[-1][:70]}' if rc2 else ''))
 
 
@@ -1577,8 +1583,8 @@ STAGES = [
     Stage('cfg.disk', '解析 sharecfgdata 32 张表 + 报行数差分', 'staged', lambda a, f: st_cfg_disk(f, a),
           '32 张齐 · 皮肤表必须这一轮新解且有 painting/中文 · 行数增量写进 cfg_delta.json 供 meta 当期望值',
           step=2, writes='.diag/sharecfg_re/cfg_json* + .diag/pipeline/cfg_delta.json', est=420),
-    Stage('cfg.publish', '发布 inputs/gamecfg（4 张表 + 台账）', 'live', lambda a, f: st_cfg_publish(a),
-          '4 个发布脚本闸门全绿 + check_inputs gamecfg 绿',
+    Stage('cfg.publish', '发布 inputs/gamecfg（6 组表 + 台账）', 'live', lambda a, f: st_cfg_publish(a),
+          '6 个发布脚本闸门全绿 + check_inputs gamecfg 绿',
           step=2, writes='未签字只跑 --check · 签字 inputs/gamecfg/*.json + MANIFEST.json', est=25),
     Stage('deps', '重生成官方依赖表', 'live', lambda a, f: st_deps(a),
           '新表须为旧表超集，丢包即拒',
