@@ -705,12 +705,267 @@
     }
   }
 
+  /* ── ①b OrbitalPlayButton：随鼠标 3D 旋转的透明卫星轨道球体（无地球实体） ── */
+  const ORB_SPECS = [
+    /* 4 条交错倾角 / 升交点 / 微差半径 / 双向角速度的 3D 轨道 */
+    { inc: 0.42, asc: 0.21, rMul: 0.88, speed: 0.92, sats: [0.4, 3.55], tint: 0 },
+    { inc: 1.19, asc: 2.06, rMul: 0.94, speed: -0.74, sats: [1.3], tint: 1 },
+    { inc: 2.02, asc: 3.94, rMul: 0.99, speed: 1.14, sats: [2.2, 5.1], tint: 2 },
+    { inc: 2.69, asc: 5.45, rMul: 0.84, speed: -1.06, sats: [0.95], tint: 1 },
+  ];
+
+  class OrbitalPlayButton {
+    constructor(btn, bar, canvas) {
+      this.btn = btn;
+      this.bar = bar;
+      this.cv = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.w = 0;
+      this.h = 0;
+      this.dpr = 1;
+      this.frames = 0;
+      this.rotX = 0.28;
+      this.rotY = -0.35;
+      this.targetX = 0.28;
+      this.targetY = -0.35;
+      this.velX = 0;
+      this.velY = 0;
+      this.phase = 0;
+      this.hover = false;
+      this.lastPX = null;
+      this.lastPY = null;
+      this._bind();
+      this.resize();
+    }
+
+    _bind() {
+      const btn = this.btn;
+      btn.addEventListener('pointerenter', (e) => {
+        this.hover = true;
+        this.lastPX = e.clientX;
+        this.lastPY = e.clientY;
+      }, { passive: true });
+      btn.addEventListener('pointermove', (e) => {
+        const r = btn.getBoundingClientRect();
+        const dx = clamp((e.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5), -1.3, 1.3);
+        const dy = clamp((e.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5), -1.3, 1.3);
+        this.targetY = -0.35 + dx * 0.95;
+        this.targetX = 0.28 - dy * 0.85;
+        if (this.lastPX != null && this.lastPY != null) {
+          const mdx = clamp(e.clientX - this.lastPX, -40, 40);
+          const mdy = clamp(e.clientY - this.lastPY, -40, 40);
+          this.velY += mdx * 0.048;
+          this.velX -= mdy * 0.042;
+        }
+        this.lastPX = e.clientX;
+        this.lastPY = e.clientY;
+      }, { passive: true });
+      btn.addEventListener('pointerleave', () => {
+        this.hover = false;
+        this.lastPX = null;
+        this.lastPY = null;
+        this.targetX = 0.28;
+        this.targetY = -0.35;
+      }, { passive: true });
+
+      if (this.bar) {
+        this.bar.addEventListener('pointermove', (e) => {
+          if (this.hover) return;
+          const r = btn.getBoundingClientRect();
+          const dx = clamp((e.clientX - (r.left + r.width * 0.5)) / 360, -1, 1);
+          const dy = clamp((e.clientY - (r.top + r.height * 0.5)) / 180, -1, 1);
+          this.targetY = -0.35 + dx * 0.36;
+          this.targetX = 0.28 - dy * 0.26;
+        }, { passive: true });
+        this.bar.addEventListener('pointerleave', () => {
+          if (!this.hover) {
+            this.targetX = 0.28;
+            this.targetY = -0.35;
+          }
+        }, { passive: true });
+      }
+    }
+
+    resize() {
+      const rect = this.cv.getBoundingClientRect();
+      if (rect.width < 8 || rect.height < 8) return;
+      this.dpr = Math.min(2, window.devicePixelRatio || 1);
+      this.w = rect.width;
+      this.h = rect.height;
+      this.cv.width = Math.max(2, Math.round(this.w * this.dpr));
+      this.cv.height = Math.max(2, Math.round(this.h * this.dpr));
+    }
+
+    _project(x, y, z, cx, cy) {
+      const fov = 140;
+      const sc = fov / (fov - z);
+      return { px: cx + x * sc, py: cy + y * sc, z, sc };
+    }
+
+    _rotPoint(x, y, z, rx, ry) {
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      const x1 = x * cy + z * sy;
+      const z1 = -x * sy + z * cy;
+      const cx = Math.cos(rx), sx = Math.sin(rx);
+      const y2 = y * cx - z1 * sx;
+      const z2 = y * sx + z1 * cx;
+      return [x1, y2, z2];
+    }
+
+    _orbitPoint(spec, theta, baseR) {
+      const r = baseR * spec.rMul;
+      const ox = r * Math.cos(theta);
+      const oy = r * Math.sin(theta);
+      const ci = Math.cos(spec.inc), si = Math.sin(spec.inc);
+      const y1 = oy * ci;
+      const z1 = oy * si;
+      const ca = Math.cos(spec.asc), sa = Math.sin(spec.asc);
+      return [ox * ca - y1 * sa, ox * sa + y1 * ca, z1];
+    }
+
+    update(dt, playing, energy, bass) {
+      const safeDt = Math.min(0.033, Math.max(0.001, dt));
+      if (!RM.matches) {
+        /* 惯性角速度衰减 + 弹性回追鼠标倾斜 */
+        this.rotX += this.velX * safeDt;
+        this.rotY += this.velY * safeDt;
+        const damp = Math.exp(-3.4 * safeDt);
+        this.velX *= damp;
+        this.velY *= damp;
+        if (!this.hover) {
+          this.targetY += safeDt * (playing ? 0.34 : 0.08);
+        }
+        const k = clamp(safeDt * (this.hover ? 8.5 : 3.2), 0, 1);
+        this.rotX = lerp(this.rotX, this.targetX, k);
+        this.rotY = lerp(this.rotY, this.targetY, k);
+        this.phase += safeDt * (playing ? 1.15 + energy * 0.55 + bass * 0.25 : 0.22);
+      }
+    }
+
+    draw(pal, playing, bass) {
+      const ctx = this.ctx;
+      const w = this.w;
+      const h = this.h;
+      if (!ctx || w < 8 || h < 8) return;
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const baseR = Math.min(w, h) * 0.415;
+      const glassR = Math.min(w, h) * 0.395;
+      const dark = pal.isDark;
+      const orbitCols = dark
+        ? ['125,235,255', '235,248,255', '175,205,255']
+        : ['6,112,168', '16,162,212', '48,118,188'];
+      const backCols = dark
+        ? ['92,188,232', '185,220,242', '132,162,218']
+        : ['22,94,142', '32,126,168', '58,108,162'];
+
+      const drawHalf = (front) => {
+        const segs = 56;
+        for (let oi = 0; oi < ORB_SPECS.length; oi++) {
+          const spec = ORB_SPECS[oi];
+          const rgb = front ? orbitCols[spec.tint] : backCols[spec.tint];
+          const baseAlpha = front
+            ? (dark ? 0.72 + bass * 0.16 : 0.68 + bass * 0.14)
+            : (dark ? 0.24 : 0.22);
+          ctx.lineWidth = front ? 1.25 : 0.85;
+          ctx.lineCap = 'round';
+          for (let s = 0; s < segs; s++) {
+            const t0 = (s / segs) * Math.PI * 2;
+            const t1 = ((s + 1) / segs) * Math.PI * 2;
+            const p0 = this._rotPoint(...this._orbitPoint(spec, t0, baseR), this.rotX, this.rotY);
+            const p1 = this._rotPoint(...this._orbitPoint(spec, t1, baseR), this.rotX, this.rotY);
+            const zm = (p0[2] + p1[2]) * 0.5;
+            if ((zm >= 0) !== front) continue;
+            const q0 = this._project(p0[0], p0[1], p0[2], cx, cy);
+            const q1 = this._project(p1[0], p1[1], p1[2], cx, cy);
+            const depthK = clamp(0.65 + (zm / baseR) * 0.35, 0.35, 1.0);
+            ctx.beginPath();
+            ctx.moveTo(q0.px, q0.py);
+            ctx.lineTo(q1.px, q1.py);
+            ctx.strokeStyle = `rgba(${rgb},${(baseAlpha * depthK).toFixed(3)})`;
+            ctx.stroke();
+          }
+
+          /* 轨道上的卫星光点 + 28° 渐隐尾迹 */
+          for (let si = 0; si < spec.sats.length; si++) {
+            const th = spec.sats[si] + this.phase * spec.speed;
+            const sp = this._rotPoint(...this._orbitPoint(spec, th, baseR), this.rotX, this.rotY);
+            if ((sp[2] >= 0) !== front) continue;
+            const dir = spec.speed >= 0 ? -1 : 1;
+            const tailSteps = 7;
+            for (let k = 0; k < tailSteps; k++) {
+              const ta = th + dir * k * 0.07;
+              const tb = th + dir * (k + 1) * 0.07;
+              const a3 = this._rotPoint(...this._orbitPoint(spec, ta, baseR), this.rotX, this.rotY);
+              const b3 = this._rotPoint(...this._orbitPoint(spec, tb, baseR), this.rotX, this.rotY);
+              const qa = this._project(a3[0], a3[1], a3[2], cx, cy);
+              const qb = this._project(b3[0], b3[1], b3[2], cx, cy);
+              const f = (1 - k / tailSteps) * (front ? 0.85 : 0.35);
+              ctx.beginPath();
+              ctx.moveTo(qa.px, qa.py);
+              ctx.lineTo(qb.px, qb.py);
+              ctx.lineWidth = front ? 1.75 : 1.05;
+              ctx.strokeStyle = `rgba(${front ? (dark ? '240,252,255' : '6,112,168') : rgb},${f.toFixed(3)})`;
+              ctx.stroke();
+            }
+            const q = this._project(sp[0], sp[1], sp[2], cx, cy);
+            const rSat = (front ? 2.15 : 1.35) + (playing ? bass * 0.45 : 0);
+            if (front) {
+              const glow = ctx.createRadialGradient(q.px, q.py, 0.2, q.px, q.py, rSat * 3.1);
+              glow.addColorStop(0, dark ? 'rgba(235,252,255,0.95)' : 'rgba(22,175,232,0.85)');
+              glow.addColorStop(1, 'rgba(120,225,255,0)');
+              ctx.fillStyle = glow;
+              ctx.beginPath();
+              ctx.arc(q.px, q.py, rSat * 3.1, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.arc(q.px, q.py, rSat, 0, Math.PI * 2);
+            ctx.fillStyle = dark ? '#f4fcff' : (front ? '#05639c' : 'rgba(14,120,175,0.72)');
+            ctx.fill();
+          }
+        }
+      };
+
+      /* 1. 后半侧交错轨道（无地球实体，纯粹空心透视） */
+      drawHalf(false);
+
+      /* 2. 极清透空心玻璃球缘（仅菲涅耳边缘环 + 左上弧形反光） */
+      const shell = ctx.createRadialGradient(cx, cy, glassR * 0.62, cx, cy, glassR);
+      shell.addColorStop(0, 'rgba(255,255,255,0)');
+      shell.addColorStop(0.76, dark ? 'rgba(140,228,255,0.06)' : 'rgba(18,120,180,0.05)');
+      shell.addColorStop(1, dark ? 'rgba(205,246,255,0.28)' : 'rgba(255,255,255,0.52)');
+      ctx.beginPath();
+      ctx.arc(cx, cy, glassR, 0, Math.PI * 2);
+      ctx.fillStyle = shell;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, glassR, -Math.PI * 0.92, -Math.PI * 0.42);
+      ctx.strokeStyle = dark ? 'rgba(235,250,255,0.58)' : 'rgba(255,255,255,0.86)';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      /* 3. 前半侧交错轨道 + 明亮卫星光点 */
+      drawHalf(true);
+
+      ctx.restore();
+      this.frames++;
+    }
+  }
+
   /* ── 总控制器 ─────────────────────────────────────────────────────── */
   const state = {
     inited: false,
     bar: null,
     audio: null,
     tide: null,
+    orb: null,
     pal: null,
     raf: 0,
     lastTs: 0,
@@ -745,6 +1000,10 @@
       state.tide.update(dt, prog, buf, playing, energy, bass);
       state.tide.draw(state.pal, playing, energy, bass);
     }
+    if (state.orb) {
+      state.orb.update(dt, playing, energy, bass);
+      state.orb.draw(state.pal, playing, bass);
+    }
     state.raf = requestAnimationFrame(frame);
   }
 
@@ -757,16 +1016,22 @@
     meter.audio = state.audio;
     state.pal = readPalette();
     state.tide = new OpticalTide(opts.tide, opts.tideCanvas);
+    if (opts.playBtn && opts.orbCanvas) {
+      state.orb = new OrbitalPlayButton(opts.playBtn, opts.bar, opts.orbCanvas);
+    }
 
     if (window.ResizeObserver) {
       state.ro = new ResizeObserver(() => {
         if (state.tide) state.tide.resize();
+        if (state.orb) state.orb.resize();
       });
       state.ro.observe(opts.bar);
       state.ro.observe(opts.tide);
+      if (opts.orbCanvas) state.ro.observe(opts.orbCanvas);
     } else {
       window.addEventListener('resize', () => {
         if (state.tide) state.tide.resize();
+        if (state.orb) state.orb.resize();
       });
     }
 
@@ -789,6 +1054,10 @@
     const { prog, buf, playing } = getProgress();
     state.tide.update(1 / 60, prog, buf, playing, 0, 0);
     state.tide.draw(state.pal, playing, 0, 0);
+    if (state.orb) {
+      state.orb.update(1 / 60, playing, 0, 0);
+      state.orb.draw(state.pal, playing, 0);
+    }
     state.raf = requestAnimationFrame(frame);
   }
 
@@ -812,12 +1081,14 @@
     pulseDrops() {},
     resize() {
       if (state.tide) state.tide.resize();
+      if (state.orb) state.orb.resize();
     },
     stats() {
       return {
         inited: state.inited,
         renderer: state.tide ? state.tide.renderer : 'none',
         frames: state.tide ? state.tide.frames : 0,
+        orbFrames: state.orb ? state.orb.frames : 0,
         tideW: state.tide ? state.tide.cv.width : 0,
         tideH: state.tide ? state.tide.cv.height : 0,
         expand: state.tide ? +state.tide.expand.toFixed(3) : 0,

@@ -4,8 +4,25 @@ from pathlib import Path
 import re
 
 
+# 顶层独立根包（仅在没有目录前缀时命中；避免单文件名如 'painting' 被误归类）
+_ROOT_RULES = {
+    'dependencies': ('core', '资源依赖表', '全库 AssetBundle 依赖关系表，立绘、动态与场景解析必拉。'),
+    'scripts32': ('core', '脚本配置包 (32位)', '游戏 Lua 脚本配置源包，用于解码舰船/皮肤/台词表。'),
+    'scripts64': ('core', '脚本配置包 (64位)', '游戏 Lua 脚本配置源包（64 位）。'),
+    'shader': ('core', '着色器包', '游戏渲染着色器依赖包。'),
+    'spineshader': ('core', 'Spine 着色器', 'Spine 动态立绘渲染着色器。'),
+    'custom_builtin': ('core', '内置渲染资源', '游戏自定义内置渲染依赖包。'),
+    'custom_builtin_shader': ('core', '内置着色器', '游戏内置渲染着色器依赖包。'),
+}
+
 # Match a whole directory component, never a substring such as 'icon' in 'iconframe'.
 _RULES = {
+    'sharecfgdata': ('core', '游戏配置表', '舰船、皮肤、活动与音乐配置表源包，每次更新必拉。'),
+    'shader': ('core', '着色器包', '游戏渲染着色器依赖包。'),
+    'spineshader': ('core', 'Spine 着色器', 'Spine 动态立绘渲染着色器。'),
+    'custom_builtin': ('core', '内置渲染资源', '游戏自定义内置渲染依赖包。'),
+    'custom_builtin_shader': ('core', '内置着色器', '游戏内置渲染着色器依赖包。'),
+    'dorm3d': ('dorm', '3D 宿舍资源', '3D 宿舍角色、场景与家具资源（体积较大，默认不勾选，按需自选）。'),
     'painting': ('art', '舰船立绘', '立绘的布局或关联素材，可能需要与其他图层合成。'),
     'paintingface': ('art', '立绘表情', '立绘换脸用的表情素材，可能包含多张纹理。'),
     'metapainting': ('art', 'META 立绘', 'META 角色的立绘展示资源。'),
@@ -19,6 +36,11 @@ _RULES = {
     'commonbg': ('scene', '通用背景', '多个界面共用的背景图。'),
     'loadingbg': ('scene', '加载插画', '载入画面使用的插画。'),
     'loadingbg_hx': ('scene', '加载插画变体', '载入画面的 HX 版插画。'),
+    'helpbg': ('scene', '帮助背景', '游戏帮助界面使用的背景图。'),
+    'backyardbg': ('scene', '后宅背景', '后宅场景使用的背景图。'),
+    'newshipbg': ('scene', '新船背景', '舰船获取展示使用的背景图。'),
+    'worldhelpbg': ('scene', '大世界帮助背景', '大型作战帮助界面的背景图。'),
+    'lotterybg': ('scene', '抽奖背景', '抽奖或扭蛋界面的背景图。'),
     'buildingbg': ('scene', '建造背景', '建造界面使用的背景。'),
     'actremasterbg': ('scene', '作战档案背景', '往期活动的档案界面背景。'),
     'gallerypic': ('scene', '图鉴插画', '画廊或图鉴中展示的图片。'),
@@ -127,7 +149,17 @@ def _ship(stem, ships):
     return '', []
 
 
-def _specialize(cat, stem, kind):
+def _specialize(cat, stem, kind, path=''):
+    if cat == 'dorm3d':
+        parts = path.split('/')
+        sub = parts[1].casefold() if len(parts) > 2 else ''
+        return {
+            'character': '3D 宿舍角色',
+            'scenes': '3D 宿舍场景',
+            'scenesres': '3D 宿舍场景',
+            'furniture': '3D 宿舍家具',
+            'animations': '3D 宿舍动作',
+        }.get(sub, kind)
     if cat == 'painting' and stem.endswith('_tex'):
         if re.search(r'_rw[0-9]*(?:_hx)?_tex$', stem):
             return '立绘人物层纹理'
@@ -181,8 +213,11 @@ def describe_rows(root: Path, rows: list[dict]) -> None:
         leaf = path.rsplit('/', 1)[-1]
         basename = leaf[:-2] if cat == 'cue' and leaf.lower().endswith('.b') else leaf
         stem = basename.casefold()
-        group, kind, hint = _RULES.get(cat, _OTHER)
-        kind = _specialize(cat, stem, kind)
+        if tail:
+            group, kind, hint = _RULES.get(cat, _OTHER)
+        else:
+            group, kind, hint = _ROOT_RULES.get(top.casefold(), _OTHER)
+        kind = _specialize(cat, stem, kind, path)
         title, aliases = '', []
         if cat in _SHIP_DIRS and 'skeletondata.asset' not in stem:
             if ships is None:

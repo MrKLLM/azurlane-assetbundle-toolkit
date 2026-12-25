@@ -200,7 +200,7 @@ def _baseline(root):
 
 
 def _select(device, archived, history, local, prefix, changed, installed, progress=None,
-            scope='all', allow_config_baseline=False):
+            scope='all', allow_config_baseline=False, include_dorm=False):
     aliases = {}
     for index in (device, archived, history, local, installed):
         for n in index:
@@ -214,7 +214,7 @@ def _select(device, archived, history, local, prefix, changed, installed, progre
         cat = name.split('/')[0].casefold()
         if name in archived:
             counts['archived_present' if name in local else 'archived'] += 1
-        elif cat in _ALWAYS_EXCLUDED_CATEGORIES:
+        elif cat in _ALWAYS_EXCLUDED_CATEGORIES and not include_dorm:
             counts['dorm_present' if name in local else 'dorm'] += 1
         elif name not in local and (name in history or name in installed):
             counts['lost'] += 1
@@ -249,9 +249,13 @@ def _select(device, archived, history, local, prefix, changed, installed, progre
                     known = installed.get(name) or (history[name][1] if name in history else None)
                     if known == device[name][1]:
                         continue
+                if include_dorm and cat in _ALWAYS_EXCLUDED_CATEGORIES:
+                    counts['dorm_included'] += 1
                 candidates.append({'path': name, 'size': size, 'local_size': local_size,
                                    'delta': delta})
             else:
+                if include_dorm and cat in _ALWAYS_EXCLUDED_CATEGORIES:
+                    counts['dorm_included'] += 1
                 candidates.append({'path': name, 'size': size})
     if progress:
         progress('扫描候选', len(device), len(device))
@@ -554,12 +558,14 @@ class LiveUpdate:
             self.temp.cleanup()
             self.temp = None
 
-    def check(self, serial='', prefix='', changed=False, scope='all'):
+    def check(self, serial='', prefix='', changed=False, scope='all', include_dorm=False):
         self.clear()
-        if (type(changed) is not bool or not isinstance(prefix, str) or len(prefix) > 256
+        if (type(changed) is not bool or type(include_dorm) is not bool
+                or not isinstance(prefix, str) or len(prefix) > 256
                 or (changed and not prefix) or not isinstance(serial, str)
                 or scope not in CHANGED_SCOPES):
             raise ValueError('复核已有包时必须指定类别或前缀，例如 paintingface/')
+        effective_dorm = include_dorm or (changed and prefix.casefold().startswith('dorm3d'))
         self.progress = '核对 MuMu 设备清单和实际路径…'
         self._measure('扫描设备清单')
         remote = self.device_factory(serial)
@@ -571,16 +577,19 @@ class LiveUpdate:
         local = delta.local_index(self.root / 'files/AssetBundles')
         rows, counts = _select(device, archived, history, local, prefix, changed, installed,
                                progress=self._measure, scope=scope if changed else 'all',
-                               allow_config_baseline=self.allow_config_baseline)
+                               allow_config_baseline=self.allow_config_baseline,
+                               include_dorm=effective_dorm)
         self._measure('复核设备清单')
         remote.check(hashes)
         scan_id = secrets.token_hex(16)
         self.scan = dict(id=scan_id, serial=remote.serial, device=device, hashes=hashes,
                          ledger=ledger_id, history=history_id, rows=rows, changed=changed,
-                         scope=scope if changed else 'all', expires=time.monotonic() + TTL)
+                         scope=scope if changed else 'all', include_dorm=effective_dorm,
+                         expires=time.monotonic() + TTL)
         return dict(scan_id=scan_id, serial=remote.serial, rows=rows, counts=counts,
                     total=len(device), max_files=MAX_FILES, max_bytes=MAX_BYTES,
-                    scope=scope if changed else 'all', changed=changed)
+                    scope=scope if changed else 'all', changed=changed,
+                    include_dorm=effective_dorm)
 
     def _context(self, scan):
         remote = self.device_factory(scan['serial'])

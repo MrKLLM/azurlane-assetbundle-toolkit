@@ -25,9 +25,11 @@ class CatalogTests(unittest.TestCase):
     @patch.object(catalog, '_object', return_value={})
     def test_all_current_top_directories(self, _):
         groups = {
+            'core': 'sharecfgdata shader spineshader custom_builtin custom_builtin_shader',
+            'dorm': 'dorm3d',
             'art': 'painting paintingface metapainting',
             'motion': 'spinepainting live2d',
-            'scene': 'actremasterbg bg buildingbg gallerypic mangapic',
+            'scene': 'actremasterbg bg buildingbg gallerypic mangapic helpbg backyardbg newshipbg worldhelpbg lotterybg',
             'frame': 'iconframe iconframe4display chatframe chatframe4display',
             'audio': 'cue',
             'icon': ('chargeicon herohrzicon item memoryicon props qicon shipyardicon '
@@ -42,6 +44,10 @@ class CatalogTests(unittest.TestCase):
             for cat in categories.split():
                 with self.subTest(cat=cat):
                     self.assertEqual(self.rows(cat + '/123')[0]['group'], group)
+        for root_pkg in ('dependencies', 'scripts32', 'scripts64', 'shader', 'spineshader',
+                         'custom_builtin', 'custom_builtin_shader'):
+            with self.subTest(root_pkg=root_pkg):
+                self.assertEqual(self.rows(root_pkg)[0]['group'], 'core')
 
     @patch.object(catalog, '_object', return_value={})
     def test_subtypes_and_prefix(self, _):
@@ -54,6 +60,10 @@ class CatalogTests(unittest.TestCase):
             'cue/cv-970115-battle.b': '战斗语音', 'cue/cv-970115-gift.b': '礼物语音',
             'cue/cv-970115.b': '角色语音', 'cue/bgm-theme-maxiimmelmann-ironbloodmeta.b': '背景音乐',
             'spinepainting/611_self_up_skeletondata.asset_res': 'Spine 骨骼资源',
+            'dorm3d/character/tianlangxing_db': '3D 宿舍角色',
+            'dorm3d/scenesres/room01': '3D 宿舍场景',
+            'dorm3d/furniture/bed01': '3D 宿舍家具',
+            'dorm3d/animations/idle': '3D 宿舍动作',
             'x/painting/abc': '其他资源', 'painting': '其他资源',
         }
         self.assertEqual([r['kind'] for r in self.rows(*cases)], list(cases.values()))

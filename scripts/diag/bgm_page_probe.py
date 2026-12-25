@@ -546,22 +546,25 @@ def main():
             const lg=window.LiquidGlass?{on:LiquidGlass.on,buckets:LiquidGlass.buckets,filters:LiquidGlass.filters}:null;
             const liq=window.BgmLiquid?BgmLiquid.stats():null;
             return {barBf,barHasBglg:barEl.classList.contains('bglg'),lg,liq,
-              tideHasPx:hasPx('tideCv'),dropCount:dropNodes.length,hasDropFilter,
+              tideHasPx:hasPx('tideCv'),orbHasPx:hasPx('ppOrb'),
+              dropCount:dropNodes.length,hasDropFilter,
               play:bf(el),plainZero:n,fg,bg,contrast}})()""")
         # 2026-12-25：纯粹冰海琉璃 —— 移除外壳假水滴(#dropLens / .drop)；
         # 播放器单盒挂载 LiquidGlass 真边缘折射，591 条普通曲目行严格零 backdrop-filter；
-        # WebGL2 光学棱镜光液槽(#tideCv)与悬停/拖拽透镜变形就绪。
+        # WebGL2 光学棱镜光液槽(#tideCv)与透明卫星轨道球体播放键(#ppOrb)就绪。
         say(isinstance(d5, dict) and 'blur' in str(d5.get('barBf', ''))
             and d5.get('plainZero') is True
             and (not d5.get('lg') or d5['lg'].get('buckets', 0) <= 2),
             f"夜主题：播放器玻璃折射生效（桶数 ≤2）且普通曲目行零 backdrop-filter: {d5}")
         liq = d5.get('liq') if isinstance(d5, dict) else None
-        say(isinstance(d5, dict) and d5.get('tideHasPx')
+        say(isinstance(d5, dict) and d5.get('tideHasPx') and d5.get('orbHasPx')
             and d5.get('dropCount', -1) == 0 and d5.get('hasDropFilter') is False
             and isinstance(liq, dict) and liq.get('inited') is True
-            and liq.get('renderer') in ('webgl2', 'webgl', '2d') and liq.get('frames', 0) >= 1,
-            f"假水滴已移除且 WebGL2 光液槽(#tideCv)渲染正常: "
+            and liq.get('renderer') in ('webgl2', 'webgl', '2d')
+            and liq.get('frames', 0) >= 1 and liq.get('orbFrames', 0) >= 1,
+            f"假水滴已移除且 WebGL2 光液槽(#tideCv)与轨道球体(#ppOrb)渲染正常: "
             f"tide={d5.get('tideHasPx') if isinstance(d5,dict) else None}, "
+            f"orb={d5.get('orbHasPx') if isinstance(d5,dict) else None}, "
             f"drops={d5.get('dropCount') if isinstance(d5,dict) else None}, "
             f"dropFilter={d5.get('hasDropFilter') if isinstance(d5,dict) else None}, "
             f"liq={liq}")

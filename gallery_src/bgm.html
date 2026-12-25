@@ -736,7 +736,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
     </div>
     <div class="bar-transport">
       <button type="button" id="prev" title="上一首（Ctrl+←）" aria-label="上一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zm3 7l9 7V5z"/></svg></button>
-      <button type="button" id="pp" title="播放 / 暂停（空格）" aria-label="播放或暂停"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppath" d="M8 5v14l11-7z"/></svg></button>
+      <button type="button" id="pp" title="播放 / 暂停（空格）" aria-label="播放或暂停"><canvas class="pp-orb" id="ppOrb" aria-hidden="true"></canvas><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppath" d="M8 5v14l11-7z"/></svg></button>
       <button type="button" id="next" title="下一首（Ctrl+→）" aria-label="下一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM6 19l9-7-9-7z"/></svg></button>
     </div>
     <div class="bar-right">
@@ -918,9 +918,9 @@ async function boot(){
   th.onclick=e=>{const b=e.target.closest('button');if(!b)return;
     [...th.querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));
     syncSegThumb(th);};
-  /* 播放器冰海琉璃：挂载单盒真实边缘折射 + WebGL2 光学棱镜光液槽 */
+  /* 播放器冰海琉璃：挂载单盒真实边缘折射 + WebGL2 光学棱镜光液槽 + 透明轨道球体播放键 */
   if(window.BgmLiquid){
-    BgmLiquid.init({bar:$('bar'), tide:$('tide'), tideCanvas:$('tideCv'), audio:A});
+    BgmLiquid.init({bar:$('bar'), tide:$('tide'), tideCanvas:$('tideCv'), playBtn:$('pp'), orbCanvas:$('ppOrb'), audio:A});
     BgmLiquid.setKnownDuration(knownDur);
   }
   if(window.LiquidGlass&&LiquidGlass.on){

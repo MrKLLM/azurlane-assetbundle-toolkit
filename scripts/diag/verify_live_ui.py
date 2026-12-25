@@ -89,7 +89,9 @@ def main():
         shot('start')
         js('await g("Check").onclick(); if(g("Work").hidden)throw Error(g("Status").textContent)')
         shot('list')
+        assert js('return g("List").getBoundingClientRect().height') >= 400
         assert js('return g("List").querySelectorAll("article").length') == 60
+        js('g("None").click()')
         assert js('''g('Size').value='big';g('Size').dispatchEvent(new Event('change'));
             return g('List').querySelectorAll('article').length;''') == min(60,sum(r['size'] >= 10485760 for r in scan['rows']))
         js('g("Reset").click()')

@@ -375,6 +375,25 @@ class LiveTests(unittest.TestCase):
             self.assertEqual(scoped.call_count, 2)
         self.post('scope', plan_id='f' * 64, expected=422)
 
+    def test_include_dorm_optional_scan_and_guard(self):
+        scan_off = self.post('check', serial='', prefix='', changed=False, include_dorm=False)
+        self.assertNotIn('dorm3d/new', [r['path'] for r in scan_off['rows']])
+        self.assertEqual(scan_off['counts'].get('dorm'), 1)
+        self.post('check', serial='', prefix='', changed=False, include_dorm='yes', expected=400)
+
+        scan_on = self.post('check', serial='', prefix='', changed=False, include_dorm=True)
+        paths = [r['path'] for r in scan_on['rows']]
+        self.assertIn('dorm3d/new', paths)
+        self.assertEqual(scan_on['counts'].get('dorm_included'), 1)
+        idx = paths.index('dorm3d/new')
+        review = self.post('stage', scan_id=scan_on['scan_id'], selected=[idx])
+        self.assertEqual(review['paths'], ['AssetBundles/dorm3d/new'])
+        self.install(review)
+        self.assertEqual((self.ab / 'dorm3d/new').read_bytes(), b'new')
+        pid = review['plan_id']
+        self.post('rollback', plan_id=pid, confirm=pid[:8])
+        self.assertFalse((self.ab / 'dorm3d/new').exists())
+
 
 if __name__ == '__main__':
     unittest.main()

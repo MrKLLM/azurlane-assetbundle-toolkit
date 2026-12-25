@@ -14019,3 +14019,27 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - 桌面端偶发旧判据 `顶部复位键回到顶部（scrollTop=140）`（平滑滚动时序，窄屏为 0 PASS）；探针 `d_drag` 因 `bub` CSS 过渡未完在合成事件瞬间读出 `bubOp=0`（截图 `bgm_shot_bar_drag.png` 实见 `1:12` 气泡）。
 
 **涉及文件**：`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`scripts/diag/bgm_page_probe.py`。
+
+
+---
+
+## §279 音乐库透明轨道球体播放键 + 更新台挑选区扩容与分类重构/3D 宿舍可选扫描（2026-12-25）
+
+**改动要点**：
+1. **透明卫星轨道球体播放键（`gallery_src/bgm_liquid.js` / `bgm.html` / `bgm_chart.css`）**：
+   - 将 `#pp` 从实心蓝光珠改为 54×54px 透明空心水晶球 + 外扩 6px 的 `#ppOrb` 画布（复用 `BgmLiquid` 主 rAF 循环，不新增循环）。
+   - `OrbitalPlayButton` 绘制 4 条交错 3D 倾角轨道（`24°/68°/116°/154°`、无地球实体）、透视前后深度分层、卫星光点与 28° 渐隐尾迹，随鼠标相对偏移与滑动增量做带惯性衰减的 3D 旋转，播放时平稳自转并随 `bass` 轻脉冲；昼/夜双主题各自适配高对比度轨道与播放图标色。
+2. **更新台「挑选资产」可视区大幅扩容（`scripts/panel_page.html`）**：
+   - 仅在 `data-view=pick/review` 下隐藏顶部 `#livePreflightBar` 并紧致头栏、统计条、筛选栏、分页、底栏与行高（`.lv-row` `60px→38px`），左侧 `#liveRail` 同步紧致；`start` 视图完全不动。
+   - 1440×850 实测：`#liveList` 高 **438px**、单屏完整可见 **11 条**（含半露 12 条，原约 4 条），左侧全部 12 项分类零滚动完整显示（`railScroll == railClient == 579px`）。
+3. **资产分类重构 + 3D 宿舍可选扫描 + 必拉类默认勾选（`scripts/mumu_live.py` / `mumu_catalog.py` / `pipeline_panel.py` / `panel_page.html`）**：
+   - `mumu_catalog.py` 新增 `_ROOT_RULES`（避免无前缀单文件名如 `'painting'` 被误归类），把 `dependencies`/`scripts32`/`scripts64`/`sharecfgdata`/`shader`/`spineshader`/`custom_builtin`/`custom_builtin_shader` 独立拆入 `core`（「核心配置与依赖」）；新增 `dorm`（「3D 宿舍」，细分子类角色/场景/家具/动作）；补齐 `export_assets.py` 的 5 个背景目录至 `scene`（`helpbg`/`backyardbg`/`newshipbg`/`worldhelpbg`/`lotterybg`）。
+   - `mumu_live.py` `_select`/`LiveUpdate.check` 新增 `include_dorm=False` 可选布尔参数（`pipeline_panel.py` 严格校验布尔类型），纳入时计入 `counts['dorm_included']`（`archived` 仍优先保护）；复核 `dorm3d/` 前缀时自动开启。
+   - 更新台普通新增默认勾选「扫描时纳入 3D 宿舍」，扫描完成后自动勾选 5 个必拉类（`core`/`art`/`motion`/`audio`/`scene`），`3D 宿舍` 归入「按需可选」且**默认不勾选**。
+
+**验证**：
+- `unittest` `test_mumu_catalog.py` + `test_mumu_live.py` + `test_mumu_config_source.py`：**30/30 OK**（含 `include_dorm=True` 完整 `stage→apply→rollback` 与参数校验）。
+- `bgm_page_probe.py`（桌面 1280×900）：`orbHasPx=True`、`orbFrames=249`、`renderer='webgl2'`、`dropCount=0`、`bubOp=0.84`、`expand=0.814`、`drag=0.895`、昼/夜对比度 6.59:1 / 10.64:1（仅既有旧判据「顶部复位键回到顶部」偶发平滑滚动未完）。
+- `panel_live_probe.py`：PASS 全绿；离线 `verify_picker_ui.py`（1440×850）：`listH=438`、`visItems=11`、`selected=49`（精确命中 5 必拉类）、`dormChecked=False`、`railScroll=railClient=579`。
+
+**涉及文件**：`gallery_src/bgm_liquid.js`、`gallery_src/bgm.html`、`gallery_src/bgm_chart.css`、`scripts/mumu_live.py`、`scripts/mumu_catalog.py`、`scripts/pipeline_panel.py`、`scripts/panel_page.html`、`scripts/diag/bgm_page_probe.py`、`scripts/diag/test_mumu_catalog.py`、`scripts/diag/test_mumu_live.py`、`scripts/diag/verify_live_ui.py`。

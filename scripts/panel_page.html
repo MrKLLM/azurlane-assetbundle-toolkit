@@ -2507,6 +2507,43 @@ body:has(#bgart.is-photo) #mainNow.now{
   #liveBox.live-inline{height:auto!important;width:auto!important;border-radius:18px!important}
   #liveBox .lv-preflight{padding:8px 12px!important}
 }
+/* 2026-12-25：挑选/复核视图紧致化，把中间 #liveList 可视高度从 ~290px 扩容至 440–610px（10–15 条） */
+#liveBox.live-inline:is([data-view=pick],[data-view=review]){
+  margin:6px auto 8px!important;
+  width:min(1380px,calc(100% - 28px))!important;
+}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #livePreflightBar{display:none!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-head{padding:7px var(--gap)!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-seal{width:26px!important;height:26px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-brand h2{font-size:16px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveSummary{padding:5px var(--gap)!important;font-size:11.5px;gap:12px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-bar{padding:7px 0 5px!important;gap:6px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-search input,
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveChoose select{min-height:31px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-subbar{min-height:26px!important;margin-bottom:5px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-columns{min-height:28px!important;font-size:11.5px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #livePager{min-height:32px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveBottom,
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveReview{padding:8px var(--gap)!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveSelected{font-size:19px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-main{min-height:36px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveRail{padding:10px 10px 8px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveRail h4{padding:0 8px 8px;font-size:13px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveGroups{gap:2px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) #liveGroups .lv-category button{min-height:30px!important;padding:4px 8px!important;font-size:12.5px!important}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-cat-sep{
+  margin:7px 8px 3px;padding-top:6px;border-top:1px solid var(--rule);
+  font:500 10.5px/1.2 var(--font-ui);color:var(--ink-3);letter-spacing:.04em}
+@media(max-width:940px){#liveBox .lv-cat-sep{display:none!important}}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-row{min-height:38px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-row label{padding:4px 0;gap:9px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-tile{width:25px;height:25px;border-radius:6px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-tile svg{width:15px;height:15px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-thumb{width:28px;height:28px}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-name b{font-size:13px;line-height:1.25}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-name code{font-size:11px;line-height:1.2}
+#liveBox.live-inline:is([data-view=pick],[data-view=review]) .lv-rail-note{margin:10px 8px 0;padding-top:8px;font-size:11px;line-height:1.55}
+
 /* 互斥显示规则必须在所有 display:flex!important 之后，确保 hidden 绝对生效 */
 #liveBox.live-inline[hidden],#mainNow.now[hidden],#liveLanding{display:none!important}
 
@@ -2758,13 +2795,14 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
       <div class="lv-config">
         <h4>检查范围</h4>
         <div id="liveMode" role="group" aria-label="检查范围">
-          <button data-mode="new" aria-pressed="true"><i data-icon="plus"></i><span><b>普通新增</b><span>只找未收录的包，排除已归档、宿舍和限制类别。</span></span></button>
+          <button data-mode="new" aria-pressed="true"><i data-icon="plus"></i><span><b>普通新增</b><span>扫描未收录的新包，自动勾选核心配置/立绘/动态/音频/背景；3D 宿舍独立分类且默认不勾选。</span></span></button>
           <button data-mode="changed" aria-pressed="false"><i data-icon="compare"></i><span><b>复核已有包</b><span>按目录检查纹理、文本或音频差异，保护本地修改。</span></span></button>
         </div>
+        <label class="lv-field lv-check" id="liveDormWrap"><input id="liveIncludeDorm" type="checkbox" checked> 扫描时纳入 3D 宿舍（独立归入「3D 宿舍」分类且默认不勾选，供需要的用户按需拉取）</label>
         <label class="lv-field" id="liveScope" hidden>要复核的目录或路径前缀<input id="livePrefix" list="liveFolders" placeholder="选择常用目录，或输入更细的路径" autocomplete="off"></label>
         <label class="lv-field" id="liveDeltaWrap" hidden>候选范围<select id="liveDelta" aria-label="复核候选范围"><option value="different">仅与设备清单不同（推荐）</option><option value="delta64">大小差 &gt; 64 B（优先复核）</option><option value="delta1k">大小差 &gt; 1 KB</option><option value="all">该目录下全部已有包</option></select></label>
         <label class="lv-field lv-check" id="liveSkipWrap" hidden><input id="liveSkipPixels" type="checkbox" checked> 跳过只有纹理像素微差的包（先处理明确变化）</label>
-        <datalist id="liveFolders"><option value="painting/">舰船立绘</option><option value="paintingface/">立绘表情</option><option value="spinepainting/">动态立绘</option><option value="live2d/">Live2D</option><option value="cue/">语音与音乐</option><option value="bg/">场景背景</option><option value="gallerypic/">图鉴插画</option><option value="activitybanner/">活动横幅</option><option value="squareicon/">方形头像</option><option value="props/">道具</option><option value="char/">角色模型</option><option value="ui/">界面</option><option value="orbit/">轨道与特效</option><option value="sfurniture/">宿舍家具</option><option value="chapter/">章节资源</option><option value="shipmodels/">舰船贴图</option><option value="map/">地图</option><option value="sharecfgdata/">配置表</option></datalist>
+        <datalist id="liveFolders"><option value="dependencies">资源依赖表</option><option value="painting/">舰船立绘</option><option value="paintingface/">立绘表情</option><option value="spinepainting/">动态立绘</option><option value="live2d/">Live2D</option><option value="cue/">语音与音乐</option><option value="bg/">场景背景</option><option value="gallerypic/">图鉴插画</option><option value="dorm3d/">3D 宿舍</option><option value="activitybanner/">活动横幅</option><option value="squareicon/">方形头像</option><option value="props/">道具</option><option value="char/">角色模型</option><option value="ui/">界面</option><option value="orbit/">轨道与特效</option><option value="sfurniture/">宿舍家具</option><option value="chapter/">章节资源</option><option value="shipmodels/">舰船贴图</option><option value="map/">地图</option><option value="sharecfgdata/">配置表</option></datalist>
         <details id="liveAdvanced"><summary>连接设置 <span id="liveAuto">自动识别单个 MuMu</span></summary>
           <label class="lv-field">模拟器地址<input id="liveSerial" placeholder="多开时填写，例如 127.0.0.1:16384" autocomplete="off"></label>
         </details>
@@ -5747,6 +5785,8 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     all:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     art:'M5 20c0-4 3-6 7-6s7 2 7 6 M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M19 2v5m-2.5-2.5h5',
     motion:'M7 3l14 9-14 9z M3 5v14', audio:'M9 18V5l11-2v13 M9 9l11-2 M9 18a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0 M20 16a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
+    core:'M8 8h8v8H8z M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3',
+    dorm:'M12 2.5L21 7.5v9L12 21.5 3 16.5v-9z M3 7.5l9 5 9-5 M12 12.5v9',
     scene:'M3 4h18v16H3z M3 17l6-6 5 5 3-3 4 4 M17 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
     frame:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6 M7 7h10v10H7z',
     icon:'M12 2l10 10-10 10L2 12z M12 7l5 5-5 5-5-5z',combat:'M12 2L3 6v5q0 6 9 11 9-5 9-11V6z M12 6v11 M7 10h10',
@@ -5760,7 +5800,8 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
   const rose='<svg viewBox="-50 -50 100 100" width="100%" fill="none" stroke="currentColor" aria-hidden="true"><circle r="37"/><circle r="32" stroke-dasharray="1 3.19"/><circle r="21" opacity=".6"/>'+Array.from({length:8},(_,i)=>'<g transform="rotate('+i*45+') scale('+(i%2?.61:1)+')"><path d="M0-47L-7-7 0 0 7-7Z"/><path d="M0-47V0L7-7Z" fill="currentColor"/></g>').join('')+'<circle r="4" fill="var(--paper-3)"/></svg>';
   box.querySelectorAll('[data-icon]').forEach(n=>n.insertAdjacentHTML('afterbegin',svg(n.dataset.icon,n.closest('#liveMode')?23:17)));
   box.querySelectorAll('.lv-seal,.lv-chart,.lv-orbit').forEach(n=>n.innerHTML=rose);
-  const groups={all:['全部内容','accent'],art:['舰船立绘','accent'],motion:['动态立绘','teal'],audio:['语音与音乐','ochre'],scene:['背景与插画','moss'],frame:['头像框与气泡','ochre'],icon:['头像与道具','teal'],combat:['战斗与装备','accent'],ui:['活动与界面','moss'],other:['其他资源','ink-2']};
+  const groups={all:['全部内容','accent'],core:['核心配置与依赖','ochre'],art:['舰船立绘','accent'],motion:['动态立绘','teal'],audio:['语音与音乐','ochre'],scene:['背景与插画','moss'],dorm:['3D 宿舍','ink-2'],frame:['头像框与气泡','ochre'],icon:['头像与道具','teal'],combat:['战斗与装备','accent'],ui:['活动与界面','moss'],other:['其他资源','ink-2']};
+  const DEFAULT_GROUPS=new Set(['core','art','motion','audio','scene']);
   const fmt=n=>n.toLocaleString('zh-CN'), size=b=>b>=1048576?(b/1048576).toFixed(2)+' MiB':b>=1024?(b/1024).toFixed(1)+' KiB':b+' B';
   const norm=s=>String(s??'').normalize('NFKC').toLowerCase().replaceAll('\\','/');
   const sum=rows=>rows.reduce((v,r)=>v+r.size,0);
@@ -5905,7 +5946,7 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     finally{clearInterval(timer);busy=false;history().catch(()=>show('History',false));}
   }
   function mode(value){
-    changed=value==='changed';show('Scope',changed);show('DeltaWrap',changed);show('SkipWrap',changed);
+    changed=value==='changed';show('DormWrap',!changed);show('Scope',changed);show('DeltaWrap',changed);show('SkipWrap',changed);
     el('Mode').querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',n.dataset.mode===value));
     if(changed)el('Prefix').focus();
   }
@@ -5933,10 +5974,16 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     expanded.clear();el('KindHeading').textContent=inReview()?'实测内容 / 状态':'内容类型';
     options(el('State'),inReview()?[['all','全部结果'],['ok','可安装'],['skip','已跳过']]:[['all','全部状态'],['yes','只看已选'],['no','只看未选']]);
     const stats=new Map([['all',rows.length]]);for(const r of rows){stats.set(r.group,(stats.get(r.group)||0)+1);}
-    el('Groups').innerHTML=Object.entries(groups).filter(([k])=>k==='all'||stats.has(k)).map(([k,[title,tone]])=>
-      '<div class="lv-category"><button style="--tone:var(--'+tone+')" data-group="'+k+'">'+svg(k)+title+'<span>'+fmt(k==='all'?rows.length:stats.get(k))+'</span></button>'+
-      (!inReview()?'<input type="checkbox" data-category="'+k+'" data-count="'+stats.get(k)+'" aria-label="整类选择：'+title+'" title="勾选或取消整类：'+title+'（不受搜索限制）">':'')+'</div>').join('');
-    el('Note').textContent=inReview()?'展开每行，查看解包确认的纹理、文本、音轨及未判定对象。':'点分类名筛选，勾选框选择整类。空格组合，减号排除，Shift 连选。展开可看推断用途。';
+    const present=Object.entries(groups).filter(([k])=>k==='all'||stats.has(k));
+    const hasCore=present.some(([k])=>DEFAULT_GROUPS.has(k));
+    const hasOpt=present.some(([k])=>k!=='all'&&!DEFAULT_GROUPS.has(k));
+    let sepAdded=false;
+    el('Groups').innerHTML=present.map(([k,[title,tone]])=>{
+      const sep=(!sepAdded&&hasCore&&hasOpt&&k!=='all'&&!DEFAULT_GROUPS.has(k))?(sepAdded=true,'<div class="lv-cat-sep">按需可选</div>'):'';
+      return sep+'<div class="lv-category"><button style="--tone:var(--'+tone+')" data-group="'+k+'">'+svg(k)+title+'<span>'+fmt(k==='all'?rows.length:stats.get(k))+'</span></button>'+
+      (!inReview()?'<input type="checkbox" data-category="'+k+'" data-count="'+stats.get(k)+'" aria-label="整类选择：'+title+'" title="勾选或取消整类：'+title+'（不受搜索限制）">':'')+'</div>';
+    }).join('');
+    el('Note').textContent=inReview()?'展开每行，查看解包确认的纹理、文本、音轨及未判定对象。':'已自动勾选必拉类；点分类名筛选，勾选框选整类，3D 宿舍按需自选。';
     resetFilters();
   }
   function tokens(){return norm(el('Query').value).split(/\s+/).filter(Boolean);}
@@ -6078,11 +6125,14 @@ $$('#detail [data-dclose]').forEach(el=>el.onclick=closeDetail);
     if(recoverable&&!await ask('重新检查并丢弃上次暂存？','上次已下载 '+recoverable.count+' 个包还没换入。重新检查会先丢弃这批暂存，之后需要重新下载。','丢弃并重新检查'))return;
     await run('检查更新',0,async()=>{
       if(recoverable){await request('discard',{plan_id:recoverable.plan_id});recoverable=null;renderNotice();}
-      scan=await request('check',{serial:el('Serial').value.trim(),prefix,changed,scope:changed?el('Delta').value:'all'});
-      rows=makeRows(scan.rows);chosen.clear();const c=scan.counts;
+      const wantDorm=!changed?!!(el('IncludeDorm')&&el('IncludeDorm').checked):prefix.toLowerCase().startsWith('dorm3d');
+      scan=await request('check',{serial:el('Serial').value.trim(),prefix,changed,scope:changed?el('Delta').value:'all',include_dorm:wantDorm});
+      rows=makeRows(scan.rows);chosen.clear();
+      if(!changed){for(const r of rows)if(DEFAULT_GROUPS.has(r.group))chosen.add(r.i);}
+      const c=scan.counts;
       el('Source').textContent=scan.serial+' · '+(changed?'复核 '+prefix+' · '+el('Delta').selectedOptions[0].text:'普通新增');
       if(changed){const sd=rows.filter(r=>r.delta).length;el('Counts').textContent='候选 '+fmt(rows.length)+'（大小差 '+fmt(sd)+'）　设备共 '+fmt(scan.total)+'　旧路径缺失 '+fmt(c.lost||0)+'　本地保护 '+fmt(c.held||0);}
-      else el('Counts').textContent='核对 '+fmt(scan.total)+'　归档 '+fmt(c.archived||0)+'　宿舍 '+fmt(c.dorm||0)+'　旧路径缺失 '+fmt(c.lost||0)+'　限制 '+fmt(c.excluded||0);
+      else el('Counts').textContent='核对 '+fmt(scan.total)+'　归档 '+fmt(c.archived||0)+'　'+(c.dorm_included?'含 3D 宿舍 '+fmt(c.dorm_included):'宿舍 '+fmt(c.dorm||0))+'　旧路径缺失 '+fmt(c.lost||0)+'　限制 '+fmt(c.excluded||0);
       view('pick',1);prepare();
     });
   };
