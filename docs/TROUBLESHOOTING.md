@@ -14048,3 +14048,8 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 - **根因**：`dependencies`、`sharecfgdata/*`、`scripts32/64`、`shader`/`spineshader`/`custom_builtin*` 在本地已存在，游戏更新时是原地变更而非纯新增文件名；`mumu_live._select` 在 `changed=False` 下过滤掉所有 `name in local`，导致 `core` 计数恒为 0 并被左侧栏 `stats.has(k)` 隐藏。
 - **修法**：`mumu_live.py` 新增 `CORE_UPDATE_NAMES` / `_is_core_package` 及 `include_core_updates=False` 参数（`pipeline_panel.py` 严格校验布尔类型），普通新增下自动对比并混合纳入已变更核心包（`replace: True`、`counts['core_updates']`），`_stage` 按单条 `expect_existing` 支持同批混合新增与自动备份替换（`mumu_publish` 原生支持按 `old` 是否为 `None` 区分新增/备份回滚）；`panel_page.html` 常驻显示 `core` 分类（0 项时灰显禁用并提示本地已最新）、行标签标 `· 更新`、紧致侧栏确保 12 项分类在 850px 高屏下零滚动完整显示。
 - **验证**：`unittest` **31/31 OK**（新增 `test_include_core_updates_mixed_batch_and_rollback` 覆盖混合新增+核心配置更新+自动备份+一键回滚）、`panel_live_probe.py` 全绿、`verify_picker_ui.py` 实测有更新/0 项两种状态均 `ALL_PICKER_OK=True` 且 `railScroll == railClient == 579px`。
+
+**补记（更新台纯净模式夜间「还原」按钮隐身 + 顶栏残框，2026-12-25）**：
+- **根因**：`body.night header .act button`（特异度 `0,2,2`）盖过 `.zenbtn.on`（`0,2,0`）的 `background:var(--accent)!important`，而 `body.night .zenbtn.on`（`0,3,1`）又压了深藏青字色，导致夜读进入纯净模式后「还原」按钮变成透明底+深蓝字几乎融进暗背景；另 `body.zen header` 只清了 `border-bottom-color`，上/左/右三条边框仍残留。
+- **修法**：`scripts/panel_page.html` 改为 `body.zen header` 四边 `border-color:transparent!important` + `pointer-events:none!important`，并以 `body.zen header .act button#bZen` / `body.night.zen header .act button#bZen` 高特异度规则锁定昼（白底蓝字）/夜（冰蓝底深墨字）不透明悬浮胶囊与 `::after` 禁用。
+- **验证**：`verify_panel_zen_fix.py`（独立端口，不扰动运行中服务）实测 `bgAlpha=0.94`、`contrast=9.74:1`、四边边框全透明、**真实 CDP 鼠标点击** `realMouseClick=True`、`Z`/`Esc` 进退正常，截图目视确认；`panel_live_probe.py` PASS 全绿。

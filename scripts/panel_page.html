@@ -2653,13 +2653,26 @@ body.night .zenbtn.on{color:#06253c!important}
 body.zen #mainNow,body.zen #liveBox,body.zen #stepsbar,
 body.zen #runline,body.zen #warn{
   opacity:0!important;pointer-events:none!important;transform:translateY(16px)!important}
-body.zen header{background:transparent!important;border-bottom-color:transparent!important;
-  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.zen header{background:transparent!important;border-color:transparent!important;
+  box-shadow:none!important;pointer-events:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.zen header .act{pointer-events:none!important}
 body.zen header .brand,body.zen header .act>*:not(#bZen){
   opacity:0!important;pointer-events:none!important}
-body.zen #bZen{position:fixed!important;top:14px!important;right:20px!important;z-index:60!important;
-  opacity:1!important;pointer-events:auto!important;
+body.zen header .act button#bZen{
+  position:fixed!important;top:14px!important;right:20px!important;z-index:60!important;
+  opacity:1!important;pointer-events:auto!important;cursor:pointer!important;
+  border-radius:999px!important;padding:7px 16px!important;font-weight:600!important;
+  background:rgba(255,255,255,.92)!important;color:#0B57D0!important;
+  border:1px solid rgba(11,87,208,.35)!important;
+  box-shadow:0 6px 20px rgba(15,27,51,.18)!important;
   backdrop-filter:blur(16px) saturate(1.5)!important;-webkit-backdrop-filter:blur(16px) saturate(1.5)!important}
+body.night.zen header .act button#bZen{
+  background:rgba(124,196,250,.94)!important;color:#06142B!important;
+  border:1px solid rgba(220,242,255,.72)!important;
+  box-shadow:0 6px 24px rgba(0,12,32,.58)!important}
+body.zen header .act button#bZen::after{display:none!important}
+body.zen header .act button#bZen:hover{filter:brightness(1.08);transform:translateY(-1px)!important}
 #liveBox #liveMode button{transition:transform .18s cubic-bezier(.2,.8,.2,1),background .16s ease,border-color .16s ease!important}
 #liveBox #liveMode button:hover{transform:translateY(-2px)!important}
 
