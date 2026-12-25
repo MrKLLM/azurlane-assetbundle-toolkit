@@ -682,96 +682,77 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;
 </div>
 
 <div class="bar" id="bar">
-  <svg class="barwater" viewBox="0 0 1200 28" preserveAspectRatio="none" aria-hidden="true">
-    <path class="bw1" d="M0 15 C 40 6 80 24 120 15 S 200 6 240 15 S 320 24 360 15 S 440 6 480 15 S 560 24 600 15 S 680 6 720 15 S 800 24 840 15 S 920 6 960 15 S 1040 24 1080 15 S 1160 6 1200 15 L1200 28 L0 28 Z"/>
-    <path class="bw2" d="M0 20 C 50 12 100 27 150 20 S 250 12 300 20 S 400 27 450 20 S 550 12 600 20 S 700 27 750 20 S 850 12 900 20 S 1000 27 1050 20 S 1150 12 1200 20 L1200 28 L0 28 Z"/>
-    <path class="bwcrest" d="M0 15 C 40 6 80 24 120 15 S 200 6 240 15 S 320 24 360 15 S 440 6 480 15 S 560 24 600 15 S 680 6 720 15 S 800 24 840 15 S 920 6 960 15 S 1040 24 1080 15 S 1160 6 1200 15"/>
-  </svg>
-  <svg class="barcompass" viewBox="0 0 100 100" aria-hidden="true">
-    <circle cx="50" cy="50" r="38"/><circle cx="50" cy="50" r="24"/>
-    <path d="M50 6 L55 45 L94 50 L55 55 L50 94 L45 55 L6 50 L45 45 Z"/>
-    <path d="M50 14 L50 86 M14 50 L86 50 M25 25 L75 75 M25 75 L75 25" opacity=".5"/>
-  </svg>
-  <svg class="barwave" viewBox="0 0 1000 8" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 4 C 42 0 84 8 126 4 S 210 0 252 4 S 336 8 378 4 S 462 0 504 4 S 588 8 630 4 S 714 0 756 4 S 840 8 882 4 S 966 0 1000 4"/>
-  </svg>
-  <span class="bc tl" aria-hidden="true"></span><span class="bc tr" aria-hidden="true"></span>
-  <span class="bc bl" aria-hidden="true"></span><span class="bc br" aria-hidden="true"></span>
-  <div class="modes" role="group" aria-label="播放模式">
-    <span class="mlabel">播放模式</span>
-    <button type="button" data-mode="seq" aria-pressed="false">顺序</button>
-    <button type="button" data-mode="loop" aria-pressed="false">列表循环</button>
-    <button type="button" data-mode="one" aria-pressed="false">单曲循环</button>
-    <button type="button" data-mode="shuffle" aria-pressed="false">随机</button>
-    <span class="mhint">M 切换</span>
-  </div>
   <div class="seekrow">
     <span class="tm" id="t0">0:00</span>
-  <div class="tide" id="tide">
-    <svg viewBox="0 0 1000 46" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style="stop-color:var(--brand);stop-opacity:.62"/>
-          <stop offset="1" style="stop-color:var(--brand-d);stop-opacity:.30"/></linearGradient>
-        <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style="stop-color:var(--brand);stop-opacity:.26"/>
-          <stop offset="1" style="stop-color:var(--brand);stop-opacity:.10"/></linearGradient>
-        <!-- 笔触横向淡入淡出（2026-10-20 加）。
-             为什么不用 mask：mask 的渐变是固定坐标系写的，而"前沿在哪"每帧都在变，
-             固定渐变追不上 —— 前沿会是一条硬边，正是要消掉的那个东西。
-             改法是把同一层横向渐变**每帧重设 stop 的 x 位置**（见 draw() 里的 inkGrad），
-             让淡出窗口始终贴着当前进度。userSpaceOnUse 才能用 viewBox 坐标（0..1000）。 -->
-        <linearGradient id="ink1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0">
-          <stop id="k1a" offset="0" style="stop-color:#fff;stop-opacity:0"/>
-          <stop id="k1b" offset="0.06" style="stop-color:#fff;stop-opacity:.55"/>
-          <stop id="k1c" offset="0.5" style="stop-color:#fff;stop-opacity:1"/>
-          <stop id="k1d" offset="0.92" style="stop-color:#fff;stop-opacity:.72"/>
-          <stop id="k1e" offset="1" style="stop-color:#fff;stop-opacity:0"/>
-        </linearGradient>
-        <linearGradient id="ink2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0">
-          <stop id="k2a" offset="0" style="stop-color:#fff;stop-opacity:0"/>
-          <stop id="k2b" offset="0.06" style="stop-color:#fff;stop-opacity:.45"/>
-          <stop id="k2c" offset="0.5" style="stop-color:#fff;stop-opacity:1"/>
-          <stop id="k2d" offset="0.9" style="stop-color:#fff;stop-opacity:.6"/>
-          <stop id="k2e" offset="1" style="stop-color:#fff;stop-opacity:0"/>
-        </linearGradient>
-        <!-- 两层合成：纵向的墨色渐变 × 横向的笔触浓淡。-->
-        <mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="46">
-          <rect x="0" y="0" width="1000" height="46" fill="url(#ink1)"/></mask>
-        <mask id="m2" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="46">
-          <rect x="0" y="0" width="1000" height="46" fill="url(#ink2)"/></mask>
-      </defs>
-      <!-- 裁形只用 CSS 那一条（.tide svg{clip-path:inset(0 round 999px)}）。
-           原来这里还有个 SVG clipPath rx=12：svg 是 preserveAspectRatio=none 拉伸的，
-           viewBox 里写死的圆角在非等比缩放后两端会成椭圆，比 CSS 胶囊更紧，会把管口削平。 -->
-      <g>
-      <rect class="trough" x="0" y="0" width="1000" height="46"/>
-      <path class="w2" id="w2" d="" fill="url(#g2)" mask="url(#m2)"/><path class="w1" id="w1" d="" fill="url(#g1)" mask="url(#m1)"/>
-      <path class="spec" id="spec" d=""/>
-      <path class="crest" id="crest" d=""/>
-      <circle class="rip" id="rip" cx="0" cy="23" r="2"/>
-      <circle class="bead" id="bead" cx="0" cy="17" r="4.5"/></g>
-    </svg>
-    <!-- 水面之上再压一条清晰的墨线：SVG 是 preserveAspectRatio=none 拉伸的，
-         圆形珠与 24px 管壁在窄高度下会被压扁；这条 HTML 线才是"读得懂"的进度。 -->
-    <span class="rail" aria-hidden="true"><em id="tidebuf"></em><i id="tidefill"></i><b id="tidebead"></b></span>
-    <span class="bub" id="bub">0:00</span>
-  </div>
+    <div class="tide" id="tide" aria-label="播放进度">
+      <svg viewBox="0 0 1000 46" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style="stop-color:var(--ch-sea);stop-opacity:.52"/>
+            <stop offset="1" style="stop-color:var(--ch-sea);stop-opacity:.18"/></linearGradient>
+          <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style="stop-color:var(--ch-sea);stop-opacity:.28"/>
+            <stop offset="1" style="stop-color:var(--ch-sea);stop-opacity:.08"/></linearGradient>
+          <linearGradient id="ink1" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0">
+            <stop id="k1a" offset="0" style="stop-color:#fff;stop-opacity:0"/>
+            <stop id="k1b" offset="0.06" style="stop-color:#fff;stop-opacity:.55"/>
+            <stop id="k1c" offset="0.5" style="stop-color:#fff;stop-opacity:1"/>
+            <stop id="k1d" offset="0.92" style="stop-color:#fff;stop-opacity:.72"/>
+            <stop id="k1e" offset="1" style="stop-color:#fff;stop-opacity:0"/>
+          </linearGradient>
+          <linearGradient id="ink2" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1000" y2="0">
+            <stop id="k2a" offset="0" style="stop-color:#fff;stop-opacity:0"/>
+            <stop id="k2b" offset="0.06" style="stop-color:#fff;stop-opacity:.45"/>
+            <stop id="k2c" offset="0.5" style="stop-color:#fff;stop-opacity:1"/>
+            <stop id="k2d" offset="0.9" style="stop-color:#fff;stop-opacity:.6"/>
+            <stop id="k2e" offset="1" style="stop-color:#fff;stop-opacity:0"/>
+          </linearGradient>
+          <mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="46">
+            <rect x="0" y="0" width="1000" height="46" fill="url(#ink1)"/></mask>
+          <mask id="m2" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="46">
+            <rect x="0" y="0" width="1000" height="46" fill="url(#ink2)"/></mask>
+        </defs>
+        <g>
+        <rect class="trough" x="0" y="0" width="1000" height="46"/>
+        <path class="w2" id="w2" d="" fill="url(#g2)" mask="url(#m2)"/><path class="w1" id="w1" d="" fill="url(#g1)" mask="url(#m1)"/>
+        <path class="spec" id="spec" d=""/>
+        <path class="crest" id="crest" d=""/>
+        <circle class="rip" id="rip" cx="0" cy="23" r="2"/>
+        <circle class="bead" id="bead" cx="0" cy="17" r="4.5"/></g>
+      </svg>
+      <span class="rail" aria-hidden="true"><em id="tidebuf"></em><i id="tidefill"></i><b id="tidebead"></b></span>
+      <span class="bub" id="bub">0:00</span>
+    </div>
     <span class="tm" id="t1">0:00</span>
   </div>
   <div class="top">
-    <button id="prev" title="上一首（Ctrl+←）"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zm3 7l9 7V5z"/></svg></button>
-    <button id="pp" title="播放 / 暂停（空格）"><svg viewBox="0 0 24 24"><path id="ppath" d="M8 5v14l11-7z"/></svg></button>
-    <button id="next" title="下一首（Ctrl+→）"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM6 19l9-7-9-7z"/></svg></button>
-    <span class="disc" id="disc" aria-hidden="true"><i></i></span>
-    <span class="curwrap"><span class="cur" id="cur">—</span><span class="cmeta" id="cmeta"></span></span>
-    <span class="buf" id="buf" hidden>缓冲中</span>
-    <button id="playlistBtn" title="播放列表（L）"><svg viewBox="0 0 24 24"><path d="M4 6h13v2H4zm0 5h13v2H4zm0 5h8v2H4zM19 5h2v11a3 3 0 1 1-2-2.83V5z"/></svg></button>
-    <input class="vol" id="vol" type="range" min="0" max="1" step="0.01" title="音量（↑↓）">
+    <div class="bar-meta">
+      <span class="disc" id="disc" aria-hidden="true"><i></i></span>
+      <span class="curwrap"><span class="cur" id="cur">—</span><span class="cmeta" id="cmeta"></span></span>
+      <span class="buf" id="buf" hidden>缓冲中</span>
+    </div>
+    <div class="bar-transport">
+      <button type="button" id="prev" title="上一首（Ctrl+←）" aria-label="上一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zm3 7l9 7V5z"/></svg></button>
+      <button type="button" id="pp" title="播放 / 暂停（空格）" aria-label="播放或暂停"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ppath" d="M8 5v14l11-7z"/></svg></button>
+      <button type="button" id="next" title="下一首（Ctrl+→）" aria-label="下一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM6 19l9-7-9-7z"/></svg></button>
+    </div>
+    <div class="bar-right">
+      <div class="modes" role="group" aria-label="播放模式">
+        <button type="button" data-mode="seq" aria-pressed="false">顺序</button>
+        <button type="button" data-mode="loop" aria-pressed="false">列表循环</button>
+        <button type="button" data-mode="one" aria-pressed="false">单曲循环</button>
+        <button type="button" data-mode="shuffle" aria-pressed="false">随机</button>
+      </div>
+      <div class="vol-box" title="音量（↑↓）">
+        <svg class="vol-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5zm5.5 3.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <input class="vol" id="vol" type="range" min="0" max="1" step="0.01" aria-label="音量">
+      </div>
+      <button type="button" id="playlistBtn" title="播放列表（L）" aria-label="播放列表" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h13v2H4zm0 5h13v2H4zm0 5h8v2H4zM19 5h2v11a3 3 0 1 1-2-2.83V5z"/></svg></button>
+    </div>
   </div>
-  <div class="hint" id="hint">拖动墨线就是进度 · 空格播放/暂停 · M 模式 · L 播放列表 · / 搜索</div>
-<script src="loading.js"></script>
+  <div class="hint" id="hint" hidden>拖动墨线就是进度 · 空格播放/暂停 · M 模式 · L 播放列表 · / 搜索</div>
 </div>
+<script src="loading.js"></script>
 <!-- 音乐库页使用自己的海图背景（bgm_chart_bg.webp）；站点动态/水面背景只在其它页加载。 -->
 
 <!-- 播放列表：默认不挂 backdrop-filter（本页只允许播放器/搜索框/正在播放行三盒），
@@ -1202,6 +1183,8 @@ function toggleQueue(force){
   if(QOPEN && !queue.length){ queue=view.slice(); markQueueOrigin(); }
   el.classList.toggle('on',QOPEN);
   el.setAttribute('aria-hidden',!QOPEN);
+  const pb=$('playlistBtn');
+  if(pb){ pb.classList.toggle('on',QOPEN); pb.setAttribute('aria-expanded',QOPEN?'true':'false'); }
   if(QOPEN){ renderQueue(); queueScrollRestore(); }
 }
 

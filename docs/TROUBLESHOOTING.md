@@ -13864,3 +13864,24 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 
 **验证**：`check_inputs.py` 2 台账全绿；`gezi_2`（28 区）/ `gaoxiong_7`（76 区，首屏可见 8 个 `TouchDrag*`）/ `chaijun_3` 切换正常；四页 `390px`/`2560px` 零横向溢出；`gallery_cat3_probe.py` 21/21 全绿；`gallery_motion_probe.py --page index.html` 全绿；`bgm_page_probe.py` 全绿；`check_paths.py --strict` 0；`check_diag_hygiene.py` PASS。
 **涉及文件**：`tools/sharecfg_re/52_publish_ship_l2d.py`、`inputs/gamecfg/ship_l2d.json`、`inputs/gamecfg/MANIFEST.json`、`gallery_src/index.html`、`gallery_src/gemini_fx.js`、`gallery_src/theme.css`、`scripts/diag/gallery_cat3_probe.py`、`scripts/diag/gallery_motion_probe.py`。
+
+---
+
+## §272 五项界面重构与官方 `ship_l2d` 拖拽/长按（「拉破丝袜」等）完整打通（2026-12-25）
+
+**问题与根因**：
+1. **盘面管理 `#cleanmodal` 横向溢出且无缩放**：外层 `.crow` 用不换行 flex 把多行子列表 `.csub` 塞进左侧窄列，`armClean` 又用 `btn.after(c)` 把 `.cconfirm` 塞进右侧 `nowrap` 的 `.v`，撑爆 `620px` 固定宽 `.sheet`。
+2. **白色模式背景极弱**：控制台日间 `#starSeaCv` 切普通混合且 `aMul=0.72~0.78`、点径小导致粒子在浅底上几乎不可见；画廊 `theme.css` 昼间 `--w-foam:#8AB4F8` / `--w-glint:#E8F0FE` 叠白底过淡。
+3. **音乐库播放器冗杂**：旧海图波浪顶/底边、播放键外圈齿轮、斜红针、直角黄音量块与四层纵向堆叠割裂厚重；移动端 `390px` 下继承桌面 `translateX(-50%)` 导致整条播放器左偏。
+4. **背景库导航层次不清**：内部取证口径「命名档」排在第一行、「类目」垫底，深色壁纸下未选中胶囊无描边与底图粘连，顶栏缺同级「音乐库」入口与 `#clearBg:disabled` 反馈。
+5. **Live2D「拉破丝袜」与长按交互触发不了**（核对客户端 `live2dpainting.lua.bytes` + `live2ddrag.lua.bytes`）：① `qianwei_2`（`id=201`）为 `oy=180, dir=2, abs=1, num=1, time=0.5`，旧代码忽略 `ox/oy/abs` 并把 `dir===2` 硬写成 `-tdy`，往下拉时参数死锁为 0；② `52_publish_ship_l2d.py` 漏导 `action_list / time / last / reset / delta / range_abs / action_trigger_active` 且 16 条列表 `action` 被 `str()` 转成坏串；③ 前端缺帧循环长按读秒（`type=3` `DRAG_DOWN_ACTION` 与 `type=1` `DRAG_TIME_ACTION`）；④ `syncDragZones` 在加载第 0 帧按 `geomOf` 过滤，误删子状态才进场的交互框，且跳过空参数规则与同部位多参数联动。
+
+**修法**：
+1. `scripts/panel_page.html`：重构 `#cleanmodal` 为 `.cmain` + `.v` + 全宽 `.csub`/`.cconfirm`，支持 `− / 100% / +`（含 `Ctrl+滚轮`）、`宽屏/还原` 与拖拽 `resize:both`；升级日间星云氛围底与 `#starSeaCv` `u_sizeScale`/`u_halo`（日间 `1.26 / 0.80 / aMul=1.34`）。
+2. `gallery_src/theme.css`：昼间水波升级为 `#3B82F6 / #1D4ED8 / #1E40AF`（与夜间 `#669DF6` 保持换档）。
+3. `gallery_src/bgm.html` + `gallery_src/bgm_chart.css`：重构为双层悬浮音频坞（严守全页零 `backdrop-filter`），修复 `max-width:860px` 居中 `transform`。
+4. `gallery_src/backgrounds.html`：维度重排为「类目 → 细分 → 画面 → 命名档（配 `?` 说明气泡）」，补「音乐库」入口、搜索清空与「重置筛选」。
+5. `tools/sharecfg_re/52_publish_ship_l2d.py` + `gallery_src/index.html`：完整发布官方交互字段（0 坏串），按 `ox/oy + dir + abs` 官方算式映射拖拽位移，补齐帧循环长按读秒（含 `type=1` 原地长按平滑拉满），保留同框多参数驱动与点击框优先权。
+
+**验证**：新增 `scripts/diag/l2d_drag_longpress_probe.py` 实测 `qianwei_2`（下拉 200px `val=1` + 原地长按触发 `touch_drag`）、`xinzexi_3`（`type=3` 长按 1.2s + `type=2` 多动作列表）、`dafeng_6`（1s/3s 双段长按）全绿；`#cleanmodal` 默认/110%/宽屏均 `scrollWidth == clientWidth`；`bgm_page_probe.py`（桌面）、`bg_page_probe.py`、`panel_live_probe.py`、`gallery_motion_probe.py`、`gallery_cat3_probe.py`、`check_inputs.py`、`check_paths.py --strict`、`check_diag_hygiene.py` 全绿；390px `bgm_page_probe` 功能与零溢出全绿（仅 `bgm_shot_row.png` 体积 5.4KB 低于旧 8KB 阈值）。
+**涉及文件**：`scripts/panel_page.html`、`gallery_src/{theme.css,bgm.html,bgm_chart.css,backgrounds.html,index.html}`、`tools/sharecfg_re/52_publish_ship_l2d.py`、`scripts/diag/l2d_drag_longpress_probe.py`。

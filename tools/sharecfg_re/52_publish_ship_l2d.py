@@ -82,19 +82,73 @@ def main():
             'draw': draw,
             'param': param,
             'range': [lo, hi],
+            'abs': int(r.get('range_abs') or 0),
+            'sv': float(r.get('start_value') or 0),
             'dir': int(r.get('drag_direct') or 0),
             'ox': float(r.get('offset_x') or 0),
             'oy': float(r.get('offset_y') or 0),
             'revert': float(r.get('revert') or 0),
             'mode': int(r.get('mode') or 1),
         }
-        act = str(at.get('action') or '').strip()
-        if act:
-            item['act'] = act
+        ata = r.get('action_trigger_active')
+        if isinstance(ata, dict):
+            item['active'] = {
+                'idle': ata.get('idle'),
+                'enable': [str(x).strip() for x in (ata.get('enable') or []) if str(x).strip()],
+                'ignore': [str(x).strip() for x in (ata.get('ignore') or []) if str(x).strip()],
+            }
+        raw_act = at.get('action')
+        if isinstance(raw_act, list):
+            acts = [str(x).strip() for x in raw_act if str(x).strip()]
+        elif isinstance(raw_act, str) and raw_act.strip():
+            acts = [raw_act.strip()]
+        else:
+            acts = []
+        if acts:
+            item['acts'] = acts
+            item['act'] = acts[0]
         if at.get('type') is not None:
-            item['type'] = at.get('type')
+            try:
+                item['type'] = int(at.get('type'))
+            except (TypeError, ValueError):
+                item['type'] = at.get('type')
         if at.get('num') is not None:
             item['num'] = at.get('num')
+        if at.get('time') is not None:
+            try:
+                item['time'] = float(at.get('time'))
+            except (TypeError, ValueError):
+                pass
+        if at.get('last'):
+            item['last'] = int(at.get('last') or 0)
+        if at.get('reset'):
+            item['reset'] = int(at.get('reset') or 0)
+        if at.get('delta') is not None:
+            try:
+                item['delta'] = float(at.get('delta'))
+            except (TypeError, ValueError):
+                pass
+        raw_alist = at.get('action_list')
+        if isinstance(raw_alist, list):
+            base_t = item.get('time')
+            alist = []
+            for entry in raw_alist:
+                if not isinstance(entry, dict):
+                    continue
+                an = str(entry.get('action') or '').strip()
+                if not an:
+                    continue
+                et = entry.get('time')
+                if et is not None:
+                    try:
+                        et_v = float(et)
+                    except (TypeError, ValueError):
+                        et_v = float(base_t or 0)
+                else:
+                    et_v = float(base_t or 0)
+                alist.append({'act': an, 'time': et_v})
+            if alist:
+                item['alist'] = alist
         models[model].append(item)
         total_rules += 1
 

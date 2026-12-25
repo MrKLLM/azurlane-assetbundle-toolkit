@@ -38,9 +38,9 @@
   --grad-mint:#146C2E;
   --scrim:linear-gradient(0deg,rgba(19,19,20,.82) 0%,rgba(19,19,20,.44) 48%,rgba(19,19,20,0) 100%);
   --scrim-txt:#FFFFFF;
-  /* 水面着色参数：克制清淡的浅灰蓝波纹 */
-  --w-foam:#8AB4F8; --w-glint:#E8F0FE; --w-deep:#4285F4;
-  --w-gain:11; --w-foamth:0.006; --w-alpha:0.9;
+  /* 水面着色参数：白底高辨识度晴空海蓝波纹 */
+  --w-foam:#3B82F6; --w-glint:#1D4ED8; --w-deep:#1E40AF;
+  --w-gain:14; --w-foamth:0.0048; --w-alpha:0.96;
   /* 真透明轻卡片：不挡站用背景 */
   --card-bg:rgba(255,255,255,.14);
   --glass-line:rgba(31,31,31,.11);

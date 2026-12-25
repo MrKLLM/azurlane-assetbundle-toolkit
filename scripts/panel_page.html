@@ -330,28 +330,36 @@ body.legacy .pane:hover::before{opacity:1}
 .drow .bad{color:var(--fail,#a33)}
 .dnote{margin:10px 2px 0;font-size:10.5px;line-height:1.75;color:var(--dim)}
 .dnote code{font-family:var(--fm,monospace);font-size:10px}
-/* 清理中心弹窗（复用签字单的骨架样式） */
-.cleanlist{display:flex;flex-direction:column;gap:2px;margin:4px 0 14px}
-.crow{display:flex;justify-content:space-between;align-items:center;gap:12px;
-      padding:9px 2px;border-bottom:1px solid var(--line)}
-.crow:last-child{border-bottom:none}
-.crow b{font-size:12.5px;font-weight:600;display:block}
-.crow .dim{display:block;font-size:10.5px;margin-top:2px;line-height:1.6}
-.crow .v{text-align:right;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;
-         display:flex;gap:10px;align-items:center}
-.crow .v i{font-style:normal;font-size:10.5px;color:var(--dim)}
-.csub{margin:8px 0 2px 10px;padding-left:9px;border-left:2px solid var(--line)}
-.crow.sub{padding:5px 0;gap:8px}
-.crow.sub b{font-size:11.5px;font-weight:500}
-.cconfirm{display:flex;gap:8px;align-items:center;margin-top:8px;
-          padding:8px 10px;background:var(--card);border:1px solid var(--rule)}
-.cconfirm input{flex:1;min-width:0;background:var(--paper);color:var(--ink);
-                border:1px solid var(--rule);padding:6px 8px;font:400 12px var(--fb)}
-.blocked{margin-top:6px;padding:12px 14px;background:var(--card);
-         border:1px solid var(--rule);border-left:3px solid var(--accent)}
-.blocked .bk{font:500 11px/1 var(--fb);letter-spacing:.08em;color:var(--accent);margin-bottom:8px}
-.blocked .bi{font-size:10.5px;line-height:1.8;color:var(--ink-2);margin:6px 0;
-             padding-left:10px;border-left:2px solid var(--rule)}
+/* 清理中心弹窗（全宽子列表 + 可缩放/宽屏，杜绝横向溢出） */
+.cleanlist{display:flex;flex-direction:column;gap:8px;margin:4px 0 14px}
+.crow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px 14px;
+      padding:12px 14px;border:1px solid var(--rule);border-radius:14px;background:var(--paper-2);
+      min-width:0;box-sizing:border-box}
+.crow>.cmain{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.crow b{font-size:12.5px;font-weight:600;display:block;color:var(--ink)}
+.crow .dim{display:block;font-size:11px;margin-top:3px;line-height:1.55;color:var(--ink-3)}
+.crow .v{flex:0 0 auto;margin-left:auto;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;
+         display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
+.crow .v i{font-style:normal;font-size:11px;color:var(--ink-3);white-space:nowrap}
+.crow.prot{background:color-mix(in srgb,var(--paper-2) 72%,var(--paper));border-style:dashed}
+.csub{flex:0 0 100%;width:100%;min-width:0;box-sizing:border-box;
+      margin:4px 0 0;padding:8px 0 0;border-top:1px dashed var(--rule);
+      display:flex;flex-direction:column;gap:5px}
+.crow.sub{padding:8px 10px;margin:0;gap:6px 12px;border-radius:10px;
+          background:var(--paper-3);border:1px solid var(--rule);align-items:center}
+.crow.sub b{font-size:11.5px;font-weight:500;word-break:break-all}
+.crow.sub .dim{margin-top:1px;font-size:10.5px}
+.cconfirm{flex:0 0 100%;width:100%;min-width:0;box-sizing:border-box;
+          display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;
+          padding:9px 12px;background:var(--paper-3);border:1px solid var(--rule-2);border-radius:12px}
+.cconfirm input{flex:1 1 120px;min-width:96px;max-width:220px;background:var(--paper);color:var(--ink);
+                border:1px solid var(--rule-2);border-radius:8px;padding:6px 10px;font:400 12px var(--fm)}
+.cconfirm input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.blocked{margin-top:8px;padding:12px 14px;background:var(--paper-2);
+         border:1px solid var(--rule);border-left:3px solid var(--fail);border-radius:12px}
+.blocked .bk{font:600 11.5px/1.2 var(--fb);letter-spacing:.04em;color:var(--fail);margin-bottom:8px}
+.blocked .bi{font-size:11px;line-height:1.7;color:var(--ink-2);margin:6px 0;
+             padding-left:10px;border-left:2px solid var(--rule-2)}
 .blocked .bi b{color:var(--ink)}
 @keyframes rise{from{opacity:0;transform:translateY(7px)}}
 @keyframes pulse{50%{opacity:.25}}
@@ -1299,7 +1307,24 @@ pre .bad{color:#E08A69!important}
 #cleanmodal,#newmodal{position:fixed;inset:0;z-index:80;display:none}
 #cleanmodal.on,#newmodal.on{display:flex;align-items:center;justify-content:center}
 #cleanmodal .veil,#newmodal .veil{position:absolute;inset:0;background:rgba(24,21,17,.58)}
-#cleanmodal .sheet,#newmodal .sheet{
+#cleanmodal .sheet{
+  position:relative;width:min(840px,94vw);max-width:96vw;max-height:88vh;
+  min-width:min(420px,92vw);min-height:340px;display:flex;flex-direction:column;
+  overflow:hidden;resize:both;background:var(--card);border:1px solid var(--rule);padding:20px 24px 16px}
+#cleanmodal.is-max .sheet{
+  width:min(1220px,96vw)!important;height:min(90vh,920px)!important;max-height:92vh!important}
+#cleanmodal .shead{flex:0 0 auto;margin-bottom:10px}
+#cleanmodal .shead-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#cleanmodal .clean-tools{display:inline-flex;align-items:center;gap:4px;flex:none;
+  padding:3px;border-radius:999px;background:var(--paper-2);border:1px solid var(--rule)}
+#cleanmodal .clean-tools button{min-height:26px;padding:3px 10px;border-radius:999px;
+  border:0;background:transparent;color:var(--ink-2);font:500 11.5px/1.2 var(--font-ui);cursor:pointer}
+#cleanmodal .clean-tools button:hover{background:var(--accent-l);color:var(--on-txt)}
+#cleanmodal .clean-tools button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#cleanmodal .clean-tools button[aria-pressed=true]{background:var(--accent-l);color:var(--on-txt);font-weight:600}
+#cleanmodal #bCleanZoomPct{min-width:48px;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+#cleanmodal .sbody{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:4px;zoom:var(--clean-zoom,1)}
+#newmodal .sheet{
   position:relative;width:min(620px,92vw);max-height:86vh;overflow:auto;
   background:var(--card);border:1px solid var(--rule);padding:22px 24px}
 #cleanmodal .kicker,#newmodal .kicker{
@@ -1889,7 +1914,7 @@ body.oldflow-off #liveLanding .do{margin-top:32px!important}
    保留全部既有 DOM ID、API 与一体化 5 步横向工作台结构。
    ══════════════════════════════════════════════════════════════════════ */
 :root{
-  --paper:#F2F6FC; --paper-2:#E8F0FA; --paper-3:#FFFFFF;
+  --paper:#EEF4FC; --paper-2:#E4EDF9; --paper-3:#FFFFFF;
   --surface-glass:rgba(255,255,255,.78);
   --surface-glass-strong:rgba(255,255,255,.90);
   --surface-soft:#EBF2FB;
@@ -1944,9 +1969,11 @@ body.night{
 }
 
 body{
-  background:radial-gradient(ellipse 90% 60% at 74% 18%,rgba(124,196,250,.22) 0%,transparent 65%),
-             radial-gradient(ellipse 80% 50% at 22% 92%,rgba(27,77,156,.09) 0%,transparent 70%),
-             var(--paper)!important;
+  background:radial-gradient(ellipse 84% 58% at 78% 18%,rgba(56,132,244,.25) 0%,transparent 64%),
+             radial-gradient(ellipse 68% 48% at 54% 34%,rgba(99,102,241,.11) 0%,transparent 62%),
+             radial-gradient(ellipse 82% 54% at 18% 88%,rgba(27,77,156,.17) 0%,transparent 68%),
+             radial-gradient(ellipse 52% 40% at 84% 86%,rgba(212,168,79,.11) 0%,transparent 64%),
+             linear-gradient(160deg,#EAF2FD 0%,#F4F8FE 50%,#E8F0FC 100%)!important;
   color:var(--ink)!important;
   font-family:var(--font-ui)!important;
 }
@@ -2844,8 +2871,18 @@ body.calm .brand-emblem,body.calm #liveBox .lv-seal{animation:none!important}
   <div class="veil" data-cclose></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cleanTitle">
     <div class="shead">
-      <span class="kicker">DISK <i>·</i> 盘面管理</span>
-      <h3 id="cleanTitle">清理中心</h3>
+      <div class="shead-top">
+        <div>
+          <span class="kicker">DISK <i>·</i> 盘面管理</span>
+          <h3 id="cleanTitle">清理中心</h3>
+        </div>
+        <div class="clean-tools" id="cleanTools" role="toolbar" aria-label="盘面管理窗口工具">
+          <button type="button" class="mini ghost" id="bCleanZoomOut" title="缩小视图（Ctrl+滚轮）" aria-label="缩小视图">−</button>
+          <button type="button" class="mini ghost" id="bCleanZoomPct" title="重置 100% 视图比例" aria-label="重置缩放">100%</button>
+          <button type="button" class="mini ghost" id="bCleanZoomIn" title="放大视图（Ctrl+滚轮）" aria-label="放大视图">+</button>
+          <button type="button" class="mini ghost" id="bCleanMax" aria-pressed="false" title="展开宽屏 / 还原窗口" aria-label="展开宽屏">宽屏</button>
+        </div>
+      </div>
       <p id="cleanSub">仅列出可清理项；旧成品快照与旧批次备份可回收，基线、成品、源包与归档原件受保护。</p>
     </div>
     <div class="sbody">
@@ -5008,14 +5045,43 @@ async function loadDisk(fresh){
 }
 $('#bDisk').onclick=()=>loadDisk(true);
 
-/* ── 清理中心：弹窗列可清理项 + 写明禁止项 ───────────────────────────── */
+/* ── 清理中心：弹窗列可清理项 + 写明禁止项 + 视图缩放/宽屏切换 ───────── */
 let CLEAN_POLL=null;
-function openClean(){ bgHeal(); $('#cleanmodal').classList.add('on');
+let CLEAN_ZOOM=1;
+try{ const cz=parseFloat(localStorage.getItem('panel.cleanZoom')||'1');
+  if(Number.isFinite(cz)&&cz>=0.75&&cz<=1.5) CLEAN_ZOOM=cz; }catch(e){}
+function setCleanZoom(z, save){
+  CLEAN_ZOOM=Math.max(0.75,Math.min(1.5,Math.round(z*20)/20));
+  const body=$('#cleanmodal .sbody'), pct=$('#bCleanZoomPct');
+  if(body) body.style.setProperty('--clean-zoom',String(CLEAN_ZOOM));
+  if(pct) pct.textContent=Math.round(CLEAN_ZOOM*100)+'%';
+  if(save!==false){ try{ localStorage.setItem('panel.cleanZoom',String(CLEAN_ZOOM)); }catch(e){} }
+}
+function openClean(){ bgHeal(); setCleanZoom(CLEAN_ZOOM,false);
+                      $('#cleanmodal').classList.add('on');
                       $('#cleanmodal').setAttribute('aria-hidden','false'); loadClean(); }
 function closeClean(){ $('#cleanmodal').classList.remove('on');
                        $('#cleanmodal').setAttribute('aria-hidden','true'); }
 $('#bClean').onclick=openClean;
 $$('#cleanmodal [data-cclose]').forEach(e=>e.onclick=closeClean);
+if($('#bCleanZoomOut')) $('#bCleanZoomOut').onclick=()=>setCleanZoom(CLEAN_ZOOM-0.1);
+if($('#bCleanZoomIn')) $('#bCleanZoomIn').onclick=()=>setCleanZoom(CLEAN_ZOOM+0.1);
+if($('#bCleanZoomPct')) $('#bCleanZoomPct').onclick=()=>setCleanZoom(1);
+if($('#bCleanMax')) $('#bCleanMax').onclick=()=>{
+  const m=$('#cleanmodal'), b=$('#bCleanMax'); if(!m||!b) return;
+  const on=m.classList.toggle('is-max');
+  b.setAttribute('aria-pressed',on?'true':'false');
+  b.textContent=on?'还原':'宽屏';
+  const sh=m.querySelector('.sheet');
+  if(sh && !on){ sh.style.width=''; sh.style.height=''; }
+};
+const _cleanSheet=$('#cleanmodal .sheet');
+if(_cleanSheet) _cleanSheet.addEventListener('wheel',e=>{
+  if(!(e.ctrlKey||e.metaKey)) return;
+  e.preventDefault();
+  setCleanZoom(CLEAN_ZOOM+(e.deltaY<0?0.1:-0.1));
+},{passive:false});
+setCleanZoom(CLEAN_ZOOM,false);
 
 /* 顶栏「更多」：点开才显示低频入口；点菜单项 / 外部 / Esc 收起。
    id 全部保留（bBgLabel/bPreview/bNew/bSelf），探针直接 .click() 照旧能触发。 */
@@ -5395,13 +5461,13 @@ function renderClean(j){
         `<div class="v"><i>${gb2(it.bytes)} · ${it.files.toLocaleString()} 文件</i></div></div>`).join('')+'</div>';
     }
     const blocked=t.blocked?`<span class="dim">⚠️ ${esc(t.blocked)}</span>`:'';
-    return `<div class="crow"><div><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span>${blocked}${extra}</div>`+
-           `<div class="v"><i>${gb2(t.bytes)} · ${t.files.toLocaleString()} 文件</i>${btn}</div></div>`;
+    return `<div class="crow"><div class="cmain"><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span>${blocked}</div>`+
+           `<div class="v"><i>${gb2(t.bytes)} · ${t.files.toLocaleString()} 文件</i>${btn}</div>${extra}</div>`;
   }).join('');
   const prot=(j.protected||[]).map(t=>
-    `<div class="crow prot"><div><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span></div>`+
+    `<div class="crow prot"><div class="cmain"><b>${esc(t.label)}</b><span class="dim">${esc(t.desc)}</span></div>`+
     `<div class="v"><i>${gb2(t.bytes)} · ${t.files.toLocaleString()} 文件</i><span class="dim">不可清理</span></div></div>`).join('');
-  const last=j.last?`<div class="crow"><div><b>上一次清理</b><span class="dim">${esc(j.last.at)} · ${esc(j.last.label)}`+
+  const last=j.last?`<div class="crow"><div class="cmain"><b>上一次清理</b><span class="dim">${esc(j.last.at)} · ${esc(j.last.label)}`+
     (j.last.errors&&j.last.errors.length?` · ⚠️ ${j.last.errors.length} 项没删掉`:'')+
     `</span></div><div class="v"><i>${gb2(j.last.bytes)} · ${j.last.files.toLocaleString()} 文件</i></div></div>`:'';
   $('#cleanList').innerHTML=rows+prot+last;
@@ -5410,12 +5476,13 @@ function renderClean(j){
 function armClean(btn){
   const key=btn.dataset.clean, safe=btn.dataset.safe==='1';
   const row=btn.closest('.crow');
-  if(row.querySelector('.cconfirm')) return;
+  if(row.querySelector(':scope > .cconfirm')) return;
   const c=document.createElement('div'); c.className='cconfirm';
   c.innerHTML= safe
     ? `<span class="dim">真的删（不可恢复）：</span><button class="mini" data-go>确认清理</button>`
     : `<span class="dim">此操作不可恢复，输入 DELETE 才执行：</span><input maxlength="8" placeholder="DELETE"><button class="mini" data-go disabled>确认清理</button>`;
-  btn.after(c); btn.disabled=true;
+  const v=row.querySelector(':scope > .v');
+  (v||btn).after(c); btn.disabled=true;
   const inp=c.querySelector('input');
   if(inp) inp.oninput=()=>{ c.querySelector('[data-go]').disabled = inp.value.trim()!=='DELETE'; };
   c.querySelector('[data-go]').onclick=async()=>{
@@ -6716,7 +6783,7 @@ window.panelState=()=>S;
   }
 
   // ── WebGL 着色器初始化 ──
-  let prog=null, posBuf=null, sizeBuf=null, colBuf=null, uRes=null, uDpr=null;
+  let prog=null, posBuf=null, sizeBuf=null, colBuf=null, uRes=null, uDpr=null, uSizeScale=null, uHalo=null;
   if(gl){
     const VS=`
       attribute vec2 a_pos;
@@ -6724,21 +6791,23 @@ window.panelState=()=>S;
       attribute vec4 a_col;
       uniform vec2 u_res;
       uniform float u_dpr;
+      uniform float u_sizeScale;
       varying vec4 v_col;
       void main(){
         vec2 ndc = (a_pos / u_res) * 2.0 - 1.0;
         gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
-        gl_PointSize = a_size * u_dpr;
+        gl_PointSize = a_size * u_dpr * u_sizeScale;
         v_col = a_col;
       }`;
     const FS=`
       precision mediump float;
+      uniform float u_halo;
       varying vec4 v_col;
       void main(){
         float r = length(gl_PointCoord - vec2(0.5));
         if(r > 0.5) discard;
         float core = exp(-r * r * 19.0);
-        float halo = pow(max(0.0, 1.0 - r * 2.0), 2.2) * 0.44;
+        float halo = pow(max(0.0, 1.0 - r * 2.0), 2.0) * u_halo;
         float a = v_col.a * (core + halo);
         gl_FragColor = vec4(v_col.rgb * a, a);
       }`;
@@ -6753,6 +6822,10 @@ window.panelState=()=>S;
         gl.useProgram(prog);
         uRes=gl.getUniformLocation(prog,'u_res');
         uDpr=gl.getUniformLocation(prog,'u_dpr');
+        uSizeScale=gl.getUniformLocation(prog,'u_sizeScale');
+        uHalo=gl.getUniformLocation(prog,'u_halo');
+        gl.uniform1f(uSizeScale, 1.0);
+        gl.uniform1f(uHalo, 0.44);
         posBuf=gl.createBuffer();
         sizeBuf=gl.createBuffer();
         colBuf=gl.createBuffer();
@@ -6776,28 +6849,31 @@ window.panelState=()=>S;
   }
   function applyPalette(){
     const dk=document.body.classList.contains('night');
-    let P, aMul = dk ? 1.0 : 0.72;
+    let P, aMul = dk ? 1.0 : 1.34;
     if(curPreset==='logbook'){
       P = dk
         ? [[1.00,0.90,0.96],[1.00,0.54,0.78],[0.98,0.32,0.64],[0.76,0.56,1.00]]
-        : [[0.62,0.30,0.46],[0.90,0.28,0.54],[0.78,0.16,0.42],[0.48,0.30,0.76]];
-      aMul = dk ? 1.38 : 0.78;
+        : [[0.82,0.20,0.46],[0.92,0.28,0.55],[0.75,0.12,0.38],[0.46,0.24,0.82]];
+      aMul = dk ? 1.38 : 1.34;
     } else if(curPreset==='ink'){
       P = dk
         ? [[0.84,1.00,0.96],[0.10,0.95,0.66],[0.14,0.78,1.00],[0.56,0.42,1.00]]
-        : [[0.14,0.44,0.48],[0.02,0.58,0.44],[0.04,0.44,0.76],[0.34,0.24,0.72]];
-      aMul = dk ? 1.42 : 0.76;
+        : [[0.04,0.50,0.56],[0.02,0.65,0.46],[0.06,0.42,0.86],[0.36,0.24,0.80]];
+      aMul = dk ? 1.42 : 1.34;
     } else {
       P = dk
         ? [[0.86,0.92,1.00],[0.48,0.77,0.98],[0.95,0.83,0.54],[0.42,0.56,0.95]]
-        : [[0.26,0.44,0.72],[0.10,0.30,0.62],[0.68,0.49,0.16],[0.36,0.52,0.78]];
+        : [[0.10,0.35,0.82],[0.04,0.52,0.90],[0.82,0.50,0.06],[0.32,0.26,0.84]];
     }
     for(let i=0;i<N;i++){
       const c=P[kind[i]];
       const j=i*4;
-      col[j]=c[0]; col[j+1]=c[1]; col[j+2]=c[2]; col[j+3]=alpha[i]*aMul;
+      col[j]=c[0]; col[j+1]=c[1]; col[j+2]=c[2]; col[j+3]=Math.min(0.95, alpha[i]*aMul);
     }
     if(gl && prog){
+      gl.useProgram(prog);
+      if(uSizeScale) gl.uniform1f(uSizeScale, dk ? 1.0 : 1.26);
+      if(uHalo) gl.uniform1f(uHalo, dk ? 0.44 : 0.80);
       gl.bindBuffer(gl.ARRAY_BUFFER,colBuf);
       gl.bufferData(gl.ARRAY_BUFFER,col,gl.DYNAMIC_DRAW);
       gl.enable(gl.BLEND);
@@ -7053,7 +7129,7 @@ window.panelState=()=>S;
       const dk=document.body.classList.contains('night');
       for(let i=0;i<N;i++){
         const j=i*4;
-        ctx2d.fillStyle=`rgba(${(col[j]*255)|0},${(col[j+1]*255)|0},${(col[j+2]*255)|0},${(col[j+3]*(dk?1:0.75)).toFixed(2)})`;
+        ctx2d.fillStyle=`rgba(${(col[j]*255)|0},${(col[j+1]*255)|0},${(col[j+2]*255)|0},${col[j+3].toFixed(2)})`;
         const s=sizes[i];
         ctx2d.fillRect(pos[i*2]-s*0.5, pos[i*2+1]-s*0.5, s, s);
       }

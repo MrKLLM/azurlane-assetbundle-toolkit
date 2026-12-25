@@ -511,6 +511,7 @@ main{position:relative;z-index:1}
    ══════════════════════════════════════════════════════════════════════ */
 body{font-family:var(--font-ui);background:var(--bg)}
 #bgfx .glow{opacity:.14!important}
+html:not(.has-sitebg)[data-theme=light] #bgfx .glow{opacity:.26!important}
 [data-theme=dark] #bgfx .glow{opacity:.18!important}
 html.has-sitebg header.main-toolbar{background:transparent;border-bottom:0;box-shadow:none;
   backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -2914,9 +2915,45 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
     const rectOf=(pts)=>({x0:Math.min(...pts.map(p=>p[0])), x1:Math.max(...pts.map(p=>p[0])),
                           y0:Math.min(...pts.map(p=>p[1])), y1:Math.max(...pts.map(p=>p[1]))});
     const inView=(r)=>r.x1>0 && r.x0<wrap.clientWidth && r.y1>0 && r.y0<wrap.clientHeight;
-    /* ---------- 官方 ship_l2d 拖拽双交互区（135 模型，与 HitAreas 点击区互补） ---------- */
+    /* ---------- 官方 ship_l2d 拖拽与长按双交互区（135 模型，与 HitAreas 点击区互补） ---------- */
     const dragZones=[];
     const dragTs=[];
+    const resolveAct=(nm)=>{
+      if(!nm) return null;
+      return groups.includes(nm) ? nm : (groups.find(x=>x.toLowerCase()===String(nm).toLowerCase())||null);
+    };
+    const pickZoneAct=(dz)=>{
+      const raw=Array.isArray(dz.acts)&&dz.acts.length?dz.acts:(dz.act?[dz.act]:[]);
+      const valid=raw.map(resolveAct).filter(Boolean);
+      if(!valid.length) return null;
+      if(valid.length===1) return valid[0];
+      const idx=(dz._actIdx||0)%valid.length;
+      dz._actIdx=(idx+1)%valid.length;
+      return valid[idx];
+    };
+    const zoneActiveNow=(dz)=>{
+      const ac=dz.active;
+      if(!ac) return true;
+      const cg=(mm.state&&mm.state.currentGroup)||'';
+      if(cg&&Array.isArray(ac.ignore)&&ac.ignore.includes(cg)) return false;
+      if(Array.isArray(ac.enable)&&ac.enable.length&&cg&&!ac.enable.includes(cg)) return false;
+      return true;
+    };
+    const calcDragVal=(dz, v0, tdx, tdy)=>{
+      const ux=tdx, uy=-tdy; // 浏览器向下 tdy>0 映射为 Unity 屏幕坐标 uy<0
+      const gate=u=>dz.dir===1?Math.max(0,u):(dz.dir===2?Math.min(0,u):u);
+      const ax=Math.abs(dz.ox)>1e-4, ay=Math.abs(dz.oy)>1e-4;
+      let raw=0;
+      if(ax&&!ay) raw=gate(ux)/dz.ox;
+      else if(ay&&!ax) raw=gate(uy)/dz.oy;
+      else if(ax&&ay) raw=(gate(ux)/dz.ox + gate(uy)/dz.oy)*0.5;
+      else {
+        const u=Math.abs(ux)>=Math.abs(uy)?ux:uy;
+        raw=gate(u)/160*Math.max(1e-4,dz.hi-dz.lo);
+      }
+      if(dz.abs===1) raw=Math.abs(raw);
+      return Math.max(dz.lo, Math.min(dz.hi, v0+raw));
+    };
     const syncDragZones=(intData)=>{
       dragZones.length=0;
       dragTs.forEach(t=>{ try{ app.stage.removeChild(t); t.destroy(); }catch(e){} });
@@ -2926,15 +2963,19 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       const seen=new Set();
       rules.forEach(r=>{
         if(!r||!r.draw) return;
+        const rk=r.id!=null?String(r.id):(r.draw+'|'+(r.param||''));
+        if(seen.has(rk)) return;
         let dIdx=-1; try{ dIdx=core.getDrawableIndex(r.draw); }catch(e){}
         if(dIdx<0) return;
-        const pIdx=r.param ? (()=> { try{ return cm.getParameterIndex(r.param); }catch(e){ return -1; } })() : -1;
-        if(pIdx<0 && !r.act) return;
-        const dk=r.draw+'|'+(r.param||'');
-        if(seen.has(dk)) return;
-        if(!geomOf({idx:dIdx})) return;
-        seen.add(dk);
-        let lo=0, hi=1, defV=0;
+        const pIdx=r.param ? (()=>{ try{ return cm.getParameterIndex(r.param); }catch(e){ return -1; } })() : -1;
+        const acts=Array.isArray(r.acts)?r.acts.filter(Boolean):(r.act?[r.act]:[]);
+        const alist=Array.isArray(r.alist)?r.alist.filter(x=>x&&x.act):[];
+        const typ=r.type!=null?+r.type:0;
+        if(pIdx<0 && !acts.length && !alist.length && typ!==8) return;
+        seen.add(rk);
+        let lo=(Array.isArray(r.range)&&isFinite(+r.range[0]))?+r.range[0]:0;
+        let hi=(Array.isArray(r.range)&&isFinite(+r.range[1]))?+r.range[1]:1;
+        let defV=isFinite(+r.sv)?+r.sv:0;
         if(pIdx>=0){
           const pMin=cm.getParameterMinimumValue(pIdx), pMax=cm.getParameterMaximumValue(pIdx);
           defV=cm.getParameterDefaultValue(pIdx);
@@ -2942,27 +2983,37 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
           hi=(Array.isArray(r.range)&&isFinite(+r.range[1]))?Math.min(pMax,+r.range[1]):pMax;
           if(hi<=lo){ lo=pMin; hi=pMax; }
         }
-        dragZones.push({draw:r.draw, dIdx, param:r.param||'', pIdx, lo, hi, defV,
-          dir:+(r.dir||0), revert:+(r.revert||0), act:r.act||'', num:r.num});
+        dragZones.push({id:r.id, draw:r.draw, dIdx, param:r.param||'', pIdx, lo, hi, defV,
+          dir:+(r.dir||0), ox:+(r.ox||0), oy:+(r.oy||0), abs:+(r.abs||0),
+          revert:+(r.revert||0), mode:+(r.mode||1),
+          type:typ, acts, act:acts[0]||'', alist, time:isFinite(+r.time)?+r.time:0,
+          num:r.num, last:+(r.last||0), reset:+(r.reset||0),
+          delta:isFinite(+r.delta)?+r.delta:null, active:r.active||null, _actIdx:0, _listIdx:0});
         const tx=new PIXI.Text('',{fontSize:11,fill:0xff8a65,stroke:0x0a0d18,strokeThickness:3});
         tx.visible=false; app.stage.addChild(tx); dragTs.push(tx);
       });
     };
-    window.__L2_DRAGZONES=()=>dragZones.map(z=>({draw:z.draw, dIdx:z.dIdx, param:z.param, pIdx:z.pIdx,
-      lo:z.lo, hi:z.hi, dir:z.dir, revert:z.revert, act:z.act, visible:!!(()=>{
-        const g=geomOf({idx:z.dIdx}); return g&&inView(rectOf(ptsOf(g))); })()}));
+    window.__L2_DRAGZONES=()=>dragZones.map(z=>({id:z.id, draw:z.draw, dIdx:z.dIdx, param:z.param, pIdx:z.pIdx,
+      lo:z.lo, hi:z.hi, dir:z.dir, ox:z.ox, oy:z.oy, abs:z.abs, revert:z.revert,
+      type:z.type, acts:z.acts, act:z.act, alist:z.alist, time:z.time, num:z.num, last:z.last,
+      activeNow:zoneActiveNow(z),
+      visible:!!(()=>{ const g=geomOf({idx:z.dIdx}); return g&&inView(rectOf(ptsOf(g))); })()}));
     im.on('afterMotionUpdate',()=>{
-      if(activeDrag&&activeDrag.dz.pIdx>=0){
-        try{ cm.setParameterValueByIndex(activeDrag.dz.pIdx, activeDrag.val); }catch(e){}
+      if(activeDrag&&activeDrag.items){
+        for(const st of activeDrag.items){
+          if(st.dz.pIdx>=0){
+            try{ cm.setParameterValueByIndex(st.dz.pIdx, st.val); }catch(e){}
+          }
+        }
       }
       heldDragParams.forEach((v,pIdx)=>{
-        if(activeDrag&&activeDrag.dz.pIdx===pIdx) return;
+        if(activeDrag&&activeDrag.items&&activeDrag.items.some(st=>st.dz.pIdx===pIdx)) return;
         try{ cm.setParameterValueByIndex(pIdx, v); }catch(e){}
       });
       if(dragTweens.size){
         const now=performance.now();
         dragTweens.forEach((tw,pIdx)=>{
-          if(activeDrag&&activeDrag.dz.pIdx===pIdx){ dragTweens.delete(pIdx); return; }
+          if(activeDrag&&activeDrag.items&&activeDrag.items.some(st=>st.dz.pIdx===pIdx)){ dragTweens.delete(pIdx); return; }
           const k=Math.min(1,(now-tw.t0)/tw.dur);
           const e=1-Math.pow(1-k,3);
           const v=tw.from+(tw.to-tw.from)*e;
@@ -2971,9 +3022,10 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
         });
       }
     });
-    const dragHitAt=(mx,my)=>{
-      let best=null;
+    const dragHitGroup=(mx,my)=>{
+      let bestDIdx=-1, bestArea=1e18;
       for(const dz of dragZones){
+        if(!zoneActiveNow(dz)) continue;
         const g=geomOf({idx:dz.dIdx}); if(!g) continue;
         const hw=Math.max(0.01,g.x1-g.x0), hh=Math.max(0.01,g.y1-g.y0);
         if(mx<g.x0-hw*0.02||mx>g.x1+hw*0.02||my<g.y0-hh*0.02||my>g.y1+hh*0.02) continue;
@@ -2981,9 +3033,10 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
         if(g.quad){ const v=g.quad.v;
           if(!triIn(mx,my,v[0],v[1],v[2])&&!triIn(mx,my,v[1],v[3],v[2])) continue;
           area=g.quad.area; }
-        if(!best||area<best.area) best={dz, area};
+        if(area<bestArea){ bestArea=area; bestDIdx=dz.dIdx; }
       }
-      return best?best.dz:null;
+      if(bestDIdx<0) return [];
+      return dragZones.filter(z=>z.dIdx===bestDIdx&&zoneActiveNow(z));
     };
     const drawAreas=()=>{ areaG.clear();
       hitAreas.forEach((ha,i)=>{ const g=geomOf(ha), tx=areaTs[i];
@@ -2998,14 +3051,15 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
                         r.y0-15>=2 ? r.y0-15 : r.y1+3); });
       dragZones.forEach((dz,i)=>{ const g=geomOf({idx:dz.dIdx}), tx=dragTs[i];
         if(!tx) return;
-        if(!g){ tx.visible=false; return; }
+        if(!g||!zoneActiveNow(dz)){ tx.visible=false; return; }
         const pts=ptsOf(g), flat=[]; pts.forEach(p=>flat.push(p[0],p[1]));
-        const col=0xff7043;
+        const col=dz.type===3?0xffb74d:0xff7043;
         areaG.lineStyle(2,col,0.95).beginFill(col,0.08).drawPolygon(flat).endFill();
         const r=rectOf(pts);
         if(!inView(r)){ tx.visible=false; return; }
-        tx.text='⇄ '+dz.draw; tx.style.fill=col; tx.visible=true;
-        tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-90)),
+        const tag=dz.type===3?'⏱ ':((dz.type===1)?'⇄⏱ ':'⇄ ');
+        tx.text=tag+dz.draw; tx.style.fill=col; tx.visible=true;
+        tx.position.set(Math.max(2,Math.min(r.x0,wrap.clientWidth-96)),
                         r.y1+3<=wrap.clientHeight-16 ? r.y1+3 : Math.max(2,r.y0-15)); }); };
     /* 「此刻画得出标签」的清单——与 drawAreas 走同一组判据，探针不许自己复算（§27 同源规则）。
        注意它与 __L2_HITUSE 的分工：USE=可点清单（退化框已被 geomOf 挡掉），
@@ -3057,52 +3111,173 @@ mm._startMotion=(m,onFinished)=>{ try{ m.setFinishedMotionHandler(onFinished); }
       const lim=Math.max(cw,ch)*0.6;
       ox=Math.max(-lim,Math.min(lim,ox)); oy=Math.max(-lim,Math.min(lim,oy)); };
     let dragging=false,px=0,py=0,moved=0;
+    const holdTick=()=>{
+      if(!dragging||!activeDrag||l2Paused) return;
+      const now=performance.now();
+      const dt=Math.min(0.1, Math.max(0,(now-activeDrag.lastT)/1000));
+      activeDrag.lastT=now;
+      const holdSec=(now-activeDrag.t0)/1000;
+      for(const st of activeDrag.items){
+        const dz=st.dz;
+        if(dz.type===3&&dz.alist&&dz.alist.length){
+          if(dz.last&&dz.alist.length>=2){
+            const tNeed=dz.alist[0].time||dz.time||0.1;
+            if(!st.fired&&holdSec>=tNeed){
+              const g=resolveAct(dz.alist[0].act);
+              st.fired=true; activeDrag.anyFired=true;
+              st.pendingRelease=dz.alist[dz.alist.length-1].act;
+              if(g&&play(g)){ sel.value=g; showHitToast(`⏱ 按压 ${dz.draw} → ${g}`, false); }
+            }
+          }else{
+            const ascending=dz.alist.length>1 && dz.alist.some((x,i)=>i>0&&x.time>dz.alist[i-1].time);
+            if(ascending){
+              while((st.stage||0)<dz.alist.length){
+                const entry=dz.alist[st.stage||0];
+                const tNeed=entry.time||dz.time||0.5;
+                if(holdSec>=tNeed){
+                  st.stage=(st.stage||0)+1; st.fired=true; activeDrag.anyFired=true;
+                  const g=resolveAct(entry.act);
+                  if(g&&play(g)){ sel.value=g; showHitToast(`⏱ 长按 ${dz.draw} → ${g}`, false); }
+                }else{
+                  if(hitPill&&holdSec>0.18&&now-(st.toastT||0)>120){
+                    st.toastT=now;
+                    showHitToast(`⏱ 按住 ${dz.draw} (${holdSec.toFixed(1)}/${tNeed.toFixed(1)}s)`, false);
+                  }
+                  break;
+                }
+              }
+            }else if(!st.fired){
+              const entry=dz.alist[(dz._listIdx||0)%dz.alist.length];
+              const tNeed=entry.time||dz.time||0.5;
+              if(holdSec>=tNeed){
+                dz._listIdx=((dz._listIdx||0)+1)%dz.alist.length;
+                st.fired=true; activeDrag.anyFired=true;
+                const g=resolveAct(entry.act);
+                if(g&&play(g)){ sel.value=g; showHitToast(`⏱ 长按 ${dz.draw} → ${g}`, false); }
+              }else if(hitPill&&holdSec>0.18&&now-(st.toastT||0)>120){
+                st.toastT=now;
+                showHitToast(`⏱ 按住 ${dz.draw} (${holdSec.toFixed(1)}/${tNeed.toFixed(1)}s)`, false);
+              }
+            }
+          }
+        }else if(dz.type===1){
+          const thresh=(typeof dz.num==='number')?dz.num:(Array.isArray(dz.num)&&typeof dz.num[0]==='number'?dz.num[0]:dz.hi);
+          const span=Math.max(1e-4,dz.hi-dz.lo);
+          const tol=Math.max(0.08,0.15*span);
+          const tNeed=Math.max(0,dz.time||0);
+          // 路径 A：已拖拽到位后原地停驻读秒
+          const atTarget=(Math.abs(st.val-thresh)<=tol)||(thresh>st.v0&&st.val>=thresh)||(thresh<st.v0&&st.val<=thresh);
+          if(atTarget){
+            st.holdAt=(st.holdAt||0)+dt;
+            if(!st.fired&&st.holdAt>=tNeed){
+              const g=pickZoneAct(dz);
+              if(g){ st.fired=true; activeDrag.anyFired=true; if(play(g)){ sel.value=g; showHitToast(`⇄ 触发 ${dz.draw} → ${g}`, false); } }
+            }
+          }else if(!st.fired&&moved<14&&holdSec>0.16){
+            // 路径 B：原地长按自动平滑拉满（方案 A：网页无方向箭头提示，长按同样顺畅触发）
+            const rampDur=Math.max(0.45, tNeed||0.5);
+            const k=Math.min(1,(holdSec-0.16)/rampDur);
+            st.val=Math.max(dz.lo,Math.min(dz.hi, st.v0+(thresh-st.v0)*k));
+            if(dz.pIdx>=0){ try{ cm.setParameterValueByIndex(dz.pIdx, st.val); }catch(err){} }
+            if(hitPill&&now-(st.toastT||0)>100){
+              st.toastT=now;
+              showHitToast(`⏱ 拉动 ${dz.draw} ${Math.round(k*100)}%`, false);
+            }
+            if(k>=1){
+              const g=pickZoneAct(dz);
+              if(g){ st.fired=true; activeDrag.anyFired=true; if(play(g)){ sel.value=g; showHitToast(`⇄ 触发 ${dz.draw} → ${g}`, false); } }
+            }
+          }
+        }
+      }
+    };
+    app.ticker.add(holdTick);
     const onDown=e=>{ if(e.button!==0) return; dragging=true; moved=0; px=e.clientX; py=e.clientY;
       activeDrag=null;
       if(dragZones.length){
         const r=wrap.getBoundingClientRect();
         const lp=mdl.toLocal(new PIXI.Point(e.clientX-r.left, e.clientY-r.top));
         const pv=P2V(lp.x/ppu, lp.y/ppu);
-        const dz=dragHitAt(pv.x, pv.y);
-        if(dz&&dz.pIdx>=0){
-          let v0=dz.defV; try{ v0=cm.getParameterValueByIndex(dz.pIdx); }catch(err){}
-          activeDrag={dz, sx:e.clientX, sy:e.clientY, v0, val:v0, fired:false};
-          dragTweens.delete(dz.pIdx);
+        const list=dragHitGroup(pv.x, pv.y);
+        if(list.length){
+          const now=performance.now();
+          const items=list.map(dz=>{
+            let v0=dz.defV;
+            if(dz.pIdx>=0){ try{ v0=cm.getParameterValueByIndex(dz.pIdx); }catch(err){} dragTweens.delete(dz.pIdx); }
+            if(dz.type===8&&dz.pIdx>=0&&dz.delta!=null){
+              const nv=Math.max(dz.lo,Math.min(dz.hi,v0+dz.delta));
+              v0=nv;
+              try{ cm.setParameterValueByIndex(dz.pIdx,nv); }catch(err){}
+              heldDragParams.set(dz.pIdx,nv);
+            }
+            return {dz, v0, val:v0, fired:false, holdAt:0, stage:0, toastT:0, pendingRelease:null};
+          });
+          activeDrag={items, sx:e.clientX, sy:e.clientY, t0:now, lastT:now, anyFired:false};
         }
       } };
     const onMove=e=>{ if(!dragging)return; const dx=e.clientX-px,dy=e.clientY-py; moved+=Math.abs(dx)+Math.abs(dy);
-      if(activeDrag&&activeDrag.dz.pIdx>=0){
-        const dz=activeDrag.dz, span=Math.max(1e-4,dz.hi-dz.lo);
+      if(activeDrag&&activeDrag.items&&activeDrag.items.length){
         const tdx=e.clientX-activeDrag.sx, tdy=e.clientY-activeDrag.sy;
-        const delta=(dz.dir===1?tdx:(dz.dir===2?-tdy:(Math.abs(tdx)>=Math.abs(tdy)?tdx:-tdy)))/180*span;
-        const v=Math.max(dz.lo,Math.min(dz.hi,activeDrag.v0+delta));
-        activeDrag.val=v;
-        try{ cm.setParameterValueByIndex(dz.pIdx,v); }catch(err){}
-        if(moved>=6&&hitPill) showHitToast(`⇄ ${dz.draw} → ${dz.param}=${v.toFixed(2)}`, false);
-        const thresh=(typeof dz.num==='number')?dz.num:(Array.isArray(dz.num)&&typeof dz.num[0]==='number'?dz.num[0]:null);
-        if(!activeDrag.fired&&dz.act&&thresh!==null&&((thresh>activeDrag.v0&&v>=thresh)||(thresh<activeDrag.v0&&v<=thresh))){
-          activeDrag.fired=true;
-          if(play(dz.act)){ sel.value=dz.act; showHitToast(`⇄ 触发 ${dz.draw} → ${dz.act}`, false); }
+        let showSt=null;
+        for(const st of activeDrag.items){
+          const dz=st.dz;
+          const v=calcDragVal(dz, st.v0, tdx, tdy);
+          st.val=v;
+          if(dz.pIdx>=0){ try{ cm.setParameterValueByIndex(dz.pIdx,v); }catch(err){} }
+          if(moved>=6&&!showSt&&dz.param) showSt=st;
+          if(dz.type!==1&&dz.type!==3){
+            const thresh=(typeof dz.num==='number')?dz.num:(Array.isArray(dz.num)&&typeof dz.num[0]==='number'?dz.num[0]:null);
+            if(!st.fired&&thresh!==null&&((thresh>st.v0&&v>=thresh)||(thresh<st.v0&&v<=thresh))){
+              const g=pickZoneAct(dz);
+              if(g){ st.fired=true; activeDrag.anyFired=true; if(play(g)){ sel.value=g; showHitToast(`⇄ 触发 ${dz.draw} → ${g}`, false); } }
+            }
+          }
         }
+        if(moved>=6&&showSt&&hitPill) showHitToast(`⇄ ${showSt.dz.draw} → ${showSt.dz.param}=${showSt.val.toFixed(2)}`, false);
         px=e.clientX; py=e.clientY; return;
       }
       ox+=dx; oy+=dy; px=e.clientX; py=e.clientY; clampPan(); apply(); };
     const onUp=e=>{ if(!dragging) return; dragging=false;
       const ad=activeDrag; activeDrag=null;
-      if(ad&&moved>=6){
-        const dz=ad.dz;
-        if(dz.pIdx>=0){
-          if(dz.revert<0) heldDragParams.set(dz.pIdx, ad.val);
-          else{ heldDragParams.delete(dz.pIdx); dragTweens.set(dz.pIdx,{from:ad.val,to:dz.defV,t0:performance.now(),dur:350}); }
+      if(ad&&ad.items){
+        for(const st of ad.items){
+          const dz=st.dz;
+          if(st.pendingRelease){
+            const g=resolveAct(st.pendingRelease);
+            if(g&&play(g)){ sel.value=g; }
+          }
+          if(dz.pIdx>=0&&(moved>=6||ad.anyFired)){
+            if(dz.reset===1){
+              heldDragParams.delete(dz.pIdx);
+              dragTweens.set(dz.pIdx,{from:st.val,to:dz.defV,t0:performance.now(),dur:300});
+            }else if(dz.revert<0){
+              heldDragParams.set(dz.pIdx, st.val);
+            }else{
+              heldDragParams.delete(dz.pIdx);
+              dragTweens.set(dz.pIdx,{from:st.val,to:dz.defV,t0:performance.now(),dur:350});
+            }
+          }
         }
-        return;
+        if(moved>=6||ad.anyFired){ vm.touch(); return; }
       }
       if(moved>=6||e.button!==0){ vm.touch(); return; }
       const r=wrap.getBoundingClientRect();
       const lp=mdl.toLocal(new PIXI.Point(e.clientX-r.left, e.clientY-r.top));
       const pv=P2V(lp.x/ppu, lp.y/ppu);
+      // 若命中带有效动作的官方点击型交互规则（type 2/4/6/9/11/16 或无位移规则），优先触发以防被全身 TouchBody 大框吞掉
+      if(ad&&ad.items){
+        for(const st of ad.items){
+          const dz=st.dz;
+          const isClickRule=[2,4,6,9,11,16].includes(dz.type)||(Math.abs(dz.ox)<1e-4&&Math.abs(dz.oy)<1e-4&&dz.type!==1&&dz.type!==3);
+          if(isClickRule){
+            const g=pickZoneAct(dz);
+            if(g&&play(g)){ sel.value=g; showHitToast(`部位 ${dz.draw} → ${g}`, false); return; }
+          }
+        }
+      }
       const name=hitAt(pv.x, pv.y);
-      const g = name && (groups.includes(name) ? name : groups.find(x=>x.toLowerCase()===name.toLowerCase())) || (name?null:(ad&&ad.dz.act?ad.dz.act:fallbackG));
+      const fallbackDz=(ad&&ad.items)?ad.items.map(st=>pickZoneAct(st.dz)).find(Boolean):null;
+      const g = name && (groups.includes(name) ? name : groups.find(x=>x.toLowerCase()===name.toLowerCase())) || (name?null:(fallbackDz||fallbackG));
       if(!g) return;
       if(play(g)){ sel.value=g; showHitToast((name?'部位 '+name+' → ':'')+g, false); } };
     const onCancel=()=>{ dragging=false; activeDrag=null; };
