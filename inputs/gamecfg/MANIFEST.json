@@ -21,7 +21,7 @@
    "tools/sharecfg_re/50_publish_bg_roots.py",
    "tools/sharecfg_re/52_publish_ship_l2d.py"
   ],
-  "landed_at": "2026-12-18"
+  "landed_at": "2026-12-26"
  },
  "files": [
   {
@@ -78,7 +78,7 @@
   {
    "path": "bg_series_labels.json",
    "bytes": 23025,
-   "sha256": "98d37c5658162b45ddfe512d2cf92a483a7a0bbdf0b3619e39b414fc1a79cefb",
+   "sha256": "7f990dc5440e4b950fa19a2326a9d906c70c710403cfaf7851725018cae87cfb",
    "rows": 58,
    "role": "背景图词根（Output/Raw png 的 root）→ 系列中文名，来源只有三条游戏表内路线：memory_template.mask+condition / re_map_template.bg+name / child2_data.name_background+name",
    "consumers": [
