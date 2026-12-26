@@ -619,7 +619,8 @@ def ensure_gallery(timeout=10.0):
     try:
         p = subprocess.Popen([PY, srv, '--export', '--no-browser'], cwd=os.path.dirname(srv),
                              stdout=lf, stderr=subprocess.STDOUT, env=ENV,
-                             creationflags=0x00000008 if os.name == 'nt' else 0)
+                             creationflags=0x00000008 if os.name == 'nt' else 0,
+                             start_new_session=(os.name != 'nt'))
     finally:
         lf.close()
     for _ in range(max(1, int(timeout * 2))):
@@ -672,7 +673,8 @@ def start_job(label, argv, script=None):
         log = os.path.join(PANEL, f'run_{rid}.log')
         lf = open(log, 'w', encoding='utf-8', errors='replace')
         p = subprocess.Popen([PY, target] + argv, cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT,
-                             env=ENV, creationflags=0x00000008 if os.name == 'nt' else 0)
+                             env=ENV, creationflags=0x00000008 if os.name == 'nt' else 0,
+                             start_new_session=(os.name != 'nt'))
         runs = load_runs()
         runs.append({'id': rid, 'label': label, 'argv': argv, 'pid': p.pid, 'log': log,
                      'step': 0 if script else step_of_argv(argv),
@@ -827,6 +829,8 @@ def _scope_keys(argv, stages):
 
 def _tree_mem_mb(root):
     """整棵进程树的工作集合计（MB）+ 进程数。**只读查询**，与 pid_alive 同一条纪律。"""
+    if os.name != 'nt':
+        return 0.0, 1
     import ctypes
 
     class PE(ctypes.Structure):

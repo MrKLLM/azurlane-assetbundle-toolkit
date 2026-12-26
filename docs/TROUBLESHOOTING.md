@@ -14073,3 +14073,19 @@ article, aside, …, main, nav, …  :: block            (origin=user-agent)
 **验证**：`scripts/diag/test_pipeline_gating.py` 新增 `[21] review/swap-in：增量范围过滤 + 禁旧暂存覆盖新正式区`（覆盖增量过滤、`--full` 拦截、正向对照 `fresh_edit` 放行与 `swap-in` 拒旧四分支），全套 21 组 PASS。
 
 **涉及文件**：`scripts/update_pipeline.py`、`scripts/diag/test_pipeline_gating.py`、`docs/TROUBLESHOOTING.md`、`.agents/skills/safe-pipeline-fix-targeted-rerun/SKILL.md`。
+
+---
+
+## §281 跨平台轻量兼容补丁：移除非 Windows 下的 `ctypes.windll` / `creationflags` 崩溃点并补齐浏览器探测（2026-12-26）
+
+**背景**：评估仓库复现性时核查到 `mumu_adb.py` / `mumu_live.py` / `mumu_publish.py` / `mumu_strict_adb.py` 已内置 `CREATE_NO_WINDOW` 与 `msvcrt`/`fcntl` 兼容，但仍有三处会在 macOS/Linux 上直接报错或漏检。
+
+**修法**：
+1. `scripts/pipeline_panel.py`：`_tree_mem_mb(root)` 增加 `if os.name != 'nt': return 0.0, 1` 守卫（避免调用 `ctypes.windll.kernel32` 抛 `AttributeError`）；两处后台 `subprocess.Popen` 补 `start_new_session=(os.name != 'nt')`。
+2. `scripts/diag/run_detached.py`：Windows 沿用 `creationflags=DETACHED`，非 Windows 改用 `start_new_session=True`（POSIX 传非零 `creationflags` 会抛 `ValueError`）。
+3. `scripts/paths.py`：`tool()` 的 `which_name` 支持多名称元组；`CHROME` 增补 `google-chrome` / `chromium` / `chromium-browser` 及 macOS/Linux 常见安装路径。
+4. `README.md`：补充 Windows（`winget`）与 macOS/Linux（`brew`/`apt`、跳过 MuMu 第 1 步）的外部工具与运行指引。
+
+**验证**：`py -3 scripts/diag/check_paths.py`、`py -3 scripts/paths.py`、`py -3 -m py_compile` 三个修改脚本全部通过；`git status` 确认未误触工作树其他未提交文件。
+
+**涉及文件**：`scripts/pipeline_panel.py`、`scripts/diag/run_detached.py`、`scripts/paths.py`、`README.md`、`docs/TROUBLESHOOTING.md`。

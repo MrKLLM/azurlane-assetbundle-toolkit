@@ -61,9 +61,11 @@ def tool(env_var, which_name, *candidates):
     v = (os.environ.get(env_var) or '').strip().strip('"')
     if v:
         return v if os.path.isfile(v) else ''
-    found = shutil.which(which_name)
-    if found:
-        return found
+    names = (which_name,) if isinstance(which_name, str) else tuple(which_name)
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
     for c in candidates:
         if c and os.path.isfile(c):
             return c
@@ -84,11 +86,16 @@ MUMU_ADB = tool('AL_ADB', 'adb', *MUMU_ADB_CANDIDATES) or next(
     (p for p in MUMU_ADB_CANDIDATES if os.path.isfile(p)), '')
 MUMU_MANAGER = (os.path.join(os.path.dirname(MUMU_ADB), 'MuMuManager.exe')
                 if MUMU_ADB else '')
-CHROME = tool('AL_CHROME', 'chrome',
+CHROME = tool('AL_CHROME', ('chrome', 'google-chrome', 'chromium', 'chromium-browser'),
               r'C:\Program Files\Google\Chrome\Application\chrome.exe',
               r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
               r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
-              r'C:\Program Files\Microsoft\Edge\Application\msedge.exe')
+              r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+              '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+              '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+              '/usr/bin/google-chrome',
+              '/usr/bin/chromium',
+              '/usr/bin/chromium-browser')
 ASSETSTUDIO_CLI = tool('AL_ASSETSTUDIO', 'AssetStudio.CLI',
                        os.path.join(ROOT, 'tools', 'AssetStudioModGUI.net8.0', 'AssetStudio.CLI.exe'))
 

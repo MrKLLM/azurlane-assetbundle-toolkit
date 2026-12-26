@@ -106,6 +106,13 @@ python scripts/compose_paintings_v2.py <皮肤名>   # 合成单张样本
 
 > GitHub / Gitee 上只有代码、文档和 `inputs/azdata/` 快照，**没有游戏源包和导出产物**；clone 后仍需自备 `files/AssetBundles/`（当前版本可用第 1 步从模拟器拉取，历史版本需从旧机器拷）。
 
+**外部工具安装参考**（日常主链路只需 `Chrome/Edge`、`ffmpeg`、`vgmstream-cli`、`adb` 四项；`tools/` 下其余历史逆向工具非必需）
+- **Windows**：`winget install Gyan.FFmpeg`；`adb` 可直接复用 MuMu 自带或 `winget install Google.PlatformTools`；`vgmstream-cli` 从 [vgmstream Releases](https://github.com/vgmstream/vgmstream/releases) 下载并加入 `PATH` 或设 `AL_VGMSTREAM`。
+- **macOS / Linux**：
+  - 安装外部工具：macOS 可用 `brew install ffmpeg vgmstream android-platform-tools`；Debian/Ubuntu 可用 `sudo apt install ffmpeg android-tools-adb chromium`（`vgmstream-cli` 需从 Release 获取或自行编译）。
+  - 命令替换：将 `py -3` 换为 `python3`；无 `.bat` 时直接运行 `python3 scripts/pipeline_panel.py` 或 `python3 gallery_src/_gallery_server.py`。
+  - 源包获取：第 1 步模拟器同步强依赖 Windows 版 MuMu，非 Windows 环境请用安卓真机 `adb pull` 或从他机拷贝 `files/AssetBundles/`，随后从第 2 步起跑。
+
 ## 文档导航（`docs/`）
 
 | 文档 | 内容 |

@@ -44,9 +44,10 @@ def main():
     os.makedirs(os.path.dirname(log), exist_ok=True)
     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUNBUFFERED='1')
 
+    detach_kw = {'creationflags': DETACHED} if os.name == 'nt' else {'start_new_session': True}
     with open(log, 'ab') as fo, open(err, 'ab') as fe:
         p = subprocess.Popen(cmd, cwd=args.cwd, stdout=fo, stderr=fe, env=env,
-                             creationflags=DETACHED, close_fds=True, shell=False)
+                             close_fds=True, shell=False, **detach_kw)
     pidfile = log + '.pid'
     open(pidfile, 'w').write(str(p.pid))
 
