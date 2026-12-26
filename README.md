@@ -60,7 +60,7 @@ docs/                # 操作手册 / 工作流 / 踩坑 / 工具说明 / 归档
 ## 快速上手
 
 ```bash
-pip install UnityPy Pillow          # 依赖（UnityPy 1.25.x）
+pip install -r requirements.txt     # 核心依赖（UnityPy 1.25.x 等）
 python scripts/scan_assets.py       # 生成资产清单
 python scripts/export_dependency_manifest.py
 python scripts/compose_paintings_v2.py <皮肤名>   # 合成单张样本
@@ -97,15 +97,14 @@ python scripts/compose_paintings_v2.py <皮肤名>   # 合成单张样本
 | `Output/`（可选） | 可再生（数小时）；赶时间就直接拷 |
 
 **步骤**
-1. `git clone`；装 Python 3.13；`py -3 -m pip install UnityPy Pillow numpy requests pypinyin websocket-client pycryptodome lz4`（OCR 背景标注另需 `rapidocr-onnxruntime`）
+1. `git clone`；装 Python 3.11 / 3.13；`py -3 -m pip install -r requirements.txt`（OCR 背景标注另需 `rapidocr-onnxruntime`）
 2. 仓库不在默认路径时设 `AL_ASSETS_ROOT`；外部工具可用 `AL_CHROME / AL_ADB / AL_FFMPEG / AL_VGMSTREAM` 指定
 3. 拷上表里需要的数据
 4. 装 hooks：`cp scripts/git-hooks/* .git/hooks/`（Git Bash）
 5. 打开控制台点顶栏 **自检**，缺什么、怎么补会逐条列出（也可单独跑 `check_inputs.py` / `fetch_gallery_vendor.py --check` / `check_paths.py`）
 6. 从第 1 步开始
 
-> GitHub / Gitee 上只有代码与文档，**没有游戏源包和 azdata 快照**；clone 不能替代拷数据。
-> 第 1 步从模拟器只拉 `AssetBundles / hashes / version` 三类，`inputs/azdata` 不在游戏里，仍必须从旧机器拷。
+> GitHub / Gitee 上只有代码、文档和 `inputs/azdata/` 快照，**没有游戏源包和导出产物**；clone 后仍需自备 `files/AssetBundles/`（当前版本可用第 1 步从模拟器拉取，历史版本需从旧机器拷）。
 
 ## 文档导航（`docs/`）
 

@@ -1,0 +1,17 @@
+# 碧蓝航线 AssetBundles 工具链 Python 依赖
+# 验证环境：Windows + Python 3.11.9（亦兼容 Python 3.10–3.13）
+# 安装：py -3 -m pip install -r requirements.txt
+
+# --- 核心依赖（与控制台环境自检 selfcheck 一致） ---
+UnityPy>=1.25.0,<2.0      # 实测 1.25.3（需支持 FALLBACK_UNITY_VERSION=2022.3.62f3）
+Pillow>=10.0.0            # 实测 12.3.0（图像合成与缩略图）
+numpy>=1.26.0             # 实测 2.4.6（矩阵/像素计算）
+requests>=2.31.0          # 实测 2.34.2（Wiki 抓取与网络请求）
+pypinyin>=0.50.0          # 实测 0.55.0（拼音排序与标签生成）
+websocket-client>=1.6.0   # 实测 1.9.2（无头 Chrome CDP 驱动与 CG 导出）
+pycryptodome>=3.19.0      # 实测 3.23.0（sharecfg_re 配置表解密）
+lz4>=4.3.0                # 实测 4.4.5（配置表压缩流解压）
+
+# --- 可选依赖（按需取消注释安装） ---
+# rapidocr-onnxruntime>=1.4.0  # 背景标题 OCR 标注（scripts/ocr_bg_tip_titles.py）
+# capstone>=5.0.0              # sharecfg_re 逆向反汇编探针（tools/sharecfg_re/08_disasm_method.py）
